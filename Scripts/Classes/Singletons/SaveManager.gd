@@ -5,6 +5,9 @@ const SLOT_COUNT := 3
 ## Emitted after the active save slot changed and its progress was loaded.
 signal slot_changed
 
+## Emitted after any progress was written to the active slot.
+signal progress_saved
+
 ## The save slot in use, from 1 to SLOT_COUNT. Each slot holds the progress for every campaign and mode.
 var current_slot := 1
 
@@ -136,6 +139,7 @@ func delete_folder(path: String) -> void:
 
 func write_save_to_file(json: Dictionary, path: String) -> void:
 	JSONParser.save_to_file(json, path)
+	progress_saved.emit()
 
 func load_save(campaign := "SMB1") -> Dictionary:
 	var path := save_path(campaign)
@@ -195,6 +199,7 @@ func write_save(campaign: String = Global.current_campaign, force := false) -> v
 		save_json["LevelsVisited"] = visited_levels
 	
 	JSONParser.save_to_file(save_json, path)
+	progress_saved.emit()
 
 func apply_save(json := {}) -> void:
 	
@@ -290,3 +295,4 @@ func load_achievements() -> void:
 func write_achievements() -> void:
 	var path = slot_path("achievements.sav")
 	JSONParser.save_to_file(Global.achievements, path)
+	progress_saved.emit()

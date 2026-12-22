@@ -27,6 +27,7 @@ boot_splash/use_filter=false
 config/icon="res://icon.png"
 config/quit_on_go_back=false
 use_discord=true
+account_server=""
 
 [audio]
 
@@ -45,6 +46,7 @@ AudioManager="*res://Scenes/Prefabs/Autoload/AudioManager.tscn"
 BetterTerrain="*res://addons/better-terrain/BetterTerrain.gd"
 GameBanana="*res://Scripts/Classes/Singletons/GameBananaManager.gd"
 SpeedrunHandler="*res://Scripts/Classes/Singletons/SpeedrunHandler.gd"
+AccountManager="*res://Scripts/Classes/Singletons/AccountManager.gd"
 TouchControls="*res://Scripts/Classes/Singletons/TouchControls.gd"
 
 [debug]

@@ -246,6 +246,7 @@ func save_recording() -> void:
 	DirAccess.make_dir_recursive_absolute(recording_dir)
 	var file_path = recording_dir + "/" + str(Global.world_num) + "-" + str(Global.level_num) + ("warp" if is_warp_run else "") + ".json"
 	JSONParser.save_to_file(compress_recording(JSON.stringify(recording, "", false, true)), file_path)
+	SaveManager.progress_saved.emit()
 	
 	current_recording = ""
 	levels.clear()
