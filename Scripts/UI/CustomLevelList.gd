@@ -53,9 +53,13 @@ func get_levels(path : String = "", type := CustomLevelContainer.Type.ALL) -> vo
 	for i in DirAccess.get_files_at(path):
 		if i.contains(".lvl") == false:
 			continue
+		var file_path = path + "/" + i
+		# One damaged level shouldn't keep the others out of the list.
+		if not ModInstaller.is_level(file_path):
+			Global.log_warning("Skipped a damaged level: \"%s\"" % i)
+			continue
 		%LevelContainers.get_node("Label").hide()
 		var container = CUSTOM_LEVEL_CONTAINER.instantiate()
-		var file_path = path + "/" + i
 		var json = JSONParser.parse_to_dict(file_path)
 		var data = json["Levels"][0]["Data"].split("=")
 		var info = json["Info"]

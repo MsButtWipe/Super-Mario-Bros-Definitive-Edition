@@ -27,6 +27,8 @@ var selected_index := 0
 var return_index := 0
 var asking := ""
 var pending_file := {}
+## Which of a mod's files are listed, when it has many.
+var files_page := 0
 ## Goes up with every page, so that late answers for an earlier one are ignored.
 var visit := 0
 var opened_on_frame := -1
@@ -135,18 +137,19 @@ func change_list(what: String, step: int) -> void:
 		page_number = 1
 	load_list()
 
-func open_mod(id: int) -> void:
+func open_mod(entry: Dictionary) -> void:
 	return_index = selected_index
 	visit += 1
 	var this_visit := visit
 	say(tr("GAMEBANANA_LOADING"))
-	var answer := await GameBanana.get_mod(id)
+	var answer := await GameBanana.get_mod(int(entry._idRow), str(entry.get("_sModelName", "Mod")))
 	if this_visit != visit:
 		return
 	if not answer.has("_idRow"):
 		say(tr("GAMEBANANA_OFFLINE"), WARNING_COLOUR)
 		return
 	mod = answer
+	files_page = 0
 	selected_index = 0
 	message = ""
 	build()
@@ -192,9 +195,11 @@ func add_mod_row(entry: Dictionary) -> void:
 	var line := HBoxContainer.new()
 	line.add_theme_constant_override("separation", 5)
 	line.custom_minimum_size.y = 22
-	var id := int(entry._idRow)
+	var id := GameBanana.key_of(entry)
 	var picture := add_picture(line, Vector2(34, 19))
 	picture.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	# Music hardly ever has a picture.
+	picture.visible = GameBanana.has_picture(entry)
 	load_picture(picture, entry, false)
 	var words := VBoxContainer.new()
 	words.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -209,9 +214,11 @@ func add_mod_row(entry: Dictionary) -> void:
 	if GameBanana.is_installed(id):
 		details.text = tr("GAMEBANANA_INSTALLED").to_upper()
 		details.modulate = GOOD_COLOUR
+	elif not entry.get("_bHasFiles", true):
+		details.text = tr("GAMEBANANA_NOT_YET").to_upper()
 	else:
-		details.text = ("%s %s" % [tr("GAMEBANANA_BY"), author(entry)]).to_upper()
-	add_line(line, name_label, func(): return str(entry._sName), open_mod.bind(id), "mod")
+		details.text = ("%s%s %s" % ["" if picture.visible else " ", tr("GAMEBANANA_BY"), author(entry)]).to_upper()
+	add_line(line, name_label, func(): return str(entry._sName), open_mod.bind(entry), "mod")
 
 func author(entry: Dictionary) -> String:
 	var submitter: Variant = entry.get("_aSubmitter")
@@ -233,7 +240,7 @@ func load_picture(place: TextureRect, entry: Dictionary, large: bool) -> void:
 		place.texture = picture
 
 func build_mod() -> void:
-	var id := int(mod._idRow)
+	var id := GameBanana.key_of(mod)
 	title.text = str(mod._sName).to_upper()
 	# The lines sit closer together than their height, so the picture needs room below it.
 	var frame := MarginContainer.new()
@@ -241,6 +248,7 @@ func build_mod() -> void:
 	frame.add_theme_constant_override("margin_bottom", 8)
 	frame.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	list.add_child(frame)
+	frame.visible = GameBanana.has_picture(mod)
 	var picture := add_picture(frame, Vector2(0, 66))
 	load_picture(picture, mod, true)
 	var about := make_label(list)
@@ -252,9 +260,10 @@ func build_mod() -> void:
 	counts.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	counts.modulate = DIM_COLOUR
 	counts.text = ("%s %d  %s %d" % [tr("GAMEBANANA_DOWNLOADS"), int(mod.get("_nDownloadCount", 0)), tr("GAMEBANANA_LIKES"), int(mod.get("_nLikeCount", 0))]).to_upper()
-	var record: Dictionary = GameBanana.installed.get(str(id), {})
+	var record: Dictionary = GameBanana.installed.get(id, {})
 	var files: Array = mod.get("_aFiles", []) if mod.get("_aFiles") is Array else []
-	for file: Dictionary in files.slice(0, FILES_SHOWN):
+	var pages := ceili(float(files.size()) / FILES_SHOWN)
+	for file: Dictionary in files.slice(files_page * FILES_SHOWN, (files_page + 1) * FILES_SHOWN):
 		var action := "GAMEBANANA_INSTALL"
 		if int(record.get("file", 0)) == int(file._idRow):
 			action = "GAMEBANANA_REINSTALL"
@@ -264,6 +273,8 @@ func build_mod() -> void:
 		# The size comes first, because long file names don't fit.
 		var file_name := "" if files.size() == 1 else ": " + str(file._sFile)
 		add_row(func(): return "%s (%s)%s" % [tr(action), size, file_name], install.bind(file, false))
+	if pages > 1:
+		add_row(func(): return "%s %d/%d  ◄►" % [tr("GAMEBANANA_FILES"), files_page + 1, pages], change_files.bind(1), "files")
 	if files.is_empty():
 		message = tr("GAMEBANANA_NO_FILES")
 	if not GameBanana.packs_of(id).is_empty():
@@ -274,6 +285,15 @@ func build_mod() -> void:
 	add_row(func(): return tr("MENU_ACCOUNT_BACK"), close_mod)
 	if message == "" and record.is_empty():
 		message = str(mod.get("_sDescription", "")).left(120)
+
+func change_files(step: int) -> void:
+	files_page = wrapi(files_page + step, 0, ceili(float(mod._aFiles.size()) / FILES_SHOWN))
+	build()
+	# The last page can be shorter, which moves the row that was just used.
+	for i in rows.size():
+		if rows[i].kind == "files":
+			selected_index = i
+	refresh()
 
 func add_row(text: Callable, action: Callable, kind := "") -> void:
 	var label := make_label(list)
@@ -318,7 +338,7 @@ func install(file: Dictionary, allow_code: bool) -> void:
 		pending_file = file
 	if problem == "":
 		AudioManager.play_global_sfx("coin")
-		var id := int(mod._idRow)
+		var id := GameBanana.key_of(mod)
 		message = tr("GAMEBANANA_DONE_" + kind_of(GameBanana.paths_of(id)))
 		message_colour = GOOD_COLOUR
 	else:
@@ -328,13 +348,13 @@ func install(file: Dictionary, allow_code: bool) -> void:
 	build()
 
 func kind_of(paths: Array) -> String:
-	for kind in ["mods", "resource_packs", "custom_characters", "level_packs", "custom_levels"]:
+	for kind in ["mods", "level_packs", "custom_levels", "resource_packs", "custom_characters"]:
 		if paths.any(func(path: String): return path.begins_with(kind + "/")):
 			return kind.to_upper()
 	return "CUSTOM_LEVELS"
 
 func toggle_packs() -> void:
-	var id := int(mod._idRow)
+	var id := GameBanana.key_of(mod)
 	GameBanana.use_packs(id, not GameBanana.pack_is_on(id))
 	AudioManager.play_global_sfx("coin" if GameBanana.pack_is_on(id) else "bump")
 	say("")
@@ -345,14 +365,14 @@ func remove() -> void:
 		refresh()
 		return
 	asking = ""
-	GameBanana.remove(int(mod._idRow))
+	GameBanana.remove(GameBanana.key_of(mod))
 	AudioManager.play_global_sfx("bump")
 	message = tr("GAMEBANANA_REMOVED")
 	message_colour = DIM_COLOUR
 	build()
 
 func open_website() -> void:
-	OS.shell_open("https://gamebanana.com/mods/%d" % int(mod._idRow))
+	OS.shell_open("https://gamebanana.com/%ss/%d" % [mod._sModelName.to_lower(), int(mod._idRow)])
 
 # --- Input ---
 
@@ -383,6 +403,8 @@ func _process(_delta: float) -> void:
 			change_list("page", sideways)
 		elif kind == "packs":
 			toggle_packs()
+		elif kind == "files":
+			change_files(sideways)
 	elif pushed("ui_accept"):
 		rows[selected_index].action.call()
 	elif pushed("ui_back"):

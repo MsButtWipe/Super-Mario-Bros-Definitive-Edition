@@ -48,6 +48,9 @@ var update_on_spawn := true
 
 var source_json := {}
 
+## Where the sound that is set now came from, so that it can go on playing when nothing changed.
+var audio_source := []
+
 func _init() -> void:
 	set_process_mode(Node.PROCESS_MODE_ALWAYS)
 
@@ -80,7 +83,9 @@ func update_resource() -> void:
 			json = load(backup_json_path)
 		var resource = get_resource(json)
 		if mode != ResourceMode.THEME:
-			node_to_affect.set(property_name, resource)
+			# Setting a sound again, even the same one, starts it from the beginning.
+			if mode != ResourceMode.AUDIO or node_to_affect.get(property_name) != resource:
+				node_to_affect.set(property_name, resource)
 			if node_to_affect is AnimatedSprite2D:
 				node_to_affect.play()
 	state = [Global.level_theme, Global.theme_time, Global.current_room_type]
@@ -229,9 +234,12 @@ func get_resource(json_file: JSON) -> Resource:
 					rect_error_message.call()
 		ResourceMode.AUDIO:
 			var loop_point = json.get("loop", -1.0)
-			print(source_resource_path)
-			resource = AudioManager.import_stream(source_resource_path, loop_point)
-			print(resource)
+			var from := [source_resource_path, loop_point, hash(Settings.file.visuals.resource_packs), hash(pack_configs)]
+			if from == audio_source and node_to_affect.get(property_name) != null:
+				resource = node_to_affect.get(property_name)
+			else:
+				resource = AudioManager.import_stream(source_resource_path, loop_point)
+				audio_source = from
 		ResourceMode.RAW:
 			pass
 		ResourceMode.FONT:

@@ -4,7 +4,7 @@ port,work=int(sys.argv[1]),sys.argv[2]; os.makedirs(work,exist_ok=True)
 INFO=json.dumps({"name":"Test","physics":{"PHYSICS_PARAMETERS":{}}}); PACK=json.dumps({"name":"Pack","description":"x"})
 def zipped(files):
     b=io.BytesIO()
-    with zipfile.ZipFile(b,'w') as z:
+    with zipfile.ZipFile(b,'w',zipfile.ZIP_DEFLATED) as z:
         for n,c in files.items(): z.writestr(n,c)
     return b.getvalue()
 CODE=zipped({"mods-unpacked/Me-Mod/manifest.json":"{}","mods-unpacked/Me-Mod/mod_main.gd":"extends Node"})
@@ -15,6 +15,8 @@ FILES={
  4:("code.zip",CODE), 5:("wrapped.zip",zipped({"Read me.txt":"x","Me-Mod.zip":CODE})),
  6:("evil.zip",zipped({"../../escaped.png":"bad","C:/escaped.png":"bad","/escaped.png":"bad","X/../../escaped.json":"bad","..\\..\\escaped.txt":"bad","Evil/CharacterInfo.json":INFO})),
  7:("empty.zip",zipped({"notes.txt":"x"})), 8:("broken.zip",b"this is not a zip"),
+ 12:("one.lvl",json.dumps({"Info":{"Name":"One"},"Levels":[{"Data":"A=A=A=A"}]}).encode()), 13:("notes.json",b'{"hello":1}'),
+ 14:("sloppy.zip",zipped({"Sloppy/pack_info.json":'{"name": "Sloppy", "levels": ["1.lvl"',"Sloppy/1.lvl":"{}"})),
  10:("root.zip",zipped({"CharacterInfo.json":INFO,"Big.png":"png"})), 11:("char2.zip",zipped({"Hero 2/CharacterInfo.json":INFO})),
 }
 src=os.path.join(work,'src','Seven'); os.makedirs(os.path.join(src,'.git'),exist_ok=True)
@@ -30,7 +32,7 @@ class H(http.server.BaseHTTPRequestHandler):
         else:
             files=[{"_idRow":i,"_sFile":n,"_nFilesize":len(b),"_tsDateAdded":i,"_sMd5Checksum":hashlib.md5(b).hexdigest(),"_sAvResult":"clean","_sAnalysisResult":"ok"} for i,(n,b) in FILES.items()]
             # The list shows one mod per file, numbered from 101.
-            if '/Mod/Index' in p: answer={"_aMetadata":{"_nRecordCount":5},"_aRecords":[{"_idRow":100+i,"_sName":FILES[i][0],"_aSubmitter":{"_sName":"Tester"}} for i in (2,4,7,9,1)]}
+            if '/Index?' in p: answer={"_aMetadata":{"_nRecordCount":5},"_aRecords":[{"_idRow":100+i,"_sName":FILES[i][0],"_aSubmitter":{"_sName":"Tester"}} for i in (2,4,7,9,1)]}
             elif '/Mod/5/' in p: answer=None
             else: i=int(p.split('/Mod/')[1].split('/')[0])-100; answer={"_idRow":100+i,"_sName":FILES[i][0],"_sDescription":"A test","_aFiles":[files[list(FILES).index(i)]]}
             body=json.dumps(answer or {"_idRow":5,"_sName":"All: of/it","_aFiles":files}).encode(); kind='application/json'

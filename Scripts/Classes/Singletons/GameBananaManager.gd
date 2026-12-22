@@ -3,7 +3,11 @@ extends Node
 ## Everything it installs is written down in gamebanana.json, so that it can be removed again.
 
 const GAME_ID := 22798
-const CATEGORIES := {"ALL": 0, "CHARACTERS": 39525, "RESOURCES": 37941, "LEVELS": 37942, "OTHER": 37912}
+## Each has a section of the website and a category in it, or 0 for the whole section.
+const CATEGORIES := {
+	"ALL": ["Mod", 0], "CHARACTERS": ["Mod", 39525], "RESOURCES": ["Mod", 37941], "LEVELS": ["Mod", 37942],
+	"LEVEL_PACKS": ["Mod", 44703], "MUSIC": ["Sound", 0], "WIPS": ["Wip", 0], "OTHER": ["Mod", 37912],
+}
 const SORTS := {"DOWNLOADS": "Generic_MostDownloaded", "LIKES": "Generic_MostLiked", "NEWEST": "Generic_Newest", "UPDATED": "Generic_LatestUpdated"}
 const PAGE_SIZE := 5
 const PICTURE_LIMIT := 60
@@ -30,9 +34,9 @@ func _ready() -> void:
 
 ## Returns {mods, pages} or {error}.
 func get_mods(category: String, sort: String, search: String, page: int) -> Dictionary:
-	var url := server + "/apiv11/Mod/Index?_nPerpage=%d&_nPage=%d&_aFilters%%5BGeneric_Game%%5D=%d&_sSort=%s" % [PAGE_SIZE, page, GAME_ID, SORTS[sort]]
-	if CATEGORIES[category] != 0:
-		url += "&_aFilters%%5BGeneric_Category%%5D=%d" % CATEGORIES[category]
+	var url := server + "/apiv11/%s/Index?_nPerpage=%d&_nPage=%d&_aFilters%%5BGeneric_Game%%5D=%d&_sSort=%s" % [CATEGORIES[category][0], PAGE_SIZE, page, GAME_ID, SORTS[sort]]
+	if CATEGORIES[category][1] != 0:
+		url += "&_aFilters%%5BGeneric_Category%%5D=%d" % CATEGORIES[category][1]
 	if search != "":
 		url += "&_aFilters%5BGeneric_Name%5D=contains%2C" + search.uri_encode()
 	var answer := await get_json(url)
@@ -41,8 +45,15 @@ func get_mods(category: String, sort: String, search: String, page: int) -> Dict
 	return {"mods": answer._aRecords, "pages": maxi(1, ceili(float(answer._aMetadata.get("_nRecordCount", 0)) / PAGE_SIZE))}
 
 ## Everything about one mod, including its files, or an empty dictionary.
-func get_mod(id: int) -> Dictionary:
-	return await get_json("%s/apiv11/Mod/%d/ProfilePage" % [server, id])
+func get_mod(id: int, section := "Mod") -> Dictionary:
+	var mod := await get_json("%s/apiv11/%s/%d/ProfilePage" % [server, section, id])
+	mod._sModelName = section
+	return mod
+
+## What a mod is written down as. The sections of the website number their mods separately.
+func key_of(mod: Dictionary) -> String:
+	var section := str(mod.get("_sModelName", "Mod"))
+	return ("" if section == "Mod" else section) + str(int(mod._idRow))
 
 func get_json(url: String) -> Dictionary:
 	var body := await fetch(url)
@@ -60,13 +71,16 @@ func fetch(url: String) -> PackedByteArray:
 	http.queue_free()
 	return answer[3] if answer[0] == HTTPRequest.RESULT_SUCCESS and answer[1] == 200 else PackedByteArray()
 
+## Mods with a content rating are listed without their picture.
+func has_picture(mod: Dictionary) -> bool:
+	var media: Variant = mod.get("_aPreviewMedia")
+	return media is Dictionary and media.get("_aImages") is Array and not media._aImages.is_empty() and not mod.get("_bHasContentRatings", false) and not mod.has("_aContentRatings")
+
 ## A mod's first picture, or null.
 func get_picture(mod: Dictionary, large := false) -> Texture2D:
-	var media: Variant = mod.get("_aPreviewMedia")
-	# Mods with a content rating are listed without their picture.
-	if not media is Dictionary or not media.get("_aImages") is Array or media._aImages.is_empty() or mod.get("_bHasContentRatings", false) or mod.has("_aContentRatings"):
+	if not has_picture(mod):
 		return null
-	var image: Dictionary = media._aImages[0]
+	var image: Dictionary = mod._aPreviewMedia._aImages[0]
 	var file: String = image.get("_sFile220" if large else "_sFile100", image.get("_sFile", ""))
 	var url := "%s/%s" % [image.get("_sBaseUrl", ""), file]
 	if pictures.has(url):
@@ -101,6 +115,7 @@ func install(mod: Dictionary, file: Dictionary, allow_code := false) -> String:
 	if not ModInstaller.can_open(str(file._sFile)):
 		return "archive"
 	busy_mod = int(mod._idRow)
+	var key := key_of(mod)
 	installing = false
 	var folder: String = Global.config_path.path_join("gamebanana_temp")
 	SaveManager.delete_folder(folder)
@@ -120,9 +135,9 @@ func install(mod: Dictionary, file: Dictionary, allow_code := false) -> String:
 		result = installer.error
 		if result == "":
 			# The new version is ready, so the old one can go.
-			var was_on := remove_files(busy_mod)
+			var was_on := remove_files(key)
 			var paths := installer.finish()
-			installed[str(busy_mod)] = {"name": str(mod._sName), "file": int(file._idRow), "date": int(file.get("_tsDateAdded", 0)), "paths": paths}
+			installed[key] = {"name": str(mod._sName), "file": int(file._idRow), "date": int(file.get("_tsDateAdded", 0)), "paths": paths}
 			save_record()
 			for path in paths:
 				if was_on and path.begins_with("resource_packs/"):
@@ -164,10 +179,10 @@ func record_path() -> String:
 func save_record() -> void:
 	JSONParser.save_to_file(installed, record_path())
 
-func is_installed(id: int) -> bool:
+func is_installed(id: Variant) -> bool:
 	return installed.has(str(id))
 
-func paths_of(id: int) -> Array:
+func paths_of(id: Variant) -> Array:
 	return installed.get(str(id), {}).get("paths", []).filter(is_own_path)
 
 ## Only things inside the folders for mods may ever be removed.
@@ -175,7 +190,7 @@ func is_own_path(path: String) -> bool:
 	var parts := path.split("/")
 	return parts.size() == 2 and parts[0] in ModInstaller.FOLDERS and parts[1] != "" and parts[1] == ModInstaller.safe_name(parts[1], "")
 
-func remove(id: int) -> void:
+func remove(id: Variant) -> void:
 	if busy_mod != 0:
 		return
 	remove_files(id)
@@ -185,7 +200,7 @@ func remove(id: int) -> void:
 	changed.emit()
 
 ## Returns whether one of its resource packs was in use.
-func remove_files(id: int) -> bool:
+func remove_files(id: Variant) -> bool:
 	var was_on := false
 	for path: String in paths_of(id):
 		var full: String = Global.config_path.path_join(path)
@@ -198,10 +213,10 @@ func remove_files(id: int) -> bool:
 			DirAccess.remove_absolute(full)
 	return was_on
 
-func packs_of(id: int) -> Array:
+func packs_of(id: Variant) -> Array:
 	return paths_of(id).filter(func(path: String): return path.begins_with("resource_packs/")).map(func(path: String): return path.get_file())
 
-func pack_is_on(id: int) -> bool:
+func pack_is_on(id: Variant) -> bool:
 	return packs_of(id).any(func(pack: String): return Settings.file.visuals.resource_packs.has(pack))
 
 func set_pack(pack: String, on: bool) -> void:
@@ -215,7 +230,7 @@ func set_pack(pack: String, on: bool) -> void:
 	Settings.save_settings()
 
 ## Uses the packs of a mod, or stops using them.
-func use_packs(id: int, on: bool) -> void:
+func use_packs(id: Variant, on: bool) -> void:
 	var packs := packs_of(id)
 	packs.reverse()
 	for pack: String in packs:

@@ -31,7 +31,7 @@ func _ready() -> void:
 func run() -> void:
 	for file: Dictionary in (await GameBanana.get_mod(5)).get("_aFiles", []):
 		files[int(file._idRow)] = file
-	check("reads a mod's files", files.size() == 11)
+	check("reads a mod's files", files.size() == 14)
 	check("installs a character", await put(1, 1) == "" and has("custom_characters/Hero (2)/CharacterInfo.json"))
 	check("leaves a character that was already there alone", DirAccess.get_files_at(HOME.path_join("custom_characters/Hero")).is_empty())
 	check("leaves out programs and code", not has("custom_characters/Hero (2)/run.exe") and not has("custom_characters/Hero (2)/tool.gd"))
@@ -67,4 +67,13 @@ func run() -> void:
 	check("refuses a file marked unsafe", await GameBanana.install({"_idRow": 1, "_sName": "x"}, wrong) == "unsafe")
 	for path in ["custom_characters/..", "saves/slot1", "custom_characters/a/b", "../x", "custom_characters/", "mods/a:b"]:
 		check("never removes " + path, not GameBanana.is_own_path(path))
+	check("installs a level that isn't packed", await put(12, 12) == "" and ModInstaller.is_level(HOME.path_join("custom_levels/Mod 12.lvl")))
+	check("doesn't take other data for a level", await put(13, 13) == "nothing" and not has("custom_levels/Mod 13.lvl"))
+	check("knows a level pack by its levels when its description is damaged", await put(14, 14) == "" and has("level_packs/Sloppy/1.lvl"))
+	var sound := {"_idRow": 12, "_sName": "Song", "_sModelName": "Sound"}
+	check("a sound with the same number as a mod is something else", await GameBanana.install(sound, files[2]) == "" and GameBanana.key_of(sound) == "Sound12" and has("custom_levels/Mod 12.lvl"))
+	GameBanana.remove("Sound12")
+	check("removing the sound leaves the mod", GameBanana.is_installed(12) and not GameBanana.is_installed("Sound12") and not has("resource_packs/Cool Pack"))
+	for category: String in GameBanana.CATEGORIES:
+		check("lists " + category, (await GameBanana.get_mods(category, "NEWEST", "", 1)).get("mods", []).size() == 5)
 	check("cleans up after itself", not has("gamebanana_temp"))

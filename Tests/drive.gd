@@ -60,6 +60,9 @@ func run() -> void:
 					# Shows the on-screen buttons even when a controller is connected
 					TouchControls.show()
 					TouchControls.pad.queue_redraw()
+				"music":
+					var tune: AudioStreamPlayer = Global.current_level.get_node("BGM") if is_instance_valid(Global.current_level) else get_tree().current_scene.get_node("BGM")
+					print("MUSIC %s: %.1f s, playing=%s" % [parts[1], tune.get_playback_position(), tune.playing])
 				"say": print("STEP %s at %d" % [parts[1], Time.get_ticks_msec()])
 				"cursor": print("CURSOR %s: mode=%d steering=%s" % [parts[1], Input.mouse_mode, MousePlay.steering])
 				"savecursor":

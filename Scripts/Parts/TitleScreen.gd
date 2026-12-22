@@ -80,8 +80,8 @@ func setup_multiplayer() -> void:
 	online_menu.closed.connect(multiplayer_menu.open)
 	online_menu.ready_to_play.connect(open_online_story)
 
+## The entries stay in view behind the menu, like behind the other ones.
 func open_multiplayer() -> void:
-	%Options2.close()
 	multiplayer_menu.open()
 
 func open_online_story() -> void:
@@ -89,6 +89,7 @@ func open_online_story() -> void:
 	open_multiplayer_story()
 
 func open_multiplayer_story() -> void:
+	%Options2.close()
 	get_highscore()
 	%StoryOptions.open()
 
@@ -152,7 +153,8 @@ func play_bgm() -> void:
 		has_achievements_to_unlock = false
 	if Settings.file.audio.menu_bgm == 1:
 		await get_tree().physics_frame
-		$BGM.play()
+		if not $BGM.is_playing():
+			$BGM.play()
 
 func _process(_delta: float) -> void:
 	Global.can_time_tick = false
@@ -377,6 +379,8 @@ func on_story_options_closed() -> void:
 	LocalMultiplayer.stop()
 	if playing_online:
 		playing_online = false
+		%Options2.show()
+		active_options = %Options2
 		online_menu.open()
 		return
 	$CanvasLayer/Options2.open()

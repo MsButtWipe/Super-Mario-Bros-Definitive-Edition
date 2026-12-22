@@ -57,7 +57,10 @@ func get_level_packs() -> void:
 		Global.custom_campaign_jsons[i] = json
 		Global.custom_campaigns.append(i)
 		campaign.append(i)
-		campaign_icons.append(ImageTexture.create_from_image(Image.load_from_file(Global.config_path.path_join("level_packs/").path_join(i).path_join("icon.png"))))
+		# A pack without a picture gets the one of Custom Levels.
+		var icon_path: String = packs_path.path_join(i).path_join("icon.png")
+		var icon := Image.load_from_file(icon_path) if FileAccess.file_exists(icon_path) else null
+		campaign_icons.append(ImageTexture.create_from_image(icon) if icon != null else campaign_icons[4])
 		var title: Label = %Custom.duplicate()
 		var pack_name = "???" if !json.has("name") else json["name"]
 		var pack_author = "UNKNOWN" if !json.has("author") else json["author"]
