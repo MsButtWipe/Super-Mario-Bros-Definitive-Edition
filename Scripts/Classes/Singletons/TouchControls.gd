@@ -44,9 +44,14 @@ var menu_open := false
 var preview := false
 ## For menus whose entries are big buttons: 1 only shows a way back, 0 shows nothing, -1 is as usual.
 var menu_back := -1
+## iPhones and iPads have no Back button or gesture.
+var system_back := OS.get_name() != "iOS"
+## Room that a notch or camera takes on the left (x) and right (y).
+var insets := Vector2.ZERO
 ## The player is dragging the buttons to new places.
 var editing := false
 var idle := 0.0
+var drawn_controls := []
 var run_switched := false
 var running_as := -1
 var floating_centre := Vector2.ZERO
@@ -75,13 +80,31 @@ func hide_for_menu(hidden: bool) -> void:
 func in_level() -> bool:
 	return is_instance_valid(Global.current_level) and not Global.in_title_screen and not get_tree().paused
 
+## Whether leaving a menu, or pausing, needs a button on the screen.
+func needs_back() -> bool:
+	return not system_back or options.back_button == 0
+
+func update_insets() -> void:
+	if not OS.has_feature("mobile"):
+		return
+	var safe := DisplayServer.get_display_safe_area()
+	if safe.size.x <= 0:
+		return
+	var to_game := get_viewport().get_final_transform().affine_inverse()
+	var found := Vector2(to_game * Vector2(safe.position)).max(Vector2.ZERO)
+	var end := to_game * Vector2(safe.end)
+	found = Vector2(found.x, maxf(0, pad.size.x - end.x)).round()
+	if found != insets:
+		insets = found
+		pad.queue_redraw()
+
 func update_visibility() -> void:
 	var wanted: bool = enabled and (not menu_open or editing)
 	if options.show == 0 and not editing:
-		wanted = false
+		wanted = wanted and needs_back() and Input.get_connected_joypads().is_empty()
 	elif options.show == 1 and not editing and not Input.get_connected_joypads().is_empty():
 		wanted = false
-	elif options.menus == 0 and not (in_level() or preview or editing or menu_back == 1):
+	elif options.menus == 0 and not (in_level() or preview or editing or menu_back == 1 or needs_back()):
 		wanted = false
 	if not wanted and visible:
 		release_all()
@@ -107,8 +130,13 @@ func refresh() -> void:
 func _process(delta: float) -> void:
 	if not enabled:
 		return
+	update_insets()
 	update_visibility()
 	idle += delta
+	var controls := shown_controls()
+	if controls != drawn_controls:
+		drawn_controls = controls
+		pad.queue_redraw()
 	var fade: float = FADE_TIMES[options.fade]
 	var faded := fade > 0.0 and idle > fade and fingers.is_empty() and not editing
 	pad.modulate.a = move_toward(pad.modulate.a, 0.0 if faded else 1.0, delta * (2.0 if faded else 10.0))
@@ -173,19 +201,29 @@ func centre_of(control: String) -> Vector2:
 		"B": at = Vector2(area.x - 8 - 56 * size, area.y - 14 - 18 * size)
 		"chat": at.x -= 26 * size
 		BACK:
-			at = Vector2(26, area.y - 26)
+			at = Vector2(26 + insets.x, area.y - 26)
 			if options.menu_side == TouchMenuLayout.Side.LEFT:
-				at.x = area.x - at.x
+				at.x = area.x - 26 - insets.y
 			return at
 	at += options.moved.get(control, Vector2.ZERO)
 	if options.side == 1:
 		at.x = area.x - at.x
+	# Beside the notch, whichever side the control ended up on.
+	var inset := insets.x if at.x < area.x / 2 else insets.y
+	at.x += inset if at.x < area.x / 2 else -inset
+	# These would land on the time or the score, so they go below them.
+	if control in ["pause", "chat"] and inset > 0 and not options.moved.has(control):
+		at.y = maxf(at.y, 34 + radius_of(control))
 	var edge := Vector2.ONE * radius_of(control)
 	return at.clamp(edge, (area - edge).max(edge))
 
 func shown_controls() -> Array:
 	if menu_back >= 0 and not editing:
 		return [BACK] if menu_back == 1 else []
+	if not editing and not preview and not in_level() and (options.show == 0 or options.menus == 0):
+		return [BACK]
+	if not editing and options.show == 0 and not preview:
+		return ["pause"]
 	return [DPAD] + shown_buttons()
 
 ## The chat button is only there while playing online.
@@ -197,7 +235,7 @@ func shown_buttons() -> Array:
 			return OnlinePlay.in_room()
 		# There always has to be some way to pause.
 		if control == "pause":
-			return options.pause_button == 1 or options.back_button == 0 or OS.get_name() != "Android"
+			return options.pause_button == 1 or needs_back()
 		return true)
 
 func radius_of(control: String) -> float:
@@ -214,7 +252,7 @@ func control_at(point: Vector2) -> String:
 		if distance <= nearest:
 			nearest = distance
 			found = control
-	if found != "" or editing or not in_level():
+	if found != "" or editing or options.show == 0 or not in_level():
 		return found
 	var on_move_side: bool = (point.x < pad.size.x / 2) == (options.side == 0)
 	if on_move_side and options.movement == Movement.FLOATING:
@@ -397,27 +435,20 @@ func draw_controls() -> void:
 	elif options.look == Look.OUTLINE:
 		fill = Color.TRANSPARENT
 	var held := fingers.values()
-	if menu_back >= 0 and not editing:
-		if menu_back == 1:
+	var controls := shown_controls()
+	if not controls.has(DPAD):
+		if controls.has(BACK):
 			var at := centre_of(BACK)
 			pad.draw_circle(at, radius_of(BACK), held_fill if held.has(BACK) else fill)
 			pad.draw_arc(at, radius_of(BACK), 0, TAU, 24, line, 1)
 			pad.draw_colored_polygon([at + Vector2(-8, 0), at + Vector2(4, -7), at + Vector2(4, 7)], mark)
-		return
+		if not controls.has("pause"):
+			return
 	var centre := centre_of(DPAD)
 	var size := scale_of(DPAD)
-	pad.draw_circle(centre, radius_of(DPAD), fill)
-	pad.draw_arc(centre, radius_of(DPAD), 0, TAU, 32, line, 1)
-	if options.movement == Movement.DPAD:
-		for button in DIRECTIONS:
-			var forward: Vector2 = DIRECTIONS[button] * size
-			var side := forward.orthogonal() * 6
-			var base := centre + forward * 14
-			pad.draw_colored_polygon([centre + forward * 25, base + side, base - side], Color(colour if options.look != Look.SOLID else Color.WHITE, 1) if held_directions.has(button) else mark)
-	else:
-		var knob := centre + (stick.limit_length(radius_of(DPAD) * 0.6) if held.has(DPAD) else Vector2.ZERO)
-		pad.draw_circle(knob, 13 * size, held_fill if held.has(DPAD) else mark)
-	for control in shown_buttons():
+	if controls.has(DPAD):
+		draw_movement(centre, size, line, fill, held_fill, mark, held, colour)
+	for control in controls.filter(func(control): return control != DPAD and control != BACK):
 		var at := centre_of(control)
 		var radius := radius_of(control)
 		var on: bool = held.has(control) or (control == "B" and options.run == Run.SWITCH and run_switched)
@@ -434,6 +465,19 @@ func draw_controls() -> void:
 			draw_text(Rect2(at - Vector2.ONE * radius, Vector2.ONE * radius * 2), control, roundi(16 * small), mark)
 		elif options.labels == 1:
 			draw_text(Rect2(at - Vector2.ONE * radius, Vector2.ONE * radius * 2), tr("TOUCH_JUMP" if control == "A" else "TOUCH_RUN_LABEL"), 8, mark)
+
+func draw_movement(centre: Vector2, size: float, line: Color, fill: Color, held_fill: Color, mark: Color, held: Array, colour: Color) -> void:
+	pad.draw_circle(centre, radius_of(DPAD), fill)
+	pad.draw_arc(centre, radius_of(DPAD), 0, TAU, 32, line, 1)
+	if options.movement == Movement.DPAD:
+		for button in DIRECTIONS:
+			var forward: Vector2 = DIRECTIONS[button] * size
+			var side := forward.orthogonal() * 6
+			var base := centre + forward * 14
+			pad.draw_colored_polygon([centre + forward * 25, base + side, base - side], Color(colour if options.look != Look.SOLID else Color.WHITE, 1) if held_directions.has(button) else mark)
+	else:
+		var knob := centre + (stick.limit_length(radius_of(DPAD) * 0.6) if held.has(DPAD) else Vector2.ZERO)
+		pad.draw_circle(knob, 13 * size, held_fill if held.has(DPAD) else mark)
 
 func draw_text(area: Rect2, text: String, size: int, colour: Color) -> void:
 	var font := ThemeDB.fallback_font

@@ -38,22 +38,23 @@ func _ready() -> void:
 func _process(_delta: float) -> void:
 	var size := get_viewport().get_visible_rect().size
 	var side: int = Settings.file.touch.menu_side
+	var insets := TouchControls.insets
 	var width := clampf(size.x * 0.36, 112, 190)
 	# On a narrow picture there is no room beside the logo.
-	if title != null and size.x < LOGO_WIDTH + width + MARGIN * 2:
+	if title != null and size.x < LOGO_WIDTH + width + MARGIN * 2 + insets.x + insets.y:
 		side = Side.NORMAL
-	if shown_as != [size, side]:
+	if shown_as != [size, side, insets]:
 		put_back()
-		shown_as = [size, side]
+		shown_as = [size, side, insets]
 		if side != Side.NORMAL:
 			for list in lists:
 				make_buttons(list, side, width)
 	if title != null:
 		var middle := size.x / 2
 		if side == Side.RIGHT:
-			middle = (size.x - width - MARGIN) / 2
+			middle = (insets.x + size.x - width - MARGIN - insets.y) / 2
 		elif side == Side.LEFT:
-			middle = (size.x + width + MARGIN) / 2
+			middle = (size.x - insets.y + width + MARGIN + insets.x) / 2
 		logo.position.x = (get_viewport().get_canvas_transform().affine_inverse() * Vector2(middle, 0)).x if side != Side.NORMAL else 0.0
 		# Every entry can be tapped, so only a way back is needed, away from the buttons.
 		var in_list := side != Side.NORMAL and title.active_options.active
@@ -88,8 +89,9 @@ func make_buttons(list: Node, side: int, width: float) -> void:
 		box.anchor_bottom = 1.0
 		# Longer words, as in other languages, grow towards the middle.
 		box.grow_horizontal = Control.GROW_DIRECTION_BEGIN if side == Side.RIGHT else Control.GROW_DIRECTION_END
-		box.offset_left = -MARGIN - width if side == Side.RIGHT else MARGIN + 10
-		box.offset_right = -MARGIN if side == Side.RIGHT else MARGIN + 10 + width
+		var start := MARGIN + (TouchControls.insets.y if side == Side.RIGHT else TouchControls.insets.x + 10)
+		box.offset_left = -start - width if side == Side.RIGHT else start
+		box.offset_right = -start if side == Side.RIGHT else start + width
 		box.offset_top = TOP
 		box.offset_bottom = -MARGIN
 		box.alignment = BoxContainer.ALIGNMENT_CENTER

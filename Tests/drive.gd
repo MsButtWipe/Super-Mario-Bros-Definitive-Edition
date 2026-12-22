@@ -62,6 +62,12 @@ func run() -> void:
 					TouchControls.enabled = true
 					Settings.file.touch.show = 2
 					TouchControls.refresh()
+				"iphone":
+					# As on an iPhone: no Back gesture, and a notch on the left
+					TouchControls.system_back = false
+					TouchControls.insets = Vector2(24, 24)
+					Settings.file.touch.show = int(parts[1])
+					TouchControls.refresh()
 				"music":
 					var tune: AudioStreamPlayer = Global.current_level.get_node("BGM") if is_instance_valid(Global.current_level) else get_tree().current_scene.get_node("BGM")
 					print("MUSIC %s: %.1f s, playing=%s" % [parts[1], tune.get_playback_position(), tune.playing])

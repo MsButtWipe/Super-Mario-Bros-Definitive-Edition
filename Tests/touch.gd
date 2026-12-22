@@ -222,6 +222,24 @@ func _ready() -> void:
 	menu.queue_free()
 	await frames()
 
+	# iPhones: no Back gesture, and a notch.
+	t.system_back = false
+	Global.in_title_screen = true
+	await set_options({"show": 0})
+	check("iPhone: off still leaves a way back in menus", t.visible and t.shown_controls() == [t.BACK])
+	Global.in_title_screen = false
+	await frames()
+	check("iPhone: and a way to pause in levels", t.visible and t.shown_controls() == ["pause"])
+	Global.in_title_screen = true
+	await set_options({"menus": 0})
+	check("iPhone: hidden in menus also leaves a way back", t.visible and t.shown_controls() == [t.BACK])
+	t.system_back = true
+	await set_options()
+	var pad_x: float = t.centre_of(t.DPAD).x
+	t.insets = Vector2(30, 20)
+	check("buttons stay clear of a notch", t.centre_of(t.DPAD).x == pad_x + 30 and t.centre_of("A").x == far_a.x - 20 and t.centre_of("pause").x < t.pad.size.x - 20)
+	t.insets = Vector2.ZERO
+
 	# Big buttons in menus.
 	await set_options()
 	t.set_menu_back(1)
