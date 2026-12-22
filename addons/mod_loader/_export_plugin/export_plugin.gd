@@ -16,7 +16,7 @@ func _export_file(path: String, type: String, features: PackedStringArray) -> vo
 	if type != "GDScript":
 		return
 	
-	# Definitive Edition: the processed script is stored beside the original's path and remapped to it,
-	# like Godot does with compiled scripts. Storing both under one path makes Android packages invalid.
+	# Definitive Edition: "remap" makes Godot leave out the original file, so the processed script is the
+	# only one stored under this path. Two files with one path make Android packages invalid.
 	var hookable_file := hook_pre_processor.process_script(path, true).to_utf8_buffer()
-	add_file(path.trim_suffix(".gd") + ".hooked.gd", hookable_file, true)
+	add_file(path, hookable_file, true)
