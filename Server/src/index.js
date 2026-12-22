@@ -1,5 +1,5 @@
-// Account server for Super Mario Bros. Definitive Edition: a Cloudflare Worker with a D1 database.
-// The game never sends the password itself, only a slow PBKDF2 key made from it.
+// Butt Wipe Accounts: one account for every Definitive Edition game. A Cloudflare Worker with a D1 database.
+// Docs/BUTT_WIPE_ACCOUNTS.md explains how a game uses it. A game never sends the password itself, only a slow PBKDF2 key made from it.
 
 const DAY = 86400;
 const SESSION_LIFETIME = 180 * DAY;
@@ -7,6 +7,9 @@ const MAX_SAVE_BYTES = 1_000_000;
 const MAX_SMALL_BYTES = 4_096;
 const USERNAME = /^[A-Za-z0-9_-]{3,16}$/;
 const KEY = /^[0-9a-f]{64}$/;
+const BOARD = /^[A-Za-z0-9_-]{1,32}$/;
+// A new game only has to be added here.
+const GAMES = new Set(["smb", "smb2", "smb3", "sml", "sml2", "jungle", "fiesta", "rayman2", "adventures", "mini", "ctr", "ctre", "ctrtt"]);
 
 class ApiError extends Error {
   constructor(status, code, extra = {}) {
@@ -17,6 +20,7 @@ class ApiError extends Error {
 
 const now = () => Math.floor(Date.now() / 1000);
 const hex = (buffer) => [...new Uint8Array(buffer)].map((b) => b.toString(16).padStart(2, "0")).join("");
+const isCount = (value, max) => Number.isSafeInteger(value) && value >= 0 && value <= max;
 const randomHex = (bytes) => hex(crypto.getRandomValues(new Uint8Array(bytes)));
 
 function reply(status, body) {
@@ -115,6 +119,81 @@ async function requireAccount(request, env) {
   return { account, tokenHash };
 }
 
+// Everything one game keeps in an account: /v1/games/<game>/...
+const gameRoutes = {
+  async "GET save"(request, env, game) {
+    const { account } = await requireAccount(request, env);
+    const save = await env.DB.prepare("SELECT revision, data, updated_at FROM game_saves WHERE account_id = ? AND game = ?")
+      .bind(account.id, game).first();
+    return reply(200, { username: account.username, ...(save ?? { revision: 0, data: "", updated_at: 0 }) });
+  },
+
+  // Only replaces the revision the game last saw, so two devices can't silently overwrite each other.
+  async "PUT save"(request, env, game) {
+    const { account } = await requireAccount(request, env);
+    await limit(env, "save", `${account.id} ${game}`, 600, 3600);
+    const body = await readJson(request, MAX_SAVE_BYTES);
+    if (typeof body.data !== "string" || !body.data || !Number.isSafeInteger(body.base_revision) || body.base_revision < 0) {
+      throw new ApiError(400, "bad_request");
+    }
+    const statement = body.base_revision === 0
+      ? env.DB.prepare(`INSERT INTO game_saves (account_id, game, revision, data, updated_at) VALUES (?, ?, 1, ?, ?)
+          ON CONFLICT(account_id, game) DO NOTHING RETURNING revision`).bind(account.id, game, body.data, now())
+      : env.DB.prepare(`UPDATE game_saves SET revision = revision + 1, data = ?, updated_at = ?
+          WHERE account_id = ? AND game = ? AND revision = ? RETURNING revision`)
+        .bind(body.data, now(), account.id, game, body.base_revision);
+    const saved = await statement.first();
+    if (!saved) throw new ApiError(409, "newer_save");
+    return reply(200, { revision: saved.revision });
+  },
+
+  // Keeps the best run for each board: the highest score, then the shortest time.
+  async "POST scores"(request, env, game) {
+    const { account } = await requireAccount(request, env);
+    await limit(env, "score", `${account.id} ${game}`, 600, 3600);
+    const { board, score, time_ms } = await readJson(request, MAX_SMALL_BYTES);
+    if (typeof board !== "string" || !BOARD.test(board) || !isCount(score, 1e9) || !isCount(time_ms, DAY * 1000)) {
+      throw new ApiError(400, "bad_request");
+    }
+    const better = await env.DB.prepare(
+      `INSERT INTO scores (account_id, game, board, score, time_ms, updated_at) VALUES (?, ?, ?, ?, ?, ?)
+       ON CONFLICT(account_id, game, board) DO UPDATE SET
+         score = excluded.score, time_ms = excluded.time_ms, updated_at = excluded.updated_at
+       WHERE excluded.score > scores.score OR (excluded.score = scores.score AND excluded.time_ms < scores.time_ms)
+       RETURNING board`,
+    ).bind(account.id, game, board, score, time_ms, now()).first();
+    return reply(200, { best: Boolean(better) });
+  },
+
+  async "GET scores"(request, env, game) {
+    await requireAccount(request, env);
+    const board = new URL(request.url).searchParams.get("board") ?? "";
+    if (!BOARD.test(board)) throw new ApiError(400, "bad_request");
+    const { results } = await env.DB.prepare(
+      `SELECT username, score, time_ms FROM scores JOIN accounts ON accounts.id = scores.account_id
+       WHERE game = ? AND board = ? ORDER BY score DESC, time_ms ASC, scores.updated_at ASC LIMIT 10`,
+    ).bind(game, board).all();
+    return reply(200, { board, scores: results });
+  },
+
+  // Adds these achievements and answers with all of them. An empty list only asks.
+  async "POST achievements"(request, env, game) {
+    const { account } = await requireAccount(request, env);
+    await limit(env, "achievement", `${account.id} ${game}`, 600, 3600);
+    const { ids } = await readJson(request, MAX_SMALL_BYTES);
+    if (!Array.isArray(ids) || ids.length > 100 || !ids.every((id) => isCount(id, 999))) throw new ApiError(400, "bad_request");
+    if (ids.length) {
+      await env.DB.batch(ids.map((id) => env.DB.prepare(
+        "INSERT INTO achievements (account_id, game, achievement, unlocked_at) VALUES (?, ?, ?, ?) ON CONFLICT DO NOTHING",
+      ).bind(account.id, game, id, now())));
+    }
+    const { results } = await env.DB.prepare(
+      "SELECT achievement FROM achievements WHERE account_id = ? AND game = ? ORDER BY achievement",
+    ).bind(account.id, game).all();
+    return reply(200, { ids: results.map((row) => row.achievement) });
+  },
+};
+
 const routes = {
   async "POST /v1/signup"(request, env, ip) {
     const { username, usernameKey, key } = credentials(await readJson(request, MAX_SMALL_BYTES));
@@ -167,29 +246,22 @@ const routes = {
     return reply(204);
   },
 
-  async "GET /v1/save"(request, env) {
+  // Which games this account has something in.
+  async "GET /v1/account"(request, env) {
     const { account } = await requireAccount(request, env);
-    const save = await env.DB.prepare("SELECT revision, data, updated_at FROM saves WHERE account_id = ?").bind(account.id).first();
-    return reply(200, { username: account.username, ...(save ?? { revision: 0, data: "", updated_at: 0 }) });
+    const { results } = await env.DB.prepare(
+      `SELECT game, MAX(updated_at) AS updated_at FROM (
+         SELECT game, updated_at FROM game_saves WHERE account_id = ?1
+         UNION ALL SELECT game, updated_at FROM scores WHERE account_id = ?1
+         UNION ALL SELECT game, unlocked_at FROM achievements WHERE account_id = ?1
+       ) GROUP BY game ORDER BY game`,
+    ).bind(account.id).all();
+    return reply(200, { username: account.username, games: results });
   },
 
-  // Only replaces the revision the game last saw, so two devices can't silently overwrite each other.
-  async "PUT /v1/save"(request, env) {
-    const { account } = await requireAccount(request, env);
-    await limit(env, "save", account.id, 600, 3600);
-    const body = await readJson(request, MAX_SAVE_BYTES);
-    if (typeof body.data !== "string" || !body.data || !Number.isSafeInteger(body.base_revision) || body.base_revision < 0) {
-      throw new ApiError(400, "bad_request");
-    }
-    const statement = body.base_revision === 0
-      ? env.DB.prepare(`INSERT INTO saves (account_id, revision, data, updated_at) VALUES (?, 1, ?, ?)
-          ON CONFLICT(account_id) DO NOTHING RETURNING revision`).bind(account.id, body.data, now())
-      : env.DB.prepare(`UPDATE saves SET revision = revision + 1, data = ?, updated_at = ?
-          WHERE account_id = ? AND revision = ? RETURNING revision`).bind(body.data, now(), account.id, body.base_revision);
-    const saved = await statement.first();
-    if (!saved) throw new ApiError(409, "newer_save");
-    return reply(200, { revision: saved.revision });
-  },
+  // Versions from before other games joined only know this address.
+  "GET /v1/save": (request, env) => gameRoutes["GET save"](request, env, "smb"),
+  "PUT /v1/save": (request, env) => gameRoutes["PUT save"](request, env, "smb"),
 
   async "POST /v1/delete-account"(request, env) {
     const { account } = await requireAccount(request, env);
@@ -198,7 +270,8 @@ const routes = {
     if (!KEY.test(body.key ?? "") || !sameHash(await mac(env, "password", account.salt, body.key), account.password_hash)) {
       throw new ApiError(401, "wrong_login");
     }
-    await env.DB.batch(["sessions", "saves"].map((table) => env.DB.prepare(`DELETE FROM ${table} WHERE account_id = ?`).bind(account.id))
+    // The account's data in every game goes with it.
+    await env.DB.batch(["sessions", "game_saves", "scores", "achievements"].map((table) => env.DB.prepare(`DELETE FROM ${table} WHERE account_id = ?`).bind(account.id))
       .concat(env.DB.prepare("DELETE FROM accounts WHERE id = ?").bind(account.id)));
     return reply(204);
   },
@@ -206,11 +279,14 @@ const routes = {
 
 export default {
   async fetch(request, env) {
-    const route = `${request.method} ${new URL(request.url).pathname}`;
+    const { pathname } = new URL(request.url);
+    const route = `${request.method} ${pathname}`;
     try {
-      const handler = Object.hasOwn(routes, route) ? routes[route] : null;
-      if (!handler) throw new ApiError(404, "not_found");
-      return await handler(request, env, request.headers.get("cf-connecting-ip") ?? "unknown");
+      const [, game, thing] = pathname.match(/^\/v1\/games\/([a-z0-9]+)\/([a-z]+)$/) ?? [];
+      const gameRoute = `${request.method} ${thing}`;
+      if (GAMES.has(game) && Object.hasOwn(gameRoutes, gameRoute)) return await gameRoutes[gameRoute](request, env, game);
+      if (!Object.hasOwn(routes, route)) throw new ApiError(404, "not_found");
+      return await routes[route](request, env, request.headers.get("cf-connecting-ip") ?? "unknown");
     } catch (error) {
       if (error instanceof ApiError) return reply(error.status, { error: error.code, ...error.extra });
       console.error(JSON.stringify({ message: "request failed", route, error: String(error?.stack ?? error) }));

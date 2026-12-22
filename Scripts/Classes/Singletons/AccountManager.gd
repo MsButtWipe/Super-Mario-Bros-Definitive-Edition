@@ -1,5 +1,5 @@
 extends Node
-## Online accounts. Each save slot can be signed in to its own account, which keeps a copy of
+## Butt Wipe Accounts, shared by every Definitive Edition game. Each save slot can be signed in to its own account, which keeps a copy of
 ## everything in that slot. The server is in the Server folder.
 
 signal changed
@@ -8,6 +8,8 @@ signal busy_changed
 ## Set in Project Settings once the server is online. "-- --account-server=URL" overrides it for testing.
 var server_url: String = ProjectSettings.get_setting("application/account_server", "")
 
+## Butt Wipe Accounts work in every Definitive Edition game. Each game has its own save in the account.
+const SAVE_PATH := "/games/smb/save"
 const KEY_ITERATIONS := 100_000
 const MAX_UNPACKED_BYTES := 8_000_000
 const SYNC_DELAY := 5.0
@@ -108,7 +110,7 @@ func sync() -> void:
 		return
 	busy = true
 	var slot := SaveManager.current_slot
-	var remote := await request(HTTPClient.METHOD_GET, "/save")
+	var remote := await request(HTTPClient.METHOD_GET, SAVE_PATH)
 	if slot == SaveManager.current_slot and is_signed_in() and not remote.has("error"):
 		var local := pack_slot()
 		var has_local_changes: bool = local.hash != session.synced and not SaveManager.slot_is_empty(slot)
@@ -127,7 +129,7 @@ func sync() -> void:
 
 func upload(local: Dictionary, base_revision: int) -> void:
 	var slot := SaveManager.current_slot
-	var answer := await request(HTTPClient.METHOD_PUT, "/save", {"base_revision": base_revision, "data": local.data})
+	var answer := await request(HTTPClient.METHOD_PUT, SAVE_PATH, {"base_revision": base_revision, "data": local.data})
 	if slot != SaveManager.current_slot or not is_signed_in():
 		return
 	if answer.has("revision"):

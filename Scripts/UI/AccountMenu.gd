@@ -126,11 +126,11 @@ func build() -> void:
 	rows.clear()
 	match page:
 		"offline":
-			title.text = tr("MENU_ACCOUNT")
+			title.text = tr("MENU_ACCOUNT_TITLE")
 			message = tr("MENU_ACCOUNT_NO_SERVER")
 			add_row("MENU_ACCOUNT_BACK", close)
 		"start":
-			title.text = tr("MENU_ACCOUNT")
+			title.text = tr("MENU_ACCOUNT_TITLE")
 			add_row("slot", next_slot)
 			add_row("MENU_ACCOUNT_LOG_IN", go_to.bind("login"))
 			add_row("MENU_ACCOUNT_CREATE", go_to.bind("signup"))

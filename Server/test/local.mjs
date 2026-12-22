@@ -13,6 +13,7 @@ export function makeEnv(file = ":memory:") {
     const statement = {
       bind(...values) { args = values; return statement; },
       async first() { return db.prepare(sql).get(...args) ?? null; },
+      async all() { return { results: db.prepare(sql).all(...args) }; },
       async run() { return db.prepare(sql).run(...args); },
     };
     return statement;

@@ -1,4 +1,4 @@
--- One account holds the progress of one save slot.
+-- Butt Wipe Accounts: one account for every game, with separate data in each.
 CREATE TABLE IF NOT EXISTS accounts (
   id TEXT PRIMARY KEY,
   username TEXT NOT NULL,
@@ -14,11 +14,30 @@ CREATE TABLE IF NOT EXISTS sessions (
   expires_at INTEGER NOT NULL
 );
 CREATE INDEX IF NOT EXISTS sessions_by_account ON sessions(account_id);
-CREATE TABLE IF NOT EXISTS saves (
-  account_id TEXT PRIMARY KEY REFERENCES accounts(id) ON DELETE CASCADE,
+CREATE TABLE IF NOT EXISTS game_saves (
+  account_id TEXT NOT NULL REFERENCES accounts(id) ON DELETE CASCADE,
+  game TEXT NOT NULL,
   revision INTEGER NOT NULL,
   data TEXT NOT NULL,
-  updated_at INTEGER NOT NULL
+  updated_at INTEGER NOT NULL,
+  PRIMARY KEY (account_id, game)
+);
+CREATE TABLE IF NOT EXISTS scores (
+  account_id TEXT NOT NULL REFERENCES accounts(id) ON DELETE CASCADE,
+  game TEXT NOT NULL,
+  board TEXT NOT NULL,
+  score INTEGER NOT NULL,   -- higher is better
+  time_ms INTEGER NOT NULL, -- lower is better, when the score is the same
+  updated_at INTEGER NOT NULL,
+  PRIMARY KEY (account_id, game, board)
+);
+CREATE INDEX IF NOT EXISTS scores_by_board ON scores(game, board, score DESC, time_ms);
+CREATE TABLE IF NOT EXISTS achievements (
+  account_id TEXT NOT NULL REFERENCES accounts(id) ON DELETE CASCADE,
+  game TEXT NOT NULL,
+  achievement INTEGER NOT NULL,
+  unlocked_at INTEGER NOT NULL,
+  PRIMARY KEY (account_id, game, achievement)
 );
 CREATE TABLE IF NOT EXISTS attempts (
   bucket TEXT PRIMARY KEY,

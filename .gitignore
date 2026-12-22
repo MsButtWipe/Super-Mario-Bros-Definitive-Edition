@@ -19,3 +19,6 @@ godotgif/bin/~godotgif.windows.template_debug.x86_64.dll
 *.nes
 *.TMP
 ~*.dll
+
+# Holds the Cloudflare account name
+.wrangler/
