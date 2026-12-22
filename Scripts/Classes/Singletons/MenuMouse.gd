@@ -11,7 +11,7 @@ const LISTS := ["TitleScreenOptions", "StoryPause", "SaveSlotSelect", "SpeedrunT
 const CAROUSELS := ["CampaignSelect", "CharacterSelect"]
 ## Screens where a click anywhere continues.
 const CLICK_THROUGH := ["Credits", "Disclaimer"]
-const OTHERS := ["SettingsMenu", "AchievementMenu", "AccountMenu", "MultiplayerMenu"]
+const OTHERS := ["SettingsMenu", "AchievementMenu", "AccountMenu", "MultiplayerMenu", "GameBananaMenu"]
 const SIDEWAYS := ["CampaignSelect", "CharacterSelect", "SaveDeletionWarning", "MarathonSelect", "BooSelect",
 	"QuestSelect", "WorldSelect", "LevelSelect", "CustomWorldSelect", "CustomLevelSelect"]
 
@@ -159,7 +159,7 @@ func select(menu: Node, index: int) -> void:
 # --- Clicking ---
 
 func click(point: Vector2) -> void:
-	if not open_menus(["AccountMenu", "MultiplayerMenu"]).is_empty():
+	if not open_menus(["AccountMenu", "MultiplayerMenu", "GameBananaMenu"]).is_empty():
 		return
 	for menu in open_menus(LISTS):
 		var index := item_at(menu, point)
@@ -242,7 +242,9 @@ func go_back() -> void:
 func scroll(direction: int) -> void:
 	if direction == 0:
 		return
-	if not open_menus(["AccountMenu", "MultiplayerMenu"]).is_empty():
+	for menu in open_menus(["GameBananaMenu"]):
+		menu.scroll(direction)
+	if not open_menus(["AccountMenu", "MultiplayerMenu", "GameBananaMenu"]).is_empty():
 		return
 	for menu in open_menus(LISTS + CAROUSELS + ["AchievementMenu"]):
 		if menus[menu] in SIDEWAYS:

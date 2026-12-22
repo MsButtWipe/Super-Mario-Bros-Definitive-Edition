@@ -87,6 +87,9 @@ func run() -> void:
 					wheel.button_index = MOUSE_BUTTON_RIGHT if parts[0] == "rclick" else MOUSE_BUTTON_WHEEL_DOWN if parts[1] == "down" else MOUSE_BUTTON_WHEEL_UP
 					wheel.pressed = true
 					get_viewport().push_input(wheel, true)
+					var let_go := wheel.duplicate()
+					let_go.pressed = false
+					get_viewport().push_input(let_go, true)
 					await get_tree().create_timer(0.4).timeout
 				"point":
 					var target := parts[1].split_floats(",")

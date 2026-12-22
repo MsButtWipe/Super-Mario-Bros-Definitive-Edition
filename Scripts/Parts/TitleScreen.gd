@@ -15,6 +15,7 @@ var has_achievements_to_unlock := false
 
 var account_button := AccountButton.new()
 var account_menu := AccountMenu.new()
+var gamebanana_menu := GameBananaMenu.new()
 var multiplayer_menu := MultiplayerMenu.new()
 
 var star_offset_x := 0
@@ -94,6 +95,16 @@ func setup_account() -> void:
 	account_menu.set_anchors_preset(Control.PRESET_FULL_RECT)
 	$CanvasLayer.add_child(account_menu)
 	account_menu.closed.connect(%Extras.open)
+	var entry: Label = %Extras.options[0].duplicate()
+	entry.name = "GameBanana"
+	entry.text = "GameBanana"
+	account_button.add_sibling(entry)
+	%Extras.options.append(entry)
+	%Extras.add_theme_constant_override("separation", -4)
+	%Extras.option_4_selected.connect(gamebanana_menu.open)
+	gamebanana_menu.set_anchors_preset(Control.PRESET_FULL_RECT)
+	$CanvasLayer.add_child(gamebanana_menu)
+	gamebanana_menu.closed.connect(%Extras.open)
 	SaveManager.slot_changed.connect(slot_changed)
 	AccountManager.changed.connect(show_account_notice)
 	show_account_notice()

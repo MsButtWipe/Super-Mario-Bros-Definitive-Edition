@@ -134,10 +134,18 @@ func erase_slot(slot: int) -> void:
 		reload_slot()
 
 func delete_folder(path: String) -> void:
-	for folder in DirAccess.get_directories_at(path):
-		delete_folder(path.path_join(folder))
-	for file in DirAccess.get_files_at(path):
-		DirAccess.remove_absolute(path.path_join(file))
+	var directory := DirAccess.open(path)
+	if directory == null:
+		return
+	directory.include_hidden = true
+	for folder in directory.get_directories():
+		# A link is only removed itself, never what it points to.
+		if directory.is_link(folder):
+			directory.remove(folder)
+		else:
+			delete_folder(path.path_join(folder))
+	for file in directory.get_files():
+		directory.remove(file)
 	DirAccess.remove_absolute(path)
 
 func write_save_to_file(json: Dictionary, path: String) -> void:

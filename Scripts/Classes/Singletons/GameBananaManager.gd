@@ -1,59 +1,229 @@
 extends Node
+## Finds this game's mods on GameBanana, downloads them and puts them where the game looks for them.
+## Everything it installs is written down in gamebanana.json, so that it can be removed again.
 
-enum Type{ALL, RESOURCE_PACK = 37941, CUSTOM_CHARACTER = 39525}
-enum Sort{RECENT, DOWNLOADS, FEATURED}
+const GAME_ID := 22798
+const CATEGORIES := {"ALL": 0, "CHARACTERS": 39525, "RESOURCES": 37941, "LEVELS": 37942, "OTHER": 37912}
+const SORTS := {"DOWNLOADS": "Generic_MostDownloaded", "LIKES": "Generic_MostLiked", "NEWEST": "Generic_Newest", "UPDATED": "Generic_LatestUpdated"}
+const PAGE_SIZE := 5
+const PICTURE_LIMIT := 60
 
-signal response_recieved(response: Dictionary)
-signal response_failed()
+signal changed
 
-@onready var http = HTTPRequest.new()
-
-const GAME_ID = 22798
-
-var current_list := []
-
-signal list_recieved
+## The mod being downloaded or installed, or 0.
+var busy_mod := 0
+var installing := false
+## Set when something was installed or removed that the menus haven't loaded yet.
+var needs_reload := false
+var server := "https://gamebanana.com"
+var pictures: Dictionary[String, Texture2D] = {}
+var download: HTTPRequest = null
+var installed := {}
 
 func _ready() -> void:
-	add_child(http)
-	http.request_completed.connect(on_request_completed)
+	for argument in OS.get_cmdline_user_args():
+		if argument.begins_with("--gamebanana="):
+			server = argument.trim_prefix("--gamebanana=")
+	installed = JSONParser.parse_to_dict(record_path()) if FileAccess.file_exists(record_path()) else {}
 
-func get_mod_list(page_num := 0, filter := Type.ALL, sort := Sort.FEATURED, search := "") -> Array:
-	var url := generate_url(page_num, filter, sort, search)
-	print(url)
-	http.request(url)
-	await list_recieved
-	return current_list
+# --- Looking around ---
 
-## Credit - TekkaGB: PizzaOven, FeedGenerator.cs
-func generate_url(page_num := 0, filter := Type.ALL, sort := Sort.FEATURED, search := "") -> String:
-	var url := "https://gamebanana.com/apiv6/Mod/"
-	
+## Returns {mods, pages} or {error}.
+func get_mods(category: String, sort: String, search: String, page: int) -> Dictionary:
+	var url := server + "/apiv11/Mod/Index?_nPerpage=%d&_nPage=%d&_aFilters%%5BGeneric_Game%%5D=%d&_sSort=%s" % [PAGE_SIZE, page, GAME_ID, SORTS[sort]]
+	if CATEGORIES[category] != 0:
+		url += "&_aFilters%%5BGeneric_Category%%5D=%d" % CATEGORIES[category]
 	if search != "":
-		url += "ByName?_sName=*{search}*&_idGameRow={GAMEID}&".format({"search": search, "GAMEID": GAME_ID})
-	else:
-		url += "ByGame?_aGameRowIds[]={GAMEID}&".format({"GAMEID": GAME_ID})
+		url += "&_aFilters%5BGeneric_Name%5D=contains%2C" + search.uri_encode()
+	var answer := await get_json(url)
+	if not answer.get("_aRecords") is Array or not answer.get("_aMetadata") is Dictionary:
+		return {"error": true}
+	return {"mods": answer._aRecords, "pages": maxi(1, ceili(float(answer._aMetadata.get("_nRecordCount", 0)) / PAGE_SIZE))}
 
-	url += "_csvProperties=_sName,_sModelName,_aSubmitter,_tsDateUpdated,_tsDateAdded,_sDescription,_aCategory,_aRootCategory,_aFiles"
-	
-	match sort:
-		Sort.RECENT:
-			url += "&_sOrderBy=_tsDateUpdated,DESC"
-		Sort.FEATURED:
-			url += "&_aArgs[]=_sbWasFeatured%20=%20true&_sOrderBy=_tsDateAdded,DESC"
-		Sort.DOWNLOADS:
-			url += "&_sOrderBy=_nDownloadCount,DESC"
-	
-	if filter != Type.ALL:
-		url += "&_aCategoryRowIds[]={ID}".format({"ID": filter})
-	
-	url += "&_nPage={PAGE}".format({"PAGE": page_num})
-	return url
+## Everything about one mod, including its files, or an empty dictionary.
+func get_mod(id: int) -> Dictionary:
+	return await get_json("%s/apiv11/Mod/%d/ProfilePage" % [server, id])
 
-func on_request_completed(result: int, response_code: int, headers: PackedStringArray, body: PackedByteArray) -> void:
-	if response_code == HTTPClient.RESPONSE_OK:
-		var json = JSON.parse_string(body.get_string_from_utf8())
-		current_list = json
-		list_recieved.emit()
-	else:
-		print([result, response_code, headers, body.get_string_from_utf8()])
+func get_json(url: String) -> Dictionary:
+	var body := await fetch(url)
+	var answer: Variant = JSON.parse_string(body.get_string_from_utf8()) if not body.is_empty() else null
+	return answer if answer is Dictionary else {}
+
+func fetch(url: String) -> PackedByteArray:
+	var http := HTTPRequest.new()
+	http.timeout = 20
+	http.body_size_limit = 8 * 1024 * 1024
+	add_child(http)
+	var answer := [HTTPRequest.RESULT_CANT_CONNECT, 0, [], PackedByteArray()]
+	if http.request(url) == OK:
+		answer = await http.request_completed
+	http.queue_free()
+	return answer[3] if answer[0] == HTTPRequest.RESULT_SUCCESS and answer[1] == 200 else PackedByteArray()
+
+## A mod's first picture, or null.
+func get_picture(mod: Dictionary, large := false) -> Texture2D:
+	var media: Variant = mod.get("_aPreviewMedia")
+	# Mods with a content rating are listed without their picture.
+	if not media is Dictionary or not media.get("_aImages") is Array or media._aImages.is_empty() or mod.get("_bHasContentRatings", false) or mod.has("_aContentRatings"):
+		return null
+	var image: Dictionary = media._aImages[0]
+	var file: String = image.get("_sFile220" if large else "_sFile100", image.get("_sFile", ""))
+	var url := "%s/%s" % [image.get("_sBaseUrl", ""), file]
+	if pictures.has(url):
+		return pictures[url]
+	var picture := make_picture(await fetch(url))
+	if pictures.size() >= PICTURE_LIMIT:
+		pictures.erase(pictures.keys()[0])
+	pictures[url] = picture
+	return picture
+
+func make_picture(data: PackedByteArray) -> Texture2D:
+	if data.size() < 12:
+		return null
+	var image := Image.new()
+	var error := ERR_FILE_UNRECOGNIZED
+	if data[0] == 0xff and data[1] == 0xd8:
+		error = image.load_jpg_from_buffer(data)
+	elif data[0] == 0x89 and data[1] == 0x50:
+		error = image.load_png_from_buffer(data)
+	elif data.slice(8, 12).get_string_from_ascii() == "WEBP":
+		error = image.load_webp_from_buffer(data)
+	return ImageTexture.create_from_image(image) if error == OK else null
+
+# --- Installing ---
+
+## Downloads and installs one of a mod's files. Returns "" or what went wrong.
+func install(mod: Dictionary, file: Dictionary, allow_code := false) -> String:
+	if busy_mod != 0:
+		return "busy"
+	if str(file.get("_sAvResult", "clean")) not in ["clean", ""] or str(file.get("_sAnalysisResult", "ok")) not in ["ok", ""]:
+		return "unsafe"
+	if not ModInstaller.can_open(str(file._sFile)):
+		return "archive"
+	busy_mod = int(mod._idRow)
+	installing = false
+	var folder: String = Global.config_path.path_join("gamebanana_temp")
+	SaveManager.delete_folder(folder)
+	DirAccess.make_dir_recursive_absolute(folder)
+	var archive: String = folder.path_join("download." + str(file._sFile).get_extension().to_lower())
+	var result := await download_file("%s/dl/%d" % [server, int(file._idRow)], archive, str(file.get("_sMd5Checksum", "")))
+	if result == "":
+		installing = true
+		var installer := ModInstaller.new()
+		installer.fallback_name = str(mod._sName)
+		installer.allow_code = allow_code
+		# Large packs take a while to unpack, so that happens beside the game.
+		var task := WorkerThreadPool.add_task(installer.prepare.bind(archive, folder.path_join("files")))
+		while not WorkerThreadPool.is_task_completed(task):
+			await get_tree().process_frame
+		WorkerThreadPool.wait_for_task_completion(task)
+		result = installer.error
+		if result == "":
+			# The new version is ready, so the old one can go.
+			var was_on := remove_files(busy_mod)
+			var paths := installer.finish()
+			installed[str(busy_mod)] = {"name": str(mod._sName), "file": int(file._idRow), "date": int(file.get("_tsDateAdded", 0)), "paths": paths}
+			save_record()
+			for path in paths:
+				if was_on and path.begins_with("resource_packs/"):
+					set_pack(path.get_file(), true)
+			needs_reload = true
+			result = installer.error
+	SaveManager.delete_folder(folder)
+	busy_mod = 0
+	changed.emit()
+	return result
+
+func download_file(url: String, path: String, checksum: String) -> String:
+	download = HTTPRequest.new()
+	download.download_file = path
+	download.use_threads = true
+	add_child(download)
+	var answer := [HTTPRequest.RESULT_CANT_CONNECT, 0]
+	if download.request(url) == OK:
+		answer = await download.request_completed
+	download.queue_free()
+	download = null
+	if answer[0] != HTTPRequest.RESULT_SUCCESS or answer[1] != 200:
+		return "download"
+	if checksum != "" and FileAccess.get_md5(path) != checksum:
+		return "download"
+	return ""
+
+## How much is downloaded, from 0 to 1.
+func progress() -> float:
+	if download == null:
+		return 1.0
+	return float(download.get_downloaded_bytes()) / maxi(download.get_body_size(), 1)
+
+# --- What is installed ---
+
+func record_path() -> String:
+	return Global.config_path.path_join("gamebanana.json")
+
+func save_record() -> void:
+	JSONParser.save_to_file(installed, record_path())
+
+func is_installed(id: int) -> bool:
+	return installed.has(str(id))
+
+func paths_of(id: int) -> Array:
+	return installed.get(str(id), {}).get("paths", []).filter(is_own_path)
+
+## Only things inside the folders for mods may ever be removed.
+func is_own_path(path: String) -> bool:
+	var parts := path.split("/")
+	return parts.size() == 2 and parts[0] in ModInstaller.FOLDERS and parts[1] != "" and parts[1] == ModInstaller.safe_name(parts[1], "")
+
+func remove(id: int) -> void:
+	if busy_mod != 0:
+		return
+	remove_files(id)
+	installed.erase(str(id))
+	save_record()
+	needs_reload = true
+	changed.emit()
+
+## Returns whether one of its resource packs was in use.
+func remove_files(id: int) -> bool:
+	var was_on := false
+	for path: String in paths_of(id):
+		var full: String = Global.config_path.path_join(path)
+		if path.begins_with("resource_packs/") and Settings.file.visuals.resource_packs.has(path.get_file()):
+			was_on = true
+			set_pack(path.get_file(), false)
+		if DirAccess.dir_exists_absolute(full):
+			SaveManager.delete_folder(full)
+		elif FileAccess.file_exists(full):
+			DirAccess.remove_absolute(full)
+	return was_on
+
+func packs_of(id: int) -> Array:
+	return paths_of(id).filter(func(path: String): return path.begins_with("resource_packs/")).map(func(path: String): return path.get_file())
+
+func pack_is_on(id: int) -> bool:
+	return packs_of(id).any(func(pack: String): return Settings.file.visuals.resource_packs.has(pack))
+
+func set_pack(pack: String, on: bool) -> void:
+	Settings.file.visuals.resource_packs.erase(pack)
+	ResourceSetterNew.pack_configs.erase(pack)
+	if on:
+		Settings.file.visuals.resource_packs.push_front(pack)
+		var config: String = Global.config_path.path_join("resource_packs/%s/config.json" % pack)
+		if FileAccess.file_exists(config):
+			ResourceSetterNew.pack_configs[pack] = JSONParser.parse_to_dict(config)
+	Settings.save_settings()
+
+## Uses the packs of a mod, or stops using them.
+func use_packs(id: int, on: bool) -> void:
+	var packs := packs_of(id)
+	packs.reverse()
+	for pack: String in packs:
+		set_pack(pack, on)
+	ResourceSetter.cache.clear()
+	ResourceSetterNew.clear_cache()
+	ResourceGetter.cache.clear()
+	AudioManager.current_level_theme = ""
+	Global.load_default_translations()
+	Global.update_theme()
+	changed.emit()
