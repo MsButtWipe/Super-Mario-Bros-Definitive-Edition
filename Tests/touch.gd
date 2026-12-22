@@ -101,10 +101,10 @@ func _ready() -> void:
 		check("size %d fits on the screen, A beside B" % size, ok and t.centre_of("A").distance_to(t.centre_of("B")) >= t.radius_of("A") * 2)
 
 	await set_options({"menus": 0})
-	check("hidden in menus", not t.visible)
+	check("hidden in menus, except the way back", t.visible and t.shown_controls() == [t.BACK])
 	t.preview = true
 	await frames()
-	check("but not in the Touch settings", t.visible)
+	check("but not in the Touch settings", t.shown_controls().has(t.DPAD) and t.shown_controls().has(t.BACK))
 	t.preview = false
 
 	# From here on as if in a level.
@@ -242,14 +242,21 @@ func _ready() -> void:
 
 	# Big buttons in menus.
 	await set_options()
-	t.set_menu_back(1)
+	check("menus always have a way back", t.shown_controls().has(t.BACK) and not t.shown_controls().has("pause"))
+	t.hide_for_menu(true)
+	check("also when every part can be tapped", t.visible and t.shown_controls() == [t.BACK])
+	t.hide_for_menu(false)
+	Global.in_title_screen = false
+	check("but levels don't", not t.shown_controls().has(t.BACK))
+	Global.in_title_screen = true
+	t.set_menu(true, false)
 	check("beside big buttons there is only a way back", t.shown_controls() == [t.BACK] and t.control_at(t.centre_of(t.BACK)) == t.BACK)
-	var on_left: bool = t.centre_of(t.BACK).x < t.pad.size.x / 2
-	await set_options({"menu_side": 2})
-	check("away from the buttons", on_left and t.centre_of(t.BACK).x > t.pad.size.x / 2)
-	t.set_menu_back(0)
+	await set_options({"side": 1})
+	check("opposite the pause button", (t.centre_of(t.BACK).x > t.pad.size.x / 2) != (t.centre_of("pause").x > t.pad.size.x / 2))
+	await set_options()
+	t.set_menu(true, true)
 	check("the first menu has no way back", t.shown_controls().is_empty())
-	t.set_menu_back(-1)
+	t.set_menu(false, false)
 	await set_options()
 	var pause: Control = load("res://Scenes/Prefabs/UI/BasePauseMenu.tscn").instantiate()
 	add_child(pause)

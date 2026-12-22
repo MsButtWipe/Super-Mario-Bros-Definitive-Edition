@@ -62,6 +62,15 @@ func run() -> void:
 					TouchControls.enabled = true
 					Settings.file.touch.show = 2
 					TouchControls.refresh()
+				"finger":
+					# A real touch, in the game's own pixels
+					var at := parts[1].split_floats(",")
+					for down in [true, false]:
+						var touch := InputEventScreenTouch.new()
+						touch.position = Vector2(at[0], at[1])
+						touch.pressed = down
+						get_viewport().push_input(touch, true)
+						await get_tree().create_timer(0.15).timeout
 				"iphone":
 					# As on an iPhone: no Back gesture, and a notch on the left
 					TouchControls.system_back = false

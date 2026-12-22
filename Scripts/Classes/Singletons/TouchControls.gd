@@ -42,8 +42,12 @@ var pad := Control.new()
 var menu_open := false
 ## The Touch settings are open.
 var preview := false
-## For menus whose entries are big buttons: 1 only shows a way back, 0 shows nothing, -1 is as usual.
-var menu_back := -1
+## A menu whose entries are big buttons is open, so the D-pad and A and B aren't needed.
+var big_buttons := false
+## The first menu is open, which there is no way back from.
+var first_menu := false
+## The Back button on the screen was touched, and not the key that is also used for deleting letters.
+var back_touched := false
 ## iPhones and iPads have no Back button or gesture.
 var system_back := OS.get_name() != "iOS"
 ## Room that a notch or camera takes on the left (x) and right (y).
@@ -99,22 +103,23 @@ func update_insets() -> void:
 		pad.queue_redraw()
 
 func update_visibility() -> void:
-	var wanted: bool = enabled and (not menu_open or editing)
-	if options.show == 0 and not editing:
-		wanted = wanted and needs_back() and Input.get_connected_joypads().is_empty()
-	elif options.show == 1 and not editing and not Input.get_connected_joypads().is_empty():
-		wanted = false
-	elif options.menus == 0 and not (in_level() or preview or editing or menu_back == 1 or needs_back()):
-		wanted = false
+	var wanted := enabled
+	if not editing:
+		var controller := not Input.get_connected_joypads().is_empty()
+		if in_level():
+			wanted = wanted and not menu_open and (options.show != 0 or needs_back())
+		if options.show != 2:
+			wanted = wanted and not controller
 	if not wanted and visible:
 		release_all()
 	visible = wanted
 	set_process_input(wanted)
 
-func set_menu_back(value: int) -> void:
-	if menu_back != value:
+func set_menu(buttons: bool, first: bool) -> void:
+	if big_buttons != buttons or first_menu != first:
 		release_all()
-		menu_back = value
+		big_buttons = buttons
+		first_menu = first
 		pad.queue_redraw()
 
 func set_option(value: int, key: String) -> void:
@@ -138,7 +143,7 @@ func _process(delta: float) -> void:
 		drawn_controls = controls
 		pad.queue_redraw()
 	var fade: float = FADE_TIMES[options.fade]
-	var faded := fade > 0.0 and idle > fade and fingers.is_empty() and not editing
+	var faded := fade > 0.0 and idle > fade and fingers.is_empty() and not editing and in_level()
 	pad.modulate.a = move_toward(pad.modulate.a, 0.0 if faded else 1.0, delta * (2.0 if faded else 10.0))
 	update_run()
 	if editing and Global.multibind_action_just_pressed("ui_back"):
@@ -201,10 +206,8 @@ func centre_of(control: String) -> Vector2:
 		"B": at = Vector2(area.x - 8 - 56 * size, area.y - 14 - 18 * size)
 		"chat": at.x -= 26 * size
 		BACK:
-			at = Vector2(26 + insets.x, area.y - 26)
-			if options.menu_side == TouchMenuLayout.Side.LEFT:
-				at.x = area.x - 26 - insets.y
-			return at
+			# Always in the same corner, opposite the pause button.
+			return Vector2(area.x - 22 - insets.y if options.side == 1 else 22 + insets.x, 20)
 	at += options.moved.get(control, Vector2.ZERO)
 	if options.side == 1:
 		at.x = area.x - at.x
@@ -217,14 +220,16 @@ func centre_of(control: String) -> Vector2:
 	var edge := Vector2.ONE * radius_of(control)
 	return at.clamp(edge, (area - edge).max(edge))
 
+## Every menu has a Back button in the corner, whatever else is on the screen.
 func shown_controls() -> Array:
-	if menu_back >= 0 and not editing:
-		return [BACK] if menu_back == 1 else []
-	if not editing and not preview and not in_level() and (options.show == 0 or options.menus == 0):
-		return [BACK]
-	if not editing and options.show == 0 and not preview:
-		return ["pause"]
-	return [DPAD] + shown_buttons()
+	if editing:
+		return [DPAD] + shown_buttons()
+	if in_level() and not preview:
+		return [DPAD] + shown_buttons() if options.show != 0 else ["pause"]
+	var back := [] if first_menu else [BACK]
+	if menu_open or big_buttons or options.show == 0 or (options.menus == 0 and not preview):
+		return back
+	return [DPAD] + shown_buttons() + back
 
 ## The chat button is only there while playing online.
 func shown_buttons() -> Array:
@@ -235,6 +240,9 @@ func shown_buttons() -> Array:
 			return OnlinePlay.in_room()
 		# There always has to be some way to pause.
 		if control == "pause":
+			# In menus the Back button does the same.
+			if not in_level() and not preview and Global.current_game_mode != Global.GameMode.LEVEL_EDITOR:
+				return false
 			return options.pause_button == 1 or needs_back()
 		return true)
 
@@ -295,7 +303,9 @@ func press_control(finger: int, control: String, point: Vector2) -> void:
 		set_directions(point)
 		return
 	if control == BACK:
-		tap_action("ui_back")
+		back_touched = true
+		await tap_action("ui_back")
+		back_touched = false
 		return
 	if control == "B" and in_level():
 		run_switched = not run_switched
@@ -436,14 +446,12 @@ func draw_controls() -> void:
 		fill = Color.TRANSPARENT
 	var held := fingers.values()
 	var controls := shown_controls()
-	if not controls.has(DPAD):
-		if controls.has(BACK):
-			var at := centre_of(BACK)
-			pad.draw_circle(at, radius_of(BACK), held_fill if held.has(BACK) else fill)
-			pad.draw_arc(at, radius_of(BACK), 0, TAU, 24, line, 1)
-			pad.draw_colored_polygon([at + Vector2(-8, 0), at + Vector2(4, -7), at + Vector2(4, 7)], mark)
-		if not controls.has("pause"):
-			return
+	if controls.has(BACK):
+		var at := centre_of(BACK)
+		var clear := Color(colour, maxf(strength, 0.8))
+		pad.draw_circle(at, radius_of(BACK), Color(colour, 0.6) if held.has(BACK) else Color(0, 0, 0, 0.6))
+		pad.draw_arc(at, radius_of(BACK), 0, TAU, 24, clear, 1)
+		pad.draw_colored_polygon([at + Vector2(-8, 0), at + Vector2(4, -7), at + Vector2(4, 7)], clear)
 	var centre := centre_of(DPAD)
 	var size := scale_of(DPAD)
 	if controls.has(DPAD):

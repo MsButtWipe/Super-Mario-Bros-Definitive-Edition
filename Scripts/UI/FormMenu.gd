@@ -199,7 +199,7 @@ func _process(_delta: float) -> void:
 	if editing != "":
 		keys.handle_input()
 		if Global.multibind_action_just_pressed("ui_back"):
-			if values.get(editing, "") == "":
+			if values.get(editing, "") == "" or TouchControls.back_touched:
 				leave_field()
 			else:
 				key_pressed("delete")

@@ -56,13 +56,12 @@ func _process(_delta: float) -> void:
 		elif side == Side.LEFT:
 			middle = (size.x - insets.y + width + MARGIN + insets.x) / 2
 		logo.position.x = (get_viewport().get_canvas_transform().affine_inverse() * Vector2(middle, 0)).x if side != Side.NORMAL else 0.0
-		# Every entry can be tapped, so only a way back is needed, away from the buttons.
-		var in_list := side != Side.NORMAL and title.active_options.active
-		TouchControls.set_menu_back(-1 if not in_list else int(title.active_options.name != "Options1"))
+		var in_list := title.active_options.active
+		TouchControls.set_menu(in_list and side != Side.NORMAL, in_list and title.active_options.name == "Options1")
 
 func _exit_tree() -> void:
 	if title != null:
-		TouchControls.set_menu_back(-1)
+		TouchControls.set_menu(false, false)
 
 func remember(node: Node, properties: Array) -> void:
 	var values := {}

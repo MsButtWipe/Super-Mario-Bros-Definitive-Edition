@@ -386,7 +386,7 @@ func _process(_delta: float) -> void:
 	if typing:
 		keys.handle_input()
 		if Global.multibind_action_just_pressed("ui_back"):
-			if typed == "":
+			if typed == "" or TouchControls.back_touched:
 				finish_typing()
 			else:
 				key_pressed("delete")
