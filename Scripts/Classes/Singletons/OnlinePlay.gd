@@ -1,6 +1,6 @@
 extends Node
 ## Playing online, like Super Mario World Definitive Edition: one player hosts the game on their own device and
-## the others join with that device's address. Everyone plays their own copy of the game, sees the others who
+## the others join with a code made from that device's address (see HostCode). Everyone plays their own copy of the game, sees the others who
 ## are in the same level, and can chat.
 ## Messages are JSON texts whose "t" says what they are. To the host: hello {game, name}, p {d}, say {text}.
 ## From the host: welcome {id, players}, join {id, name}, leave {id}, p {id, d}, say {id, text}, full, bye.
@@ -31,6 +31,10 @@ var connected := false
 var hosting := false
 var address := ""
 var port := DEFAULT_PORT
+## The address this network has on the internet, or "" if the router doesn't tell.
+var internet_address := ""
+var asking_router := false
+var router_task: Thread = null
 var my_id := 0
 var my_name := ""
 ## The others, by number: {name, state, stand_in}. A state is what "my_state" makes.
@@ -69,6 +73,9 @@ func in_room() -> bool:
 
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_EXIT_TREE:
+		if router_task != null:
+			router_task.wait_to_finish()
+			router_task = null
 		say_goodbye()
 		# The game is closing, so this is the last chance for the goodbye to arrive.
 		var deadline := Time.get_ticks_msec() + GOODBYE_TIME
@@ -95,6 +102,7 @@ func host(player_name: String, new_port := DEFAULT_PORT) -> String:
 	port = new_port
 	my_id = HOST_ID
 	my_name = cleaned(player_name, NAME_LENGTH, "Host")
+	ask_router()
 	changed.emit()
 	return ""
 
@@ -207,6 +215,37 @@ func my_addresses() -> Array[String]:
 			if place.count(".") == 3 and not place.begins_with("127.") and not place.begins_with("192.168.56.") and not place.begins_with("169.254.") and not place in found:
 				found.append(place)
 	return found
+
+## Asks the router for the address the internet sees. It only asks: no setting of the router is changed.
+func ask_router() -> void:
+	if router_task != null or internet_address != "" or OS.get_cmdline_user_args().has("--online-here"):
+		return
+	asking_router = true
+	router_task = Thread.new()
+	router_task.start(func():
+		var found := ""
+		var router := UPNP.new()
+		if router.discover(2000, 2, "InternetGatewayDevice") == UPNP.UPNP_RESULT_SUCCESS:
+			found = router.query_external_address()
+		router_answered.call_deferred(found))
+
+func router_answered(found: String) -> void:
+	if router_task != null:
+		router_task.wait_to_finish()
+		router_task = null
+	asking_router = false
+	if internet_address == "" and HostCode.is_public(found):
+		internet_address = found
+	changed.emit()
+
+## The code for someone on the same network, or "".
+func network_code() -> String:
+	var places := my_addresses()
+	return "" if places.is_empty() else HostCode.make(places[0], port)
+
+## The code for everyone else, or "".
+func internet_code() -> String:
+	return HostCode.make(internet_address, port)
 
 # --- Sending ---
 

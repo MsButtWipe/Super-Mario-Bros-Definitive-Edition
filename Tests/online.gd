@@ -63,7 +63,33 @@ func latest(kind: String) -> Dictionary:
 			return got[i]
 	return {}
 
+## Codes for addresses of every kind come back the same, and mistakes are noticed.
+func codes() -> void:
+	var same := true
+	var noticed := 0
+	var tried := 0
+	for place in [["0.0.0.0", 1], ["255.255.255.255", 65535], ["192.168.1.20", 25565], ["192.168.1.21", 25565], ["203.0.113.7", 1024]]:
+		var code := HostCode.make(place[0], place[1])
+		same = same and code.length() == 14 and HostCode.read(code) == {"address": place[0], "port": place[1]}
+		for i in code.length():
+			if code[i] != "-":
+				tried += 1
+				var wrong := code.left(i) + ("7" if code[i] != "7" else "8") + code.substr(i + 1)
+				noticed += int(HostCode.read(wrong).is_empty())
+	check("codes lead back to the address and port", same)
+	check("typing mistakes in codes are noticed", noticed == tried)
+	var one := HostCode.make("192.168.1.20", 25565)
+	var other := HostCode.make("192.168.1.21", 25565)
+	var alike := 0
+	for i in one.length():
+		alike += int(one[i] == other[i] and one[i] != "-")
+	check("neighbours have quite different codes", alike <= 4)
+	check("codes can be typed carelessly", HostCode.read(" " + one.to_lower().replace("-", " ").replace("0", "o").replace("1", "l")).get("address") == "192.168.1.20")
+	check("addresses aren't codes", not HostCode.looks_like_one("192.168.1.20") and not HostCode.looks_like_one("localhost") and HostCode.make("nonsense", 5) == "" and HostCode.make("", 25565) == "")
+	check("only internet addresses count as such", HostCode.is_public("203.0.113.7") and not ["192.168.1.2", "10.1.1.1", "172.20.0.1", "100.70.0.1", "", "1.2.3"].any(HostCode.is_public))
+
 func run() -> void:
+	codes()
 	check("no address is explained", await OnlinePlay.join(" ", PORT, "Me") == "address")
 	check("nobody there is explained", await OnlinePlay.join("127.0.0.1", PORT, "Me") == "offline" and not OnlinePlay.in_room())
 	check("a game can be hosted", await OnlinePlay.host("Me", PORT) == "" and OnlinePlay.in_room() and OnlinePlay.hosting)
