@@ -8,7 +8,7 @@
 
 ## The account server
 
-It is separate from the releases. In `Server`: run the tests, then `npx wrangler d1 execute smb-definitive-accounts --remote --file schema.sql`, then `npx wrangler deploy`. Other games use it too, so only ever add to what it can do.
+It is separate from the releases. In `Server`: run the tests, then `npx wrangler d1 execute smb-definitive-accounts --remote --file schema.sql`, then `npx wrangler deploy`. Players reach it through `https://msbuttwipe.pages.dev`, a small Pages project in `Server/address` that passes everything on. It only needs `npx wrangler pages deploy --branch main` in that folder when its own files change. Other games use it too, so only ever add to what it can do.
 
 Google Drive needs a Google Cloud project with the Drive API and a "Web application" client. Its redirect address is `https://msbuttwipe.pages.dev/v1/drive/callback`. The client ID goes in `wrangler.jsonc`, the secret in `wrangler secret put GOOGLE_CLIENT_SECRET`. Without them the games just don't offer Google Drive.
 

@@ -1,0 +1,11 @@
+{
+  // The public address of Butt Wipe Accounts, https://msbuttwipe.pages.dev. It passes everything on to the
+  // smb-definitive-accounts Worker, so there is still only one server, one database and one set of secrets.
+  // The Worker's own workers.dev address keeps working for games from before 22 December 2026.
+  // Deploy: npx wrangler pages deploy --branch main
+  "$schema": "../node_modules/wrangler/config-schema.json",
+  "name": "msbuttwipe",
+  "pages_build_output_dir": "public",
+  "compatibility_date": "2026-10-01",
+  "services": [{ "binding": "ACCOUNTS", "service": "smb-definitive-accounts" }]
+}

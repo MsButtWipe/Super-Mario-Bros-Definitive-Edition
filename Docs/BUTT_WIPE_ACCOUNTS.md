@@ -4,7 +4,7 @@ One account for every Definitive Edition game. Written 2026-12-22.
 
 The player makes an account once, in any of the games, and logs in to it in the others. Each game keeps its own save, leaderboards and achievements in it. Nothing is mixed between games.
 
-- Server: `https://msbuttwipe.pages.dev/v1`. The address is from when only Super Mario Bros used it. Players never see it.
+- Server: `https://msbuttwipe.pages.dev/v1`. Use this address in new and updated games.
 - Its code is in `Source/Server` of Super Mario Bros Definitive Edition. There is only this one server. Don't make another one or copy its code into other games.
 - Ready-made code for Windows C++ games: `ButtWipeAccounts.h` (its original is `Source/Server/clients/` there). It is tested as 32-bit and 64-bit.
 - For Godot games in GDScript, copy from `AccountManager.gd` and `AccountMenu.gd` there. C# games can use `Rfc2898DeriveBytes.Pbkdf2` and `HttpClient`.
