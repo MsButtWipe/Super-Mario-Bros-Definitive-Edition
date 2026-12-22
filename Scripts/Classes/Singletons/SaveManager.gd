@@ -148,6 +148,23 @@ func delete_folder(path: String) -> void:
 		directory.remove(file)
 	DirAccess.remove_absolute(path)
 
+## Copies every slot into the backups folder. Returns whether it worked.
+func back_up() -> bool:
+	var time := Time.get_datetime_string_from_system().replace("T", "-").replace(":", "")
+	return copy_folder(Global.config_path.path_join("saves"), Global.config_path.path_join("backups/saves-" + time))
+
+func copy_folder(from: String, to: String) -> bool:
+	var directory := DirAccess.open(from)
+	if directory == null or DirAccess.make_dir_recursive_absolute(to) != OK:
+		return false
+	for file in directory.get_files():
+		if directory.copy(from.path_join(file), to.path_join(file)) != OK:
+			return false
+	for folder in directory.get_directories():
+		if not copy_folder(from.path_join(folder), to.path_join(folder)):
+			return false
+	return true
+
 func write_save_to_file(json: Dictionary, path: String) -> void:
 	JSONParser.save_to_file(json, path)
 	progress_saved.emit()

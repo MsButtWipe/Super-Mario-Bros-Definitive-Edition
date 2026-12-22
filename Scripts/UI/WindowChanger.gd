@@ -69,6 +69,10 @@ func frame_limit_changed(new_value := 0) -> void:
 	Engine.set_max_fps(new_framerate)
 	Settings.file.video.frame_limit = new_value
 
+func show_fps_changed(new_value := 0) -> void:
+	Global.get_node("%FPSCount").visible = new_value == 1
+	Settings.file.video.show_fps = new_value
+
 func set_window_size(value := []) -> void:
 	print(Settings.file.video)
 	print(value)
@@ -89,5 +93,6 @@ func set_value(value_name := "", value = null) -> void:
 		"hud_size": hud_style_changed,
 		"hud_style": hud_style_changed,
 		"frame_limit": frame_limit_changed,
+		"show_fps": show_fps_changed,
 		"window_size": set_window_size
 	}[value_name].call(value)

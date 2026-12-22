@@ -45,8 +45,6 @@ var input_nodes := []
 
 var actions := [\"jump\", \"run\", \"action\", \"move_left\", \"move_right\", \"move_up\", \"move_down\", \"ui_accept\", \"ui_back\", \"pause\"]
 
-static var deadzone := 0.5
-
 @export_enum(\"Keyboard\", \"Controller\") var type := 0
 
 func _ready() -> void:
@@ -60,11 +58,18 @@ func get_input_nodes() -> void:
 			input_nodes.append(i)
 
 func _process(_delta: float) -> void:
-	if Global.multibind_action_just_pressed(\"ui_reset_keybindings\"):
-		InputMap.load_from_project_settings()
-		save_inputs()
-		Settings.save_settings()
-		load_inputs()
+	if get_parent().active and Global.multibind_action_just_pressed(\"ui_reset_keybindings\"):
+		reset_inputs()
+
+# Only resets the keyboard or the controller, whichever this is.
+func reset_inputs() -> void:
+	if Global.connected_players > 1:
+		return
+	InputMap.load_from_project_settings()
+	save_inputs()
+	Settings.apply_deadzone()
+	Settings.save_settings()
+	get_tree().call_group(\"Options\", \"update_starting_values\")
 
 func load_inputs() -> void:
 	for i in input_nodes:
@@ -110,6 +115,9 @@ func update_starting_values() -> void:
 	load_inputs()
  
 func save_inputs() -> void:
+	# In a multiplayer game the controls are shared out, which is not what the player chose.
+	if Global.connected_players > 1:
+		return
 	for i in actions:
 		var event = null
 		var events := []
@@ -135,11 +143,8 @@ func get_str_for_event(event: InputEvent):
 	return rep
 
 func set_deadzone(new_idx := 0) -> void:
-	deadzone = new_idx / 10.0
-	deadzone = min(deadzone, 0.95)
-	for action in InputMap.get_actions():
-		InputMap.action_set_deadzone(action, deadzone)
 	Settings.file.controller.deadzone = int(new_idx)
+	Settings.apply_deadzone()
 "
 
 [sub_resource type="StyleBoxLine" id="StyleBoxLine_k6yev"]
@@ -374,7 +379,7 @@ values = ["SETTING_OFF", "SETTING_ON"]
 
 [node name="HudStyle" parent="PanelContainer/MarginContainer/VBoxContainer/Video" unique_id=1739789635 groups=["Options"] instance=ExtResource("3_dl6kk")]
 layout_mode = 2
-option_key = "hud_scaling"
+option_key = "hud_size"
 title = "VIDEO_HUD_SCALING"
 values = ["VIDEO_HUD_STRETCHED", "VIDEO_HUD_CENTER"]
 

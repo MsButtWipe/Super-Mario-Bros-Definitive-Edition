@@ -324,6 +324,8 @@ func _process(delta: float) -> void:
 	
 	if multibind_action_just_pressed("toggle_fps_count"):
 		%FPSCount.visible = !%FPSCount.visible
+		Settings.file.video.show_fps = int(%FPSCount.visible)
+		get_tree().call_group("Options", "update_starting_values")
 	if (%FPSCount.visible):
 		%FPSCount.text = str(int(Engine.get_frames_per_second())) + " FPS" + get_memory_usage()
 	

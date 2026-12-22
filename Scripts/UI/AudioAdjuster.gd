@@ -27,6 +27,9 @@ func pause_bgm_changed(new_value := 0) -> void:
 func menu_bgm_changed(new_value := 0) -> void:
 	Settings.file.audio.menu_bgm = new_value
 
+func when_not_focused_changed(new_value := 0) -> void:
+	Settings.file.audio.when_not_focused = new_value
+
 func blank(_hello := 0) -> void:
 	pass
 
@@ -40,5 +43,6 @@ func set_value(value_name := "", value := 0) -> void:
 		"skid_sfx": skid_changed,
 		"extra_sfx": extra_sfx_changed,
 		"pause_bgm": pause_bgm_changed,
-		"menu_bgm": menu_bgm_changed
+		"menu_bgm": menu_bgm_changed,
+		"when_not_focused": when_not_focused_changed
 	}[value_name].call(value)

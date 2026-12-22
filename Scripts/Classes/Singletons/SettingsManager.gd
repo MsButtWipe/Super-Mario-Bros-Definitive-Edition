@@ -11,6 +11,7 @@ var file := {
 		"visuals": 0,
 		"hud_size": 0, 
 		"frame_limit" : 0,
+		"show_fps": 0,
 		"window_size": [1024, 960]
 	},
 	"audio": {
@@ -22,7 +23,8 @@ var file := {
 		"skid_sfx": 1,
 		"extra_sfx": 0,
 		"pause_bgm": 1,
-		"menu_bgm": 0
+		"menu_bgm": 0,
+		"when_not_focused": 1
 	},
 	"game": {
 		"campaign": "SMB1",
@@ -55,7 +57,7 @@ var file := {
 	},
 	"controller":
 	{
-		"deadzone": 0.5,
+		"deadzone": 5,
 		"jump": [0, 1],
 		"run": [2, 3],
 		"action": [2, 3],
@@ -126,6 +128,9 @@ var file := {
 	}
 }
 
+## What a new player starts with, for resetting.
+var defaults := {}
+
 static var SETTINGS_DIR: String = Global.config_path.path_join("settings.cfg")
 
 func _enter_tree() -> void:
@@ -133,6 +138,7 @@ func _enter_tree() -> void:
 		# Phones are wider than any fixed size, so fill the screen unless the player chose otherwise.
 		file.video.size = Global.RESOLUTIONS.size() - 1
 		file.video.scaling = 1
+	defaults = file.duplicate_deep()
 	DirAccess.make_dir_absolute(Global.config_path.path_join("resource_packs"))
 	load_settings()
 	await get_tree().physics_frame
@@ -161,6 +167,8 @@ func load_settings() -> void:
 	var cfg_file = ConfigFile.new()
 	cfg_file.load(SETTINGS_DIR)
 	for section in cfg_file.get_sections():
+		if not file.has(section):
+			file[section] = {}
 		for key in cfg_file.get_section_keys(section):
 			file[section][key] = cfg_file.get_value(section, key)
 			print([section, key, cfg_file.get_value(section, key)])
@@ -168,15 +176,25 @@ func load_settings() -> void:
 	fix_broken_settings()
 
 func fix_broken_settings() -> void:
+	# This used to start as a part of 1, while the menu counts from 0 to 10.
+	if file.controller.deadzone is float:
+		file.controller.deadzone = roundi(file.controller.deadzone * 10)
 	# Fix any "permanently-enabled" resource packs from 1.0.2 snapshots after portable mode was added, but before this bug was fixed
 	for i in range(file.visuals.resource_packs.size()):
 		file.visuals.resource_packs[i] = str(file.visuals.resource_packs[i]).trim_prefix("/")
+
+func apply_deadzone() -> void:
+	# Never quite nothing, or a resting stick would count as held.
+	var deadzone := clampf(file.controller.deadzone / 10.0, 0.05, 0.95)
+	for action in InputMap.get_actions():
+		InputMap.action_set_deadzone(action, deadzone)
 
 func apply_settings() -> void:
 	for i in file.video.keys():
 		$Apply/Video.set_value(i, file.video[i])
 	for i in file.audio.keys():
 		$Apply/Audio.set_value(i, file.audio[i])
+	apply_deadzone()
 	if Settings.file.game.has("characters"):
 		var idx := 0
 		for i in Settings.file.game.characters:
@@ -184,6 +202,28 @@ func apply_settings() -> void:
 			idx += 1
 	if Global.CAMPAIGNS.has(Global.current_campaign) == false:
 		Global.current_campaign = "SMB1"
+
+## Puts every option back, but keeps the language, save slot, resource packs and level editor as they are.
+func reset() -> void:
+	var packs: Array = file.visuals.resource_packs
+	for section in defaults:
+		if not section in ["game", "editor"]:
+			file[section] = defaults[section].duplicate_deep()
+	file.visuals.resource_packs = packs
+	apply_settings()
+	get_node("/root/MousePlay").update_cursor()
+	# In a multiplayer game the controls are shared out, so they come back afterwards.
+	if Global.connected_players == 1:
+		InputMap.load_from_project_settings()
+		apply_deadzone()
+	get_tree().call_group("Options", "update_starting_values")
+	save_settings()
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_APPLICATION_FOCUS_OUT:
+		AudioServer.set_bus_mute(0, file.audio.when_not_focused == 0)
+	elif what == NOTIFICATION_APPLICATION_FOCUS_IN:
+		AudioServer.set_bus_mute(0, false)
 
 ## Used for the settings menu to update when pressing the fullscreen shortcut.
 signal fullscreen_toggled

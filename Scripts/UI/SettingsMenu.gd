@@ -19,6 +19,7 @@ static var physics_warning_shown := false
 signal opened
 
 func _ready() -> void:
+	SharedSettings.add_to(self)
 	if OS.has_feature("mobile"):
 		return
 	var section := MouseSettings.create()
