@@ -351,12 +351,14 @@ anchors_preset = 14
 anchor_top = 0.5
 anchor_right = 1.0
 anchor_bottom = 0.5
-offset_top = -8.0
-offset_bottom = 8.0
+offset_top = -16.0
+offset_bottom = 16.0
 grow_horizontal = 2
 grow_vertical = 2
-text = "Super Mario Bros. Definitive Edition"
+text = "Super Mario Bros.
+Definitive Edition"
 horizontal_alignment = 1
+vertical_alignment = 1
 uppercase = true
 metadata/time = 2
 
@@ -374,6 +376,22 @@ text = "CREDITS_CREATOR"
 horizontal_alignment = 1
 uppercase = true
 metadata/time = 2
+
+[node name="DefinitiveEdition" type="Label" parent="Labels" unique_id=1530274861]
+visible = false
+anchors_preset = 14
+anchor_top = 0.5
+anchor_right = 1.0
+anchor_bottom = 0.5
+offset_top = -28.0
+offset_bottom = 28.0
+grow_horizontal = 2
+grow_vertical = 2
+text = "CREDITS_DEFINITIVE"
+horizontal_alignment = 1
+vertical_alignment = 1
+uppercase = true
+metadata/time = 4
 
 [node name="TileArtists" type="Control" parent="Labels" unique_id=694282089]
 visible = false
