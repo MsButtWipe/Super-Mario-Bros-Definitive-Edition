@@ -1,0 +1,233 @@
+extends Node
+## Checks the on-screen buttons: what every Touch option does to them, and dragging them somewhere else.
+
+var failures := 0
+var t: Node
+
+func check(what: String, ok: bool) -> void:
+	print(("PASS " if ok else "FAIL ") + what)
+	failures += int(not ok)
+
+func touch(at: Vector2, pressed := true, finger := 0) -> void:
+	var event := InputEventScreenTouch.new()
+	event.index = finger
+	event.position = at
+	event.pressed = pressed
+	t._input(event)
+	await frames()
+
+func drag(at: Vector2, by: Vector2, finger := 0) -> void:
+	var event := InputEventScreenDrag.new()
+	event.index = finger
+	event.position = at
+	event.relative = by
+	t._input(event)
+	await frames()
+
+## What a finger does in menus: it counts as the mouse, from its own device.
+func finger(at: Vector2, pressed: Variant = null) -> void:
+	var event: InputEventMouse = InputEventMouseMotion.new() if pressed == null else InputEventMouseButton.new()
+	event.device = InputEvent.DEVICE_ID_EMULATION
+	event.position = at
+	if pressed != null:
+		event.button_index = MOUSE_BUTTON_LEFT
+		event.pressed = pressed
+	MenuMouse._input(event)
+	await frames()
+
+func frames() -> void:
+	for i in 3:
+		await get_tree().process_frame
+
+func set_options(changes := {}) -> void:
+	Settings.file.touch = Settings.defaults.touch.duplicate_deep()
+	Settings.file.touch.show = 2
+	Settings.file.touch.merge(changes, true)
+	t.refresh()
+	await frames()
+
+func held(action: String) -> bool:
+	return Input.is_action_pressed(action + "_0")
+
+func _ready() -> void:
+	t = TouchControls
+	var home := OS.get_user_data_dir().path_join("touch_test")
+	SaveManager.delete_folder(home)
+	DirAccess.make_dir_recursive_absolute(home)
+	Settings.SETTINGS_DIR = home.path_join("settings.cfg")
+	t.enabled = true
+	var level := Node.new()
+	add_child(level)
+
+	await set_options()
+	check("the buttons show", t.visible)
+	await touch(t.centre_of("A"))
+	check("A jumps", held("jump"))
+	await touch(t.centre_of("A"), false)
+	check("and lets go", not held("jump"))
+	await touch(t.centre_of(t.DPAD) + Vector2(20, 0))
+	check("the D-pad goes right", held("move_right") and not held("move_left"))
+	await drag(t.centre_of(t.DPAD) + Vector2(15, 15), Vector2.ZERO)
+	check("diagonals press two", held("move_right") and held("move_down"))
+	await touch(Vector2.ZERO, false)
+	check("the D-pad lets go", not held("move_right") and not held("move_down"))
+	await set_options({"diagonals": 0})
+	await touch(t.centre_of(t.DPAD) + Vector2(16, 15))
+	check("diagonals off press one", held("move_right") and not held("move_down"))
+	await touch(Vector2.ZERO, false)
+
+	await set_options()
+	var far_a: Vector2 = t.centre_of("A")
+	var far_b: Vector2 = t.centre_of("B")
+	await touch(far_a)
+	await drag(far_b, Vector2.ZERO)
+	check("a thumb slides from A to B", held("run") and not held("jump"))
+	await touch(far_b, false)
+	await set_options({"slide": 0})
+	await touch(far_a)
+	await drag(far_b, Vector2.ZERO)
+	check("not with sliding off", held("jump") and not held("run"))
+	await touch(far_b, false)
+	await set_options({"swap": 1})
+	check("A and B swap places", t.centre_of("A") == far_b and t.centre_of("B") == far_a)
+	await set_options({"side": 1})
+	check("left-handed mirrors them", is_equal_approx(t.centre_of("A").x, t.pad.size.x - far_a.x) and t.centre_of(t.DPAD).x > t.pad.size.x / 2)
+
+	for size in 5:
+		await set_options({"move_size": size, "button_size": size})
+		var ok := true
+		for control in [t.DPAD, "A", "B", "pause", "chat"]:
+			ok = ok and Rect2(Vector2.ZERO, t.pad.size).grow(0.1).encloses(Rect2(t.centre_of(control), Vector2.ZERO).grow(t.radius_of(control)))
+		check("size %d fits on the screen, A beside B" % size, ok and t.centre_of("A").distance_to(t.centre_of("B")) >= t.radius_of("A") * 2)
+
+	await set_options({"menus": 0})
+	check("hidden in menus", not t.visible)
+	t.preview = true
+	await frames()
+	check("but not in the Touch settings", t.visible)
+	t.preview = false
+
+	# From here on as if in a level.
+	Global.current_level = null
+	var real_level = load("res://Scripts/Classes/LevelClass.gd") if ResourceLoader.exists("res://Scripts/Classes/LevelClass.gd") else null
+	if real_level == null:
+		for entry in ProjectSettings.get_global_class_list():
+			if entry.class == "Level":
+				real_level = load(entry.path)
+	level.queue_free()
+	var fake: Node = real_level.new()
+	Global.current_level = fake
+	Global.in_title_screen = false
+	await frames()
+	check("shown in levels", t.in_level() and t.visible)
+
+	await set_options({"movement": 2})
+	var thumb := Vector2(90, t.pad.size.y * 0.4)
+	await touch(thumb)
+	check("the floating stick starts under the thumb", t.centre_of(t.DPAD) == thumb and not held("move_right"))
+	await drag(thumb + Vector2(25, 0), Vector2.ZERO)
+	check("and moves", held("move_right"))
+	await drag(thumb + Vector2(100, 0), Vector2.ZERO)
+	await drag(thumb + Vector2(50, 0), Vector2.ZERO)
+	check("it follows a thumb that goes far", held("move_left") and not held("move_right"))
+	await touch(thumb, false)
+	check("and goes back home", not held("move_left") and t.centre_of(t.DPAD) != thumb)
+
+	await set_options({"jump_area": 1})
+	await touch(Vector2(t.pad.size.x * 0.7, t.pad.size.y * 0.4))
+	check("half the screen jumps", held("jump"))
+	await touch(Vector2.ZERO, false)
+
+	await set_options({"run": 1})
+	await touch(far_b)
+	await touch(far_b, false)
+	check("one tap keeps running", held("run") and not held("action"))
+	await touch(far_b)
+	await touch(far_b, false)
+	check("another tap stops", not held("run"))
+	await set_options({"run": 2})
+	check("always running throws nothing", held("run") and not held("action"))
+	await touch(far_b)
+	check("B still throws", held("action"))
+	await touch(far_b, false)
+	check("and running goes on", held("run") and not held("action"))
+	await set_options({"show": 0})
+	check("off hides everything and stops running", not t.visible and not held("run"))
+
+	await set_options({"fade": 1})
+	t.idle = 3.0
+	for i in 200:
+		await get_tree().process_frame
+		if t.pad.modulate.a == 0.0:
+			break
+	check("fades when unused", t.pad.modulate.a == 0.0)
+	await touch(far_a)
+	await touch(far_a, false)
+	check("comes back with a touch", t.pad.modulate.a > 0.0 and t.idle < 1.0)
+
+	await set_options({"back_button": 0, "pause_button": 0})
+	check("there is always a way to pause", "pause" in t.shown_buttons())
+
+	await set_options()
+	t.start_editing()
+	await touch(far_a)
+	check("moving buttons doesn't press them", not held("jump"))
+	await drag(far_a, Vector2(-40, -30))
+	await touch(far_a, false)
+	check("a button can be dragged", t.centre_of("A").is_equal_approx(far_a + Vector2(-40, -30)))
+	await touch(far_b)
+	await drag(far_b, Vector2(5000, 5000))
+	await touch(far_b, false)
+	check("but not off the screen", Rect2(Vector2.ZERO, t.pad.size).has_point(t.centre_of("B")))
+	await touch(t.edit_choice(0).get_center())
+	await frames()
+	check("Done goes back", not t.editing)
+	var saved := ConfigFile.new()
+	saved.load(Settings.SETTINGS_DIR)
+	check("the places are saved", saved.get_value("touch", "moved", {}).has("A"))
+	t.start_editing()
+	await touch(t.edit_choice(1).get_center())
+	check("Reset puts them back", t.centre_of("A") == far_a and t.centre_of("B") == far_b)
+	t.stop_editing()
+	await frames()
+
+	# The settings list itself, with a finger.
+	Global.in_title_screen = true
+	await set_options({"show": 0})
+	var menu: Control = load("res://Scenes/Prefabs/UI/SettingsMenu.tscn").instantiate()
+	add_child(menu)
+	menu.set_anchors_preset(Control.PRESET_FULL_RECT)
+	await frames()
+	await menu.open()
+	while menu.current_container.name != "Touch":
+		menu.change_category(1)
+	await frames()
+	var list: Node = menu.current_container
+	check("there is a Touch section with every option", list.options.size() == TouchSettings.OPTIONS.size() + 1)
+	var row := MenuMouse.area_of(list.options[6]).get_center()
+	await finger(row, true)
+	await finger(row + Vector2(0, -60))
+	await finger(row + Vector2(0, -60), false)
+	check("a finger scrolls the list", list.scroll_container.scroll_vertical > 40)
+	check("without changing anything", Settings.file.touch.swap == 0 and Settings.file.touch.side == 0)
+	await finger(row, true)
+	await finger(row + Vector2(0, 200))
+	await finger(row + Vector2(0, 200), false)
+	check("and back up", list.scroll_container.scroll_vertical == 0)
+	var arrow := MenuMouse.area_of(list.options[6].get_node("%RightArrow")).get_center()
+	await finger(arrow, true)
+	check("a tap waits for the finger to lift", Settings.file.touch.swap == 0)
+	await finger(arrow, false)
+	check("then changes the row", Settings.file.touch.swap == 1)
+	menu.queue_free()
+	await frames()
+
+	Settings.file.touch.look = 2
+	Settings.file.touch.moved = {"A": Vector2(1, 1)}
+	Settings.reset()
+	check("Reset settings includes touch", Settings.file.touch.look == 0 and Settings.file.touch.moved.is_empty() and Settings.defaults.touch.moved.is_empty())
+	Global.current_level = null
+	fake.free()
+	SaveManager.delete_folder(home)
+	print("FAILURES: ", failures)
+	get_tree().quit(failures)

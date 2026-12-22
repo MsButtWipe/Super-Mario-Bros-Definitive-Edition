@@ -17,17 +17,40 @@ const DIRECTIONS := {
 	JOY_BUTTON_DPAD_DOWN: Vector2.DOWN,
 }
 const DPAD_RADIUS := 30.0
-const DPAD_DEADZONE := 7.0
 
-const FILL := Color(0, 0, 0, 0.3)
-const HELD := Color(1, 1, 1, 0.45)
-const LINE := Color(1, 1, 1, 0.55)
+## What the choices in the Touch settings stand for.
+const SCALES := [0.7, 0.85, 1.0, 1.2, 1.4]
+const DEAD_ZONES := [4.0, 7.0, 12.0]
+## How far a finger may be from a direction and still press it. Over 0.71 no two fit at once.
+const DIAGONALS := [0.71, 0.39, 0.25]
+const REACHES := [1.0, 1.35, 1.7]
+const VISIBILITIES := [0.2, 0.4, 0.6, 0.8, 1.0]
+const FADE_TIMES := [0.0, 2.0, 5.0]
+enum Movement { DPAD, STICK, FLOATING }
+enum Run { HOLD, SWITCH, ALWAYS }
+enum Look { GLASS, SOLID, OUTLINE }
+## A device number that no controller has, so letting go of B doesn't also stop this.
+const RUN_DEVICE := 77
+
+signal editing_done
 
 ## Which control each finger is on, by finger number.
 var fingers: Dictionary[int, String] = {}
 var held_directions: Array[int] = []
 var pad := Control.new()
 var menu_open := false
+## The Touch settings are open.
+var preview := false
+## The player is dragging the buttons to new places.
+var editing := false
+var idle := 0.0
+var run_switched := false
+var running_as := -1
+var floating_centre := Vector2.ZERO
+## Where the finger on the stick is, from its centre.
+var stick := Vector2.ZERO
+var options: Dictionary:
+	get: return Settings.file.touch
 var enabled := OS.has_feature("mobile") or OS.get_cmdline_user_args().has("--touch")
 
 func _ready() -> void:
@@ -46,14 +69,68 @@ func hide_for_menu(hidden: bool) -> void:
 	menu_open = hidden
 	update_visibility()
 
+func in_level() -> bool:
+	return is_instance_valid(Global.current_level) and not Global.in_title_screen and not get_tree().paused
+
 func update_visibility() -> void:
-	visible = enabled and not menu_open and Input.get_connected_joypads().is_empty()
-	if not visible:
+	var wanted: bool = enabled and (not menu_open or editing)
+	if options.show == 0 and not editing:
+		wanted = false
+	elif options.show == 1 and not editing and not Input.get_connected_joypads().is_empty():
+		wanted = false
+	elif options.menus == 0 and not (in_level() or preview or editing):
+		wanted = false
+	if not wanted and visible:
 		release_all()
-	set_process_input(visible)
+	visible = wanted
+	set_process_input(wanted)
+
+func set_option(value: int, key: String) -> void:
+	options[key] = value
+	refresh()
+
+func refresh() -> void:
+	release_all()
+	run_switched = false
+	idle = 0.0
+	update_visibility()
+
+func _process(delta: float) -> void:
+	if not enabled:
+		return
+	update_visibility()
+	idle += delta
+	var fade: float = FADE_TIMES[options.fade]
+	var faded := fade > 0.0 and idle > fade and fingers.is_empty() and not editing
+	pad.modulate.a = move_toward(pad.modulate.a, 0.0 if faded else 1.0, delta * (2.0 if faded else 10.0))
+	update_run()
+	if editing and Global.multibind_action_just_pressed("ui_back"):
+		stop_editing()
+
+## Runs without holding B. Only the running, so nothing gets thrown by itself.
+func update_run() -> void:
+	var wanted := -1
+	if visible and in_level() and (options.run == Run.ALWAYS or (options.run == Run.SWITCH and run_switched)):
+		wanted = LocalMultiplayer.active_player()
+	if wanted == running_as:
+		return
+	for change in [[running_as, false], [wanted, true]]:
+		if change[0] >= 0:
+			var event := InputEventAction.new()
+			event.device = RUN_DEVICE
+			event.action = "run_%d" % change[0]
+			event.pressed = change[1]
+			event.strength = float(change[1])
+			Input.parse_input_event(event)
+	running_as = wanted
 
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_WM_GO_BACK_REQUEST:
+		if editing:
+			stop_editing()
+			return
+		if options.back_button == 0:
+			return
 		var in_level: bool = Global.current_level != null and not Global.in_title_screen and not get_tree().paused
 		tap_action("pause" if in_level else "ui_back")
 	elif what == NOTIFICATION_APPLICATION_FOCUS_OUT or what == NOTIFICATION_APPLICATION_PAUSED:
@@ -68,38 +145,75 @@ func tap_action(action: String) -> void:
 		await get_tree().process_frame
 		await get_tree().physics_frame
 
+func scale_of(control: String) -> float:
+	return SCALES[options.move_size if control == DPAD else options.button_size]
+
+## Measured from the bottom left for the D-pad and from the right for the others.
 func centre_of(control: String) -> Vector2:
+	if control == DPAD and floating_centre != Vector2.ZERO:
+		return floating_centre
 	var area := pad.size
-	match control:
-		DPAD: return Vector2(42, area.y - 44)
-		"A": return Vector2(area.x - 26, area.y - 52)
-		"B": return Vector2(area.x - 64, area.y - 32)
-		"chat": return Vector2(area.x - 42, 14)
-	return Vector2(area.x - 16, 14)
+	var size := scale_of(control)
+	var place := control
+	if options.swap == 1 and control in ["A", "B"]:
+		place = "B" if control == "A" else "A"
+	var at := Vector2(area.x - 7 - 9 * size, 5 + 9 * size)
+	match place:
+		DPAD: at = Vector2(12 + 30 * size, area.y - 14 - 30 * size)
+		"A": at = Vector2(area.x - 8 - 18 * size, area.y - 34 - 18 * size)
+		"B": at = Vector2(area.x - 8 - 56 * size, area.y - 14 - 18 * size)
+		"chat": at.x -= 26 * size
+	at += options.moved.get(control, Vector2.ZERO)
+	if options.side == 1:
+		at.x = area.x - at.x
+	var edge := Vector2.ONE * radius_of(control)
+	return at.clamp(edge, (area - edge).max(edge))
 
 ## The chat button is only there while playing online.
 func shown_buttons() -> Array:
-	return BUTTONS.keys().filter(func(control): return control != "chat" or OnlinePlay.in_room())
+	return BUTTONS.keys().filter(func(control):
+		if editing:
+			return true
+		if control == "chat":
+			return OnlinePlay.in_room()
+		# There always has to be some way to pause.
+		if control == "pause":
+			return options.pause_button == 1 or options.back_button == 0 or OS.get_name() != "Android"
+		return true)
 
 func radius_of(control: String) -> float:
-	return {DPAD: DPAD_RADIUS, "A": 18.0, "B": 18.0}.get(control, 9.0)
+	return {DPAD: DPAD_RADIUS, "A": 18.0, "B": 18.0}.get(control, 9.0) * scale_of(control)
 
+## The nearest control within reach, as large touch areas can overlap.
 func control_at(point: Vector2) -> String:
+	var found := ""
+	var nearest: float = REACHES[options.reach]
 	for control in [DPAD] + shown_buttons():
-		if point.distance_to(centre_of(control)) <= radius_of(control) * 1.35:
-			return control
+		var distance := point.distance_to(centre_of(control)) / radius_of(control)
+		if distance <= nearest:
+			nearest = distance
+			found = control
+	if found != "" or editing or not in_level():
+		return found
+	var on_move_side: bool = (point.x < pad.size.x / 2) == (options.side == 0)
+	if on_move_side and options.movement == Movement.FLOATING:
+		return DPAD
+	if not on_move_side and options.jump_area == 1:
+		return "A"
 	return ""
 
 func _input(event: InputEvent) -> void:
+	if event is InputEventScreenTouch or event is InputEventScreenDrag:
+		idle = 0.0
+	if editing:
+		edit(event)
+		return
 	if event is InputEventScreenTouch:
 		if event.pressed:
 			var control := control_at(event.position)
-			if control != "":
-				fingers[event.index] = control
-				if control == DPAD:
-					set_directions(event.position)
-				else:
-					send(BUTTONS[control], true)
+			# Two fingers can't share the D-pad.
+			if control != "" and not (control == DPAD and fingers.values().has(DPAD)):
+				press_control(event.index, control, event.position)
 				get_viewport().set_input_as_handled()
 		elif fingers.has(event.index):
 			release_finger(event.index)
@@ -113,21 +227,56 @@ func _input(event: InputEvent) -> void:
 		get_viewport().set_input_as_handled()
 		pad.queue_redraw()
 
+func press_control(finger: int, control: String, point: Vector2) -> void:
+	fingers[finger] = control
+	vibrate()
+	if control == DPAD:
+		if options.movement == Movement.FLOATING and in_level():
+			floating_centre = point
+		set_directions(point)
+		return
+	if control == "B" and in_level():
+		run_switched = not run_switched
+	send_button(control, true)
+
+## Two fingers can be on the same button, so it's only let go with the last one.
+func send_button(control: String, pressed: bool) -> void:
+	if fingers.values().count(control) == int(pressed):
+		send(BUTTONS[control], pressed)
+
+func vibrate() -> void:
+	match int(options.vibration):
+		1: Input.vibrate_handheld(15, 0.3)
+		2: Input.vibrate_handheld(35, 1.0)
+
 ## Lets a thumb roll between A and B without lifting.
 func slide_button(finger: int, point: Vector2) -> void:
-	var control := control_at(point)
-	if control in ["A", "B"] and control != fingers[finger]:
-		send(BUTTONS[fingers[finger]], false)
-		fingers[finger] = control
-		send(BUTTONS[control], true)
+	if options.slide == 0:
+		return
+	# Only the buttons themselves, or half the screen would count as A.
+	var control := ""
+	for button in ["A", "B"]:
+		if point.distance_to(centre_of(button)) <= radius_of(button) * REACHES[options.reach]:
+			if control == "" or point.distance_to(centre_of(button)) < point.distance_to(centre_of(control)):
+				control = button
+	if control != "" and fingers[finger] in ["A", "B"] and control != fingers[finger]:
+		var old := fingers[finger]
+		fingers.erase(finger)
+		send_button(old, false)
+		press_control(finger, control, point)
 
 func set_directions(point: Vector2) -> void:
 	var offset := point - centre_of(DPAD)
+	var radius := radius_of(DPAD)
+	# A floating stick comes along when the thumb goes too far.
+	if floating_centre != Vector2.ZERO and offset.length() > radius * 1.3:
+		floating_centre = point - offset.limit_length(radius * 1.3)
+		offset = point - floating_centre
+	stick = offset
 	var wanted: Array[int] = []
-	if offset.length() > DPAD_DEADZONE:
+	if offset.length() > DEAD_ZONES[options.dead_zone] * scale_of(DPAD):
 		for button in DIRECTIONS:
-			# Within about 67 degrees of a direction, so diagonals press two.
-			if offset.normalized().dot(DIRECTIONS[button]) > 0.39:
+			if offset.normalized().dot(DIRECTIONS[button]) > DIAGONALS[options.diagonals]:
 				wanted.append(button)
 	for button in DIRECTIONS:
 		if wanted.has(button) != held_directions.has(button):
@@ -139,12 +288,60 @@ func release_finger(finger: int) -> void:
 	fingers.erase(finger)
 	if control == DPAD:
 		set_directions(centre_of(DPAD))
+		floating_centre = Vector2.ZERO
 	else:
-		send(BUTTONS[control], false)
+		send_button(control, false)
 
 func release_all() -> void:
 	for finger in fingers.keys():
 		release_finger(finger)
+	pad.queue_redraw()
+
+# --- Moving the buttons ---
+
+func start_editing() -> void:
+	release_all()
+	editing = true
+	update_visibility()
+	pad.queue_redraw()
+
+func stop_editing() -> void:
+	fingers.clear()
+	editing = false
+	pad.queue_redraw()
+	Settings.save_settings()
+	# The same press shouldn't also reach the menu underneath.
+	await get_tree().process_frame
+	await get_tree().process_frame
+	editing_done.emit()
+
+## The two choices in the middle: done, and back to the normal places.
+func edit_choice(index: int) -> Rect2:
+	return Rect2(pad.size / 2 + Vector2(-62 + 64 * index, 4), Vector2(60, 20))
+
+func edit(event: InputEvent) -> void:
+	if event is InputEventScreenTouch:
+		if not event.pressed:
+			fingers.erase(event.index)
+		elif edit_choice(0).has_point(event.position):
+			stop_editing()
+		elif edit_choice(1).has_point(event.position):
+			options.moved = {}
+		else:
+			var control := control_at(event.position)
+			if control != "":
+				fingers[event.index] = control
+	elif event is InputEventScreenDrag and fingers.has(event.index):
+		var control := fingers[event.index]
+		var before := centre_of(control)
+		var change: Vector2 = event.relative
+		var edge := Vector2.ONE * radius_of(control)
+		change = (before + change).clamp(edge, (pad.size - edge).max(edge)) - before
+		if options.side == 1:
+			change.x = -change.x
+		options.moved[control] = options.moved.get(control, Vector2.ZERO) + change
+	if event is InputEventScreenTouch or event is InputEventScreenDrag or event is InputEventMouse:
+		get_viewport().set_input_as_handled()
 	pad.queue_redraw()
 
 func send(button: int, pressed: bool) -> void:
@@ -155,25 +352,59 @@ func send(button: int, pressed: bool) -> void:
 	Input.parse_input_event(event)
 
 func draw_controls() -> void:
+	if editing:
+		pad.draw_rect(Rect2(Vector2.ZERO, pad.size), Color(0, 0, 0, 0.75))
+		draw_text(Rect2(0, pad.size.y / 2 - 20, pad.size.x, 16), tr("TOUCH_DRAG"), 8, Color.WHITE)
+		for index in 2:
+			pad.draw_rect(edit_choice(index), Color.BLACK)
+			pad.draw_rect(edit_choice(index), Color.WHITE, false, 1)
+			draw_text(edit_choice(index), tr(["TOUCH_DONE", "TOUCH_PUT_BACK"][index]), 8, Color.WHITE)
+	var strength: float = VISIBILITIES[options.visibility]
+	var colour: Color = MousePlay.COLOURS[options.colour]
+	var line := Color(colour, strength)
+	var fill := Color(0, 0, 0, strength * 0.5)
+	var held_fill := Color(colour, strength * 0.75)
+	# What is drawn on top of a filled button.
+	var mark := line
+	if options.look == Look.SOLID:
+		fill = Color(colour, strength * 0.8)
+		held_fill = Color(colour.darkened(0.4), strength)
+		mark = Color(0, 0, 0, strength)
+	elif options.look == Look.OUTLINE:
+		fill = Color.TRANSPARENT
 	var held := fingers.values()
 	var centre := centre_of(DPAD)
-	pad.draw_circle(centre, DPAD_RADIUS, FILL)
-	pad.draw_arc(centre, DPAD_RADIUS, 0, TAU, 32, LINE, 1)
-	for button in DIRECTIONS:
-		var forward: Vector2 = DIRECTIONS[button]
-		var side := forward.orthogonal() * 6
-		var tip := centre + forward * 25
-		var base := centre + forward * 14
-		pad.draw_colored_polygon([tip, base + side, base - side], Color.WHITE if held_directions.has(button) else LINE)
+	var size := scale_of(DPAD)
+	pad.draw_circle(centre, radius_of(DPAD), fill)
+	pad.draw_arc(centre, radius_of(DPAD), 0, TAU, 32, line, 1)
+	if options.movement == Movement.DPAD:
+		for button in DIRECTIONS:
+			var forward: Vector2 = DIRECTIONS[button] * size
+			var side := forward.orthogonal() * 6
+			var base := centre + forward * 14
+			pad.draw_colored_polygon([centre + forward * 25, base + side, base - side], Color(colour if options.look != Look.SOLID else Color.WHITE, 1) if held_directions.has(button) else mark)
+	else:
+		var knob := centre + (stick.limit_length(radius_of(DPAD) * 0.6) if held.has(DPAD) else Vector2.ZERO)
+		pad.draw_circle(knob, 13 * size, held_fill if held.has(DPAD) else mark)
 	for control in shown_buttons():
 		var at := centre_of(control)
-		pad.draw_circle(at, radius_of(control), HELD if held.has(control) else FILL)
-		pad.draw_arc(at, radius_of(control), 0, TAU, 24, LINE, 1)
+		var radius := radius_of(control)
+		var on: bool = held.has(control) or (control == "B" and options.run == Run.SWITCH and run_switched)
+		pad.draw_circle(at, radius, held_fill if on else fill)
+		pad.draw_arc(at, radius, 0, TAU, 24, line, 1)
+		var small := scale_of(control)
 		if control == "pause":
-			pad.draw_rect(Rect2(at + Vector2(-3, -4), Vector2(2, 8)), LINE)
-			pad.draw_rect(Rect2(at + Vector2(1, -4), Vector2(2, 8)), LINE)
+			pad.draw_rect(Rect2(at + Vector2(-3, -4) * small, Vector2(2, 8) * small), mark)
+			pad.draw_rect(Rect2(at + Vector2(1, -4) * small, Vector2(2, 8) * small), mark)
 		elif control == "chat":
-			pad.draw_rect(Rect2(at + Vector2(-5, -4), Vector2(10, 6)), LINE)
-			pad.draw_colored_polygon([at + Vector2(-3, 2), at + Vector2(1, 2), at + Vector2(-3, 5)], LINE)
-		else:
-			pad.draw_string(ThemeDB.fallback_font, at + Vector2(-8, 6), control, HORIZONTAL_ALIGNMENT_CENTER, 16, 16, LINE)
+			pad.draw_rect(Rect2(at + Vector2(-5, -4) * small, Vector2(10, 6) * small), mark)
+			pad.draw_colored_polygon([at + Vector2(-3, 2) * small, at + Vector2(1, 2) * small, at + Vector2(-3, 5) * small], mark)
+		elif options.labels == 0:
+			draw_text(Rect2(at - Vector2.ONE * radius, Vector2.ONE * radius * 2), control, roundi(16 * small), mark)
+		elif options.labels == 1:
+			draw_text(Rect2(at - Vector2.ONE * radius, Vector2.ONE * radius * 2), tr("TOUCH_JUMP" if control == "A" else "TOUCH_RUN_LABEL"), 8, mark)
+
+func draw_text(area: Rect2, text: String, size: int, colour: Color) -> void:
+	var font := ThemeDB.fallback_font
+	var baseline := area.get_center().y + (font.get_ascent(size) - font.get_descent(size)) / 2
+	pad.draw_string(font, Vector2(area.position.x, baseline), text, HORIZONTAL_ALIGNMENT_CENTER, area.size.x, size, colour)

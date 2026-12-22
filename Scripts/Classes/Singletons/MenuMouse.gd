@@ -19,6 +19,13 @@ const SIDEWAYS := ["CampaignSelect", "CharacterSelect", "SaveDeletionWarning", "
 
 var menus: Dictionary[Node, String] = {}
 var dragged_slider: Control = null
+## The long list a finger went down on. It scrolls when the finger moves, and is only tapped when it didn't.
+var touched_list: Node = null
+var touch_start := Vector2.ZERO
+var scroll_start := 0
+var list_moved := false
+
+const TAP_DISTANCE := 6.0
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
@@ -39,7 +46,11 @@ func _input(event: InputEvent) -> void:
 	# Touching the screen always works, whatever the mouse is set to.
 	var options: Dictionary = Settings.file.mouse
 	var is_touch := event.device == InputEvent.DEVICE_ID_EMULATION
+	if TouchControls.editing:
+		return
 	if options.menus == 0 and not is_touch:
+		return
+	if is_touch and use_finger_on_list(event):
 		return
 	if event is InputEventMouseMotion:
 		for menu in open_menus(["SettingsMenu"]):
@@ -62,6 +73,34 @@ func _input(event: InputEvent) -> void:
 					go_back()
 			MOUSE_BUTTON_WHEEL_UP: scroll(-wheel)
 			MOUSE_BUTTON_WHEEL_DOWN: scroll(wheel)
+
+func use_finger_on_list(event: InputEvent) -> bool:
+	if event is InputEventMouseButton and event.pressed:
+		touched_list = null
+		if TouchControls.visible and TouchControls.control_at(event.position) != "":
+			return false
+		for menu in open_menus(["SettingsCategory"]):
+			if menu.scroll_container != null and is_under(menu.scroll_container, event.position):
+				touched_list = menu
+				touch_start = event.position
+				scroll_start = menu.scroll_container.scroll_vertical
+				list_moved = false
+	if not is_instance_valid(touched_list):
+		return false
+	if event is InputEventMouseMotion:
+		var distance: float = event.position.y - touch_start.y
+		if not list_moved and absf(distance) > TAP_DISTANCE:
+			list_moved = true
+			# With nothing selected, the list always goes back to the top.
+			if touched_list.selected_index < 0:
+				select(touched_list, maxi(0, item_at(touched_list, touch_start)))
+		if list_moved:
+			touched_list.scroll_container.scroll_vertical = scroll_start - roundi(distance)
+	elif event is InputEventMouseButton and not event.pressed:
+		touched_list = null
+		if not list_moved:
+			click(touch_start)
+	return true
 
 func send(action: String) -> void:
 	for pressed in [true, false]:

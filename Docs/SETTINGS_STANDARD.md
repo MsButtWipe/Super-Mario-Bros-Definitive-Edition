@@ -19,7 +19,7 @@ Reference: Super Mario Bros Definitive Edition, where all of this is built. Writ
 
 ## Sections, in this order
 
-Video, Audio, Visuals, Resource Packs, Gameplay, Difficulty, Keyboard, Controller, Mouse, Data.
+Video, Audio, Visuals, Resource Packs, Gameplay, Difficulty, Keyboard, Controller, Mouse, Touch, Data.
 
 Leave out a section that would be empty.
 
@@ -34,11 +34,13 @@ Leave out a section that would be empty.
 | Scaling | Integer, Fractional | Integer | `video/scaling` 0-1 |
 | VSync | Off, On | On | `video/vsync` 0-1 |
 | Framerate Limit | Unlimited, 60fps, 120fps, 144fps, 240fps | Unlimited | `video/frame_limit` 0-4 |
+| Hide phone bars (the notification and navigation bars) | Off, On | On | `video/hide_bars` 0-1 |
 | Visible FPS | Off, On | Off | `video/show_fps` 0-1 |
 
 - Size in the 8-bit Mario games: NES (256x240), Special (320x240), 16:9 (426x240), Unlocked.
 - The window's own size is remembered as `video/window_size`, without a row in the menu.
 - On phones, Size starts as Unlocked and Scaling as Fractional.
+- Hide phone bars is only on Android, in place of Mode.
 - Rendering and Scaling are only for pixel art games.
 
 ## Audio
@@ -125,6 +127,45 @@ How it behaves:
 - **Hide in levels** hides the cursor while playing without the mouse. It returns as soon as the mouse moves.
 - Games already played with the mouse, such as Cut the Rope, leave out Play levels, Jump, Run and Stop from cursor.
 - Games with other actions keep the same idea and rename Jump and Run to their own two main actions.
+
+## Touch
+
+Only on phones and tablets, in place of Mouse.
+
+| Name | Choices | Default | Saved as |
+|---|---|---|---|
+| Buttons | Off, Without controller, Always | Without controller | `touch/show` 0-2 |
+| Show in menus | Off, On | On | `touch/menus` 0-1 |
+| Movement | D-pad, Stick, Floating stick | D-pad | `touch/movement` 0-2 |
+| Movement size | Tiny, Small, Normal, Large, Huge | Normal | `touch/move_size` 0-4 |
+| Button size | Tiny, Small, Normal, Large, Huge | Normal | `touch/button_size` 0-4 |
+| Layout | Right-handed, Left-handed | Right-handed | `touch/side` 0-1 |
+| Swap A and B | Off, On | Off | `touch/swap` 0-1 |
+| Run | Hold, Tap on or off, Always | Hold | `touch/run` 0-2 |
+| Jump by tapping | The button, Half the screen | The button | `touch/jump_area` 0-1 |
+| Slide A to B | Off, On | On | `touch/slide` 0-1 |
+| Diagonals | Off, Normal, Easy | Normal | `touch/diagonals` 0-2 |
+| Dead zone | Small, Normal, Large | Normal | `touch/dead_zone` 0-2 |
+| Touch area | Small, Normal, Large | Normal | `touch/reach` 0-2 |
+| Visibility | 20%, 40%, 60%, 80%, 100% | 60% | `touch/visibility` 0-4 |
+| Colour | White, Red, Green, Yellow, Blue | White | `touch/colour` 0-4 |
+| Style | Glass, Solid, Outline | Glass | `touch/look` 0-2 |
+| Labels | A and B, Jump and Run, None | A and B | `touch/labels` 0-2 |
+| Fade when unused | Never, 2 seconds, 5 seconds | Never | `touch/fade` 0-2 |
+| Vibration | Off, Light, Strong | Off | `touch/vibration` 0-2 |
+| Pause button | Off, On | On | `touch/pause_button` 0-1 |
+| Back gesture | Nothing, Pause, back | Pause, back | `touch/back_button` 0-1 |
+| Move buttons | opens a screen where every button can be dragged, with Done and Reset | | `touch/moved` |
+
+How it behaves:
+
+- The buttons show every change right away while this section is open, even with Show in menus off.
+- **Floating stick** appears under the thumb anywhere on its half of the screen, and follows a thumb that goes too far. In menus it stays in its place.
+- **Run: Always** and **Tap on or off** only run. B still does its other action, such as throwing.
+- **Pause button** and **Back gesture** are only on Android. The pause button stays when Back does nothing.
+- Dragged places are kept as a distance from the normal place, so they survive another screen size.
+- Tapping menus works whatever is chosen here. A finger scrolls long lists, and only a finger that didn't move counts as a tap.
+- Games with other actions rename Jump and Run to their own, and leave out what doesn't fit them.
 
 ## Data
 

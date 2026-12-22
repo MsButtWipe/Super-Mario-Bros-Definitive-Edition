@@ -22,11 +22,15 @@ const ICON_SIZE := 24
 const ICONS := preload("res://Assets/Sprites/UI/SettingsIcon.png")
 const GAMEPLAY_ICON := 4
 const MOUSE_ICON := 8
+const DATA_ICON := 9
+const TOUCH_ICON := 10
 ## Resource packs made before a tab existed have no picture for it, by how many pictures they have.
-const MISSING_ICONS := {9: [MOUSE_ICON], 8: [GAMEPLAY_ICON, MOUSE_ICON]}
+const MISSING_ICONS := {10: [TOUCH_ICON], 9: [MOUSE_ICON, TOUCH_ICON], 8: [GAMEPLAY_ICON, MOUSE_ICON, TOUCH_ICON]}
 
 ## The game's own picture, for tabs that the resource pack has none for.
 var own_icon := TextureRect.new()
+## Which picture each tab has. Mouse and Touch are only there on devices that use them.
+var tab_icons := [0, 1, 2, 3, 4, 5, 6, 7]
 ## Whether the mouse is on the tab's name.
 var pointed_at_header := false
 
@@ -38,21 +42,23 @@ func _ready() -> void:
 	own_icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	%Icon.add_sibling(own_icon)
 	SharedSettings.add_to(self)
-	if OS.has_feature("mobile"):
-		return
-	var section := MouseSettings.create()
-	var controller: Control = $PanelContainer/MarginContainer/VBoxContainer/Controller
-	controller.add_sibling(section)
-	containers.insert(containers.find(controller) + 1, section)
+	var before: Control = $PanelContainer/MarginContainer/VBoxContainer/Controller
+	if not OS.has_feature("mobile"):
+		before = add_section(MouseSettings.create(), before, MOUSE_ICON)
+	if TouchControls.enabled:
+		add_section(TouchSettings.create(self), before, TOUCH_ICON)
+	tab_icons.append(DATA_ICON)
+
+func add_section(section: Control, before: Control, icon: int) -> Control:
+	before.add_sibling(section)
+	containers.insert(containers.find(before) + 1, section)
+	tab_icons.append(icon)
+	return section
 
 func _process(_delta: float) -> void:
 	category_select_active = current_container.selected_index == -1 and active
 	%Category.text = tr(current_container.category_name)
-	# Phones have no Mouse section, but the picture still has its icon.
-	var icon_index := category_index
-	if OS.has_feature("mobile") and category_index == containers.size() - 1:
-		icon_index += 1
-	show_icon(icon_index)
+	show_icon(tab_icons[category_index])
 	
 	for i in [%LeftArrow, %RightArrow]:
 		i.modulate.a = int(current_container.selected_index == -1 or pointed_at_header)

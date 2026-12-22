@@ -59,8 +59,9 @@ func run() -> void:
 						await get_tree().process_frame
 				"touch":
 					# Shows the on-screen buttons even when a controller is connected
-					TouchControls.show()
-					TouchControls.pad.queue_redraw()
+					TouchControls.enabled = true
+					Settings.file.touch.show = 2
+					TouchControls.refresh()
 				"music":
 					var tune: AudioStreamPlayer = Global.current_level.get_node("BGM") if is_instance_valid(Global.current_level) else get_tree().current_scene.get_node("BGM")
 					print("MUSIC %s: %.1f s, playing=%s" % [parts[1], tune.get_playback_position(), tune.playing])

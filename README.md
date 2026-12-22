@@ -11,7 +11,7 @@ A fan-made edition of [Super Mario Bros. Remastered](https://github.com/JHDev200
 - Local multiplayer: taking turns, co-op and VS
 - Online play by hosting a game and sharing a code
 - GameBanana inside the game: characters, resource packs, levels, level packs, music and more
-- Full mouse control, next to keyboard, controller and touch
+- Full mouse control, next to keyboard, controller and touch, with settings for each
 - Updates inside the game
 - Versions for Windows, Linux, macOS, Android and iOS
 

@@ -1,6 +1,9 @@
 extends Node
 
 func window_mode_changed(new_value := 0) -> void:
+	# On phones a "windowed" game would only bring back the system's bars, which have their own option.
+	if OS.has_feature("mobile"):
+		return
 	match new_value:
 		0:
 			DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_WINDOWED)
@@ -16,6 +19,12 @@ func window_mode_changed(new_value := 0) -> void:
 			DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_FULLSCREEN if OS.get_name() != "Linux" else DisplayServer.WINDOW_MODE_EXCLUSIVE_FULLSCREEN)
 	
 	Settings.file.video.mode = new_value
+
+## The notification bar and the navigation bar on Android.
+func hide_bars_changed(new_value := 1) -> void:
+	Settings.file.video.hide_bars = new_value
+	if OS.get_name() == "Android":
+		DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_FULLSCREEN if new_value == 1 else DisplayServer.WINDOW_MODE_WINDOWED)
 
 func null_function(_fuck_you := 0) -> void:
 	pass
@@ -83,6 +92,7 @@ func set_window_size(value := []) -> void:
 func set_value(value_name := "", value = null) -> void:
 	{
 		"mode": window_mode_changed,
+		"hide_bars": hide_bars_changed,
 		"multiplier": window_multiplier_changed,
 		"size": window_size_changed,
 		"vsync": vsync_changed,

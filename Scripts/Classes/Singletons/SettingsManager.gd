@@ -12,6 +12,7 @@ var file := {
 		"hud_size": 0, 
 		"frame_limit" : 0,
 		"show_fps": 0,
+		"hide_bars": 1,
 		"window_size": [1024, 960]
 	},
 	"audio": {
@@ -85,6 +86,31 @@ var file := {
 		"hide_idle": 0,
 		"hide_play": 1,
 		"confine": 0
+	},
+	"touch":
+	{
+		"show": 1,
+		"menus": 1,
+		"movement": 0,
+		"move_size": 2,
+		"dead_zone": 1,
+		"diagonals": 1,
+		"button_size": 2,
+		"swap": 0,
+		"run": 0,
+		"slide": 1,
+		"jump_area": 0,
+		"side": 0,
+		"reach": 1,
+		"visibility": 2,
+		"colour": 0,
+		"look": 0,
+		"labels": 0,
+		"fade": 0,
+		"vibration": 0,
+		"pause_button": 1,
+		"back_button": 1,
+		"moved": {}
 	},
 	"visuals":
 	{
@@ -212,6 +238,7 @@ func reset() -> void:
 	file.visuals.resource_packs = packs
 	apply_settings()
 	get_node("/root/MousePlay").update_cursor()
+	get_node("/root/TouchControls").refresh()
 	# In a multiplayer game the controls are shared out, so they come back afterwards.
 	if Global.connected_players == 1:
 		InputMap.load_from_project_settings()
