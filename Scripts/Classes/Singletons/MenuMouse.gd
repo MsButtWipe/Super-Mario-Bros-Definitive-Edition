@@ -34,10 +34,15 @@ func node_added(node: Node) -> void:
 			menus[node] = kind
 
 func _input(event: InputEvent) -> void:
+	# Touching the screen always works, whatever the mouse is set to.
+	var options: Dictionary = Settings.file.mouse
+	var is_touch := event.device == InputEvent.DEVICE_ID_EMULATION
+	if options.menus == 0 and not is_touch:
+		return
 	if event is InputEventMouseMotion:
 		if dragged_slider != null:
 			set_slider(dragged_slider, event.position)
-		else:
+		elif options.hover == 1 or is_touch:
 			point_at(event.position)
 	elif event is InputEventMouseButton:
 		if not event.pressed:
@@ -45,11 +50,14 @@ func _input(event: InputEvent) -> void:
 			return
 		if TouchControls.visible and TouchControls.control_at(event.position) != "":
 			return
+		var wheel: int = [0, 1, -1][options.wheel]
 		match event.button_index:
 			MOUSE_BUTTON_LEFT: click(event.position)
-			MOUSE_BUTTON_RIGHT: go_back()
-			MOUSE_BUTTON_WHEEL_UP: scroll(-1)
-			MOUSE_BUTTON_WHEEL_DOWN: scroll(1)
+			MOUSE_BUTTON_RIGHT:
+				if options.right_click == 1:
+					go_back()
+			MOUSE_BUTTON_WHEEL_UP: scroll(-wheel)
+			MOUSE_BUTTON_WHEEL_DOWN: scroll(wheel)
 
 func send(action: String) -> void:
 	for pressed in [true, false]:
@@ -232,6 +240,8 @@ func go_back() -> void:
 			return
 
 func scroll(direction: int) -> void:
+	if direction == 0:
+		return
 	if not open_menus(["AccountMenu", "MultiplayerMenu"]).is_empty():
 		return
 	for menu in open_menus(LISTS + CAROUSELS + ["AchievementMenu"]):

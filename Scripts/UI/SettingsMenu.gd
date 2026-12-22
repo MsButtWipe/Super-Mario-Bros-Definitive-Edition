@@ -18,10 +18,22 @@ static var physics_warning_shown := false
 
 signal opened
 
+func _ready() -> void:
+	if OS.has_feature("mobile"):
+		return
+	var section := MouseSettings.create()
+	var controller: Control = $PanelContainer/MarginContainer/VBoxContainer/Controller
+	controller.add_sibling(section)
+	containers.insert(containers.find(controller) + 1, section)
+
 func _process(_delta: float) -> void:
 	category_select_active = current_container.selected_index == -1 and active
 	%Category.text = tr(current_container.category_name)
-	%Icon.region_rect.position.x = category_index * 24
+	# Phones have no Mouse section, but the picture still has its icon.
+	var icon_index := category_index
+	if OS.has_feature("mobile") and category_index == containers.size() - 1:
+		icon_index += 1
+	%Icon.region_rect.position.x = icon_index * 24
 	
 	for i in [%LeftArrow, %RightArrow]:
 		i.modulate.a = int(current_container.selected_index == -1)

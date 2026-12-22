@@ -67,6 +67,23 @@ var file := {
 		"ui_back": 1,
 		"pause": 6
 	},
+	"mouse":
+	{
+		"menus": 1,
+		"hover": 1,
+		"right_click": 1,
+		"wheel": 1,
+		"play": 1,
+		"play_buttons": 0,
+		"play_run": 0,
+		"play_distance": 1,
+		"cursor_style": 0,
+		"cursor_size": 1,
+		"cursor_colour": 0,
+		"hide_idle": 0,
+		"hide_play": 1,
+		"confine": 0
+	},
 	"visuals":
 	{
 		"parallax_style": 2,

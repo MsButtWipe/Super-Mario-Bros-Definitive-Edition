@@ -50,6 +50,7 @@ AccountManager="*res://Scripts/Classes/Singletons/AccountManager.gd"
 TouchControls="*res://Scripts/Classes/Singletons/TouchControls.gd"
 LocalMultiplayer="*res://Scripts/Classes/Singletons/LocalMultiplayer.gd"
 MenuMouse="*res://Scripts/Classes/Singletons/MenuMouse.gd"
+MousePlay="*res://Scripts/Classes/Singletons/MousePlay.gd"
 
 [debug]
 

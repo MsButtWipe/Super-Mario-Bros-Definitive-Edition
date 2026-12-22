@@ -44,6 +44,17 @@ func run() -> void:
 					key.pressed = true
 					Input.parse_input_event(key)
 					await get_tree().create_timer(0.2).timeout
+				"mdown", "mup":
+					# mdown:1,200,100 holds a mouse button at a place
+					var place := parts[1].split_floats(",")
+					var hold := InputEventMouseButton.new()
+					hold.button_index = int(place[0]) as MouseButton
+					hold.position = Vector2(place[1], place[2])
+					hold.pressed = parts[0] == "mdown"
+					get_viewport().push_input(hold, true)
+				"cursor": print("CURSOR %s: mode=%d steering=%s" % [parts[1], Input.mouse_mode, MousePlay.steering])
+				"savecursor":
+					MousePlay.draw_cursor(MousePlay.ARROW if parts[1] == "arrow" else MousePlay.GLOVE, Color.WHITE, 8).get_image().save_png(out.path_join("9%s.png" % parts[1]))
 				"kdown", "kup", "ktap":
 					for name in parts[1].split("+"):
 						physical_key(name, parts[0] != "kup")
