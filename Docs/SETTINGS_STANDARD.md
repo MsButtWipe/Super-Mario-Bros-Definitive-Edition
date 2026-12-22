@@ -1,5 +1,7 @@
 # Settings standard for the Definitive Edition games
 
+This note also covers the file structure, further down.
+
 Every Definitive Edition game offers the same settings, with the same names, in the same order, with the same choices.
 Settings that only make sense in one game come on top of that.
 
@@ -155,3 +157,43 @@ New games: a `settings.cfg` or `.ini` in the game's own data folder, with the se
 Games that already have a settings file may keep their own keys, so that nobody loses their settings. Only the names, order, choices and behaviour in the menu have to match.
 
 A missing or damaged value falls back to its default, and an unknown one is ignored. An update must never reset a player's settings.
+
+## File structure
+
+Every game uses the same folder structure where possible, or a similar one where the game doesn't allow it.
+
+The project folder:
+
+```
+<Game> Definitive Edition/
+  SETTINGS_STANDARD.md      this note
+  Original/                 the untouched original game or source, never edited
+  Source/                   everything that gets edited, and the git repository
+    Docs/                   notes, plans and findings
+    Tests/                  automatic tests
+    Server/                 online parts, if the game has any
+  Tools/                    build, test and packing scripts, and their logs
+  Exports/                  finished builds only, safe to share
+    Windows/  Installer/  macOS/  Linux/  Android/  iOS/
+    Personal (with ROM)/    the same platform folders, never shared
+  Backups/                  old copies, if any, with the date in the name
+```
+
+- Inside `Source`, keep the layout the engine or decompiled project needs. In a Godot game that is `Assets`, `Scenes`, `Scripts` and `Resources`.
+- Only make the platform folders the game really has.
+- Name finished files after the game: `<Game> Definitive Edition.exe`, `.apk`, `.zip`, and `<Game> Definitive Edition Setup.exe`.
+- ROMs and original game files never go into git or into the shareable folders. For a game without a ROM, use `Personal (with game files)`.
+- Keep loose files out of the top folder: logs and test pictures go in `Tools`, notes in `Source/Docs`.
+
+The player's data folder, for games that can choose where they save:
+
+```
+settings.cfg                the settings (or settings.ini)
+saves/slot_1/  slot_2/  slot_3/
+backups/                    made by "Back up saves"
+resource_packs/             and other mod folders beside it
+screenshots/
+logs/
+```
+
+Changing an existing project: move folders only when nobody is working in it, in a commit or with a backup first, then fix the paths in its scripts and check that it still builds. Players' existing saves and settings must still be found afterwards. If moving something would break the game or its tools, leave it and write down why.
