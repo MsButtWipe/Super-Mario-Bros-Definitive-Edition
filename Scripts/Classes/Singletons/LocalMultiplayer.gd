@@ -46,6 +46,7 @@ func player_name(id: int) -> String:
 	return tr(Player.CHARACTER_NAMES[int(Global.player_characters[id])])
 
 func start(new_mode: Mode, new_devices: Array[String]) -> void:
+	OnlinePlay.leave()
 	mode = new_mode
 	devices = new_devices.duplicate()
 	turn = 0

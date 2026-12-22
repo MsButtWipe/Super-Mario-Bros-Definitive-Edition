@@ -11,7 +11,9 @@ const LISTS := ["TitleScreenOptions", "StoryPause", "SaveSlotSelect", "SpeedrunT
 const CAROUSELS := ["CampaignSelect", "CharacterSelect"]
 ## Screens where a click anywhere continues.
 const CLICK_THROUGH := ["Credits", "Disclaimer"]
-const OTHERS := ["SettingsMenu", "AchievementMenu", "AccountMenu", "MultiplayerMenu", "GameBananaMenu"]
+## Menus that take clicks on their entries themselves.
+const PANELS := ["AccountMenu", "MultiplayerMenu", "GameBananaMenu", "OnlineMenu", "OnlineChatBox"]
+const OTHERS := ["SettingsMenu", "AchievementMenu"]
 const SIDEWAYS := ["CampaignSelect", "CharacterSelect", "SaveDeletionWarning", "MarathonSelect", "BooSelect",
 	"QuestSelect", "WorldSelect", "LevelSelect", "CustomWorldSelect", "CustomLevelSelect"]
 
@@ -30,7 +32,7 @@ func node_added(node: Node) -> void:
 		# The settings menu's input map helper has a script with the same name.
 		if kind == "SettingsMenu" and not node is Control:
 			return
-		if kind in LISTS or kind in CAROUSELS or kind in CLICK_THROUGH or kind in OTHERS:
+		if kind in LISTS or kind in CAROUSELS or kind in CLICK_THROUGH or kind in PANELS or kind in OTHERS:
 			menus[node] = kind
 
 func _input(event: InputEvent) -> void:
@@ -159,7 +161,7 @@ func select(menu: Node, index: int) -> void:
 # --- Clicking ---
 
 func click(point: Vector2) -> void:
-	if not open_menus(["AccountMenu", "MultiplayerMenu", "GameBananaMenu"]).is_empty():
+	if not open_menus(PANELS).is_empty():
 		return
 	for menu in open_menus(LISTS):
 		var index := item_at(menu, point)
@@ -244,7 +246,7 @@ func scroll(direction: int) -> void:
 		return
 	for menu in open_menus(["GameBananaMenu"]):
 		menu.scroll(direction)
-	if not open_menus(["AccountMenu", "MultiplayerMenu", "GameBananaMenu"]).is_empty():
+	if not open_menus(PANELS).is_empty():
 		return
 	for menu in open_menus(LISTS + CAROUSELS + ["AchievementMenu"]):
 		if menus[menu] in SIDEWAYS:

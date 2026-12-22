@@ -261,6 +261,14 @@ static func pbkdf2(password: PackedByteArray, salt: PackedByteArray, iterations:
 	return block
 
 func request(method: HTTPClient.Method, path: String, body = null) -> Dictionary:
+	var answer := await send_request(method, path, body, session.get("token", ""))
+	last_error = answer.get("error", "")
+	if last_error == "signed_out" and is_signed_in():
+		forget_session()
+		last_error = "signed_out"
+	return answer
+
+func send_request(method: HTTPClient.Method, path: String, body = null, token := "") -> Dictionary:
 	if not is_available():
 		return {"error": "no_server"}
 	var http := HTTPRequest.new()
@@ -268,8 +276,8 @@ func request(method: HTTPClient.Method, path: String, body = null) -> Dictionary
 	http.body_size_limit = 4_000_000
 	add_child(http)
 	var headers := PackedStringArray(["Content-Type: application/json"])
-	if is_signed_in():
-		headers.append("Authorization: Bearer " + session.token)
+	if token != "":
+		headers.append("Authorization: Bearer " + token)
 	var answer := {"error": "offline"}
 	if http.request(server_url.trim_suffix("/") + "/v1" + path, headers, method, "" if body == null else JSON.stringify(body)) == OK:
 		var response: Array = await http.request_completed
@@ -282,8 +290,4 @@ func request(method: HTTPClient.Method, path: String, body = null) -> Dictionary
 				if response[1] >= 400 and not answer.has("error"):
 					answer = {"error": "server_error"}
 	http.queue_free()
-	last_error = answer.get("error", "")
-	if last_error == "signed_out" and is_signed_in():
-		forget_session()
-		last_error = "signed_out"
 	return answer

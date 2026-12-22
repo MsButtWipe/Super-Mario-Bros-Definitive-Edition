@@ -8,6 +8,7 @@ const BUTTONS := {
 	"A": JOY_BUTTON_A,
 	"B": JOY_BUTTON_X,
 	"pause": JOY_BUTTON_START,
+	"chat": JOY_BUTTON_RIGHT_STICK,
 }
 const DIRECTIONS := {
 	JOY_BUTTON_DPAD_LEFT: Vector2.LEFT,
@@ -73,13 +74,18 @@ func centre_of(control: String) -> Vector2:
 		DPAD: return Vector2(42, area.y - 44)
 		"A": return Vector2(area.x - 26, area.y - 52)
 		"B": return Vector2(area.x - 64, area.y - 32)
+		"chat": return Vector2(area.x - 42, 14)
 	return Vector2(area.x - 16, 14)
+
+## The chat button is only there while playing online.
+func shown_buttons() -> Array:
+	return BUTTONS.keys().filter(func(control): return control != "chat" or OnlinePlay.in_room())
 
 func radius_of(control: String) -> float:
 	return {DPAD: DPAD_RADIUS, "A": 18.0, "B": 18.0}.get(control, 9.0)
 
 func control_at(point: Vector2) -> String:
-	for control in [DPAD] + BUTTONS.keys():
+	for control in [DPAD] + shown_buttons():
 		if point.distance_to(centre_of(control)) <= radius_of(control) * 1.35:
 			return control
 	return ""
@@ -159,12 +165,15 @@ func draw_controls() -> void:
 		var tip := centre + forward * 25
 		var base := centre + forward * 14
 		pad.draw_colored_polygon([tip, base + side, base - side], Color.WHITE if held_directions.has(button) else LINE)
-	for control in BUTTONS:
+	for control in shown_buttons():
 		var at := centre_of(control)
 		pad.draw_circle(at, radius_of(control), HELD if held.has(control) else FILL)
 		pad.draw_arc(at, radius_of(control), 0, TAU, 24, LINE, 1)
 		if control == "pause":
 			pad.draw_rect(Rect2(at + Vector2(-3, -4), Vector2(2, 8)), LINE)
 			pad.draw_rect(Rect2(at + Vector2(1, -4), Vector2(2, 8)), LINE)
+		elif control == "chat":
+			pad.draw_rect(Rect2(at + Vector2(-5, -4), Vector2(10, 6)), LINE)
+			pad.draw_colored_polygon([at + Vector2(-3, 2), at + Vector2(1, 2), at + Vector2(-3, 5)], LINE)
 		else:
 			pad.draw_string(ThemeDB.fallback_font, at + Vector2(-8, 6), control, HORIZONTAL_ALIGNMENT_CENTER, 16, 16, LINE)

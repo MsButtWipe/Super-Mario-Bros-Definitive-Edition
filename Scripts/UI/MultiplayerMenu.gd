@@ -4,6 +4,7 @@ extends Control
 
 signal closed
 signal ready_to_play
+signal online_chosen
 
 const FONT := preload("res://Resources/ThemedResources/FontMain.tres")
 const PANEL := preload("res://Resources/UI/Panel.tres")
@@ -16,7 +17,6 @@ const MODES := {
 
 const PLACES := ["MENU_MULTIPLAYER_LOCAL", "MENU_MULTIPLAYER_ONLINE"]
 const LOCAL := 0
-const REFUSED_COLOUR := Color("ff7a6b")
 
 var choosing_place := false
 var joining := false
@@ -130,7 +130,6 @@ func refresh() -> void:
 			rows[i].modulate = LocalMultiplayer.COLOURS[i].lightened(0.4) if i < devices.size() else DIM_COLOUR
 		elif not can_select(i):
 			rows[i].modulate = DIM_COLOUR
-	note.modulate = DIM_COLOUR
 	if joining:
 		note.text = tr("MENU_MULTIPLAYER_JOIN_NOTE").replace("{KEY}", second_jump_key())
 		if mode == LocalMultiplayer.Mode.TURNS:
@@ -235,8 +234,8 @@ func activate_row(index: int) -> void:
 		if index == LOCAL:
 			show_modes()
 		else:
-			AudioManager.play_global_sfx("bump")
-			note.modulate = REFUSED_COLOUR
+			hide()
+			online_chosen.emit()
 	elif not joining:
 		show_joining()
 	elif can_select(index):

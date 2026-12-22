@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import worker from "../src/index.js";
-import { makeEnv } from "./local.mjs";
+import { listen, makeEnv } from "./local.mjs";
 
 const key = (c) => c.repeat(64);
 function client(env = makeEnv(), ip = "1.1.1.1") {
@@ -147,3 +147,90 @@ test("bad requests are refused", async () => {
   assert.equal((await api("GET", "/constructor")).error, "not_found");
   assert.equal((await api("PUT", "/save", { base_revision: 0, data: "x" }, "bad")).error, "signed_out");
 });
+
+// --- Online rooms, over real connections ---
+
+async function withRooms(run) {
+  const env = makeEnv(), server = await listen(0, env);
+  const base = `127.0.0.1:${server.address().port}/v1/games/`;
+  const open = [];
+  const create = async (game = "smb") => (await (await fetch(`http://${base}${game}/rooms`, { method: "POST" })).json()).room;
+  const join = (room, name, game = "smb") => new Promise((done, refused) => {
+    const socket = new WebSocket(`ws://${base}${game}/rooms/${room}`), got = [], waiting = [];
+    open.push(socket);
+    socket.onopen = () => { if (name !== undefined) socket.send(JSON.stringify({ t: "hello", name })); done(player); };
+    socket.onerror = () => refused(new Error("refused"));
+    socket.onmessage = ({ data }) => { const m = data === "pong" ? { t: "pong" } : JSON.parse(data); (waiting.shift() ?? ((x) => got.push(x)))(m); };
+    const closed = new Promise((end) => { socket.onclose = ({ code }) => end(code); });
+    const player = {
+      socket, got, closed, say: (m) => socket.send(typeof m === "string" ? m : JSON.stringify(m)),
+      next: () => got.length ? Promise.resolve(got.shift()) : new Promise((r) => waiting.push(r)),
+    };
+  });
+  try { await run({ env, create, join, base }); } finally {
+    for (const socket of open) socket.close();
+    server.closeAllConnections(); server.close();
+  }
+}
+
+test("players in a room see each other come, move, talk and go", () => withRooms(async ({ create, join }) => {
+  const room = await create();
+  assert.match(room, /^[BCDFGHJKLMNPQRSTVWXZ]{5}$/);
+  const a = await join(room, "Rose");
+  assert.deepEqual(await a.next(), { t: "welcome", id: 1, players: [] });
+  const b = await join(room, "  Lu\u0007igi with a very long name ");
+  assert.deepEqual(await b.next(), { t: "welcome", id: 2, players: [{ id: 1, name: "Rose" }] });
+  assert.deepEqual(await a.next(), { t: "join", id: 2, name: "Luigi with a ver" });
+  a.say({ t: "p", d: { x: 5 } });
+  assert.deepEqual(await b.next(), { t: "p", id: 1, d: { x: 5 } });
+  b.say({ t: "say", text: " hello " });
+  assert.deepEqual(await a.next(), { t: "say", id: 2, text: "hello" });
+  assert.deepEqual(await b.next(), { t: "say", id: 2, text: "hello" });
+  a.say("ping");
+  assert.deepEqual(await a.next(), { t: "pong" });
+  a.socket.close();
+  assert.deepEqual(await b.next(), { t: "leave", id: 1 });
+  const c = await join(room, "Toad");
+  assert.equal((await c.next()).id, 1, "a free number is used again");
+}));
+
+test("rooms refuse wrong codes, other games, a ninth player and bad messages", () => withRooms(async ({ create, join, base }) => {
+  const room = await create();
+  await assert.rejects(join("BBBBB", "x"));
+  await assert.rejects(join(room, "x", "smb2"));
+  assert.equal((await fetch(`http://${base}smb/rooms/${room}`)).status, 200);
+  assert.equal((await (await fetch(`http://${base}smb/rooms/BBBBB`)).json()).error, "no_room");
+  assert.equal((await fetch(`http://${base}nothing/rooms`, { method: "POST" })).status, 404);
+  const players = [];
+  for (let i = 0; i < 8; i++) players.push(await join(room, "p" + i));
+  await assert.rejects(join(room, "ninth"));
+  assert.equal((await (await fetch(`http://${base}smb/rooms/${room}`)).json()).error, "room_full");
+  players[0].say("not json");
+  assert.equal(await players[0].closed, 1008);
+  players[1].say({ t: "say", text: "x".repeat(2000) });
+  assert.equal(await players[1].closed, 1008);
+  for (let i = 0; i < 60; i++) players[2].say({ t: "p", d: {} });
+  assert.equal(await players[2].closed, 1008);
+  const silent = await join(room);
+  silent.say({ t: "say", text: "I never said hello" });
+  await new Promise((r) => setTimeout(r, 50));
+  assert.ok(!players[3].got.some((m) => m.t === "say"));
+}));
+
+test("silent players are let go, and an empty room is forgotten", () => withRooms(async ({ env, create, join }) => {
+  const code = await create(), room = env.ROOMS.raw.get("smb:" + code);
+  const a = await join(code, "a"), b = await join(code, "b");
+  await a.next(); await a.next(); await b.next();
+  a.say("ping"); await a.next();
+  const real = Date.now;
+  Date.now = () => real() + 39_000;
+  for (const socket of room.sockets()) if (socket.deserializeAttachment().id === 2) socket.serializeAttachment({ id: 2, name: "b", since: real() - 10_000 });
+  await room.alarm();
+  Date.now = real;
+  assert.equal(await b.closed, 1001);
+  assert.deepEqual(await a.next(), { t: "leave", id: 2 });
+  a.socket.close(); await a.closed;
+  await new Promise((r) => setTimeout(r, 30));
+  await room.alarm();
+  await assert.rejects(join(code, "late"));
+}));

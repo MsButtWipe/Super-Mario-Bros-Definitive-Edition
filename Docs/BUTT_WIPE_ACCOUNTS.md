@@ -70,3 +70,18 @@ Errors: `bad_username`, `username_taken`, `wrong_login`, `wrong_recovery`, `sign
 - `board` is up to 32 letters, digits, `-` or `_`, such as `1-4`. Use the same names in every version of a game.
 - Everyone with an account can see the names on the boards.
 - Only send runs and achievements made while signed in to that account.
+
+## Online rooms
+
+The same server runs rooms for playing online (`Server/src/room.js`). They need no account.
+
+- `POST /v1/games/<game>/rooms` makes a room and returns `{"room": "BCDFG"}`.
+- `GET /v1/games/<game>/rooms/<code>` says whether it can be joined (`no_room`, `room_full`). The same address as a WebSocket joins it.
+- First send `{"t":"hello","name":"..."}`. Then `{"t":"p","d":{...}}` passes any small object about yourself to the others, and `{"t":"say","text":"..."}` is chat.
+- You get `welcome`, `join`, `leave`, `p` and `say`, each with the player's `id`.
+- Send the plain text `ping` every 10 seconds. Silent players are dropped after about 40 to 70 seconds.
+- Up to 8 players, 1,000 characters a message and 40 messages a second. Send about 10 a second, and only when something changed: Cloudflare's free plan has a daily limit.
+- An empty room is forgotten after about two to four minutes, so a lost connection can come back.
+- Everything received comes from someone else's game, so check it before using it.
+
+In this game: `Scripts/Classes/Singletons/OnlinePlay.gd`, `Scripts/Parts/OnlineStandIn.gd` and `Scripts/UI/OnlineMenu.gd`.

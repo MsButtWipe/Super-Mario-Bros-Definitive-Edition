@@ -7,6 +7,9 @@
   "d1_databases": [
 
     { "binding": "DB", "database_name": "smb-definitive-accounts", "database_id": "bac7d35e-e28b-4c61-aa93-66fc5a31bb50" }
-  ]
+  ],
+  // One room of players for each code, see src/room.js.
+  "durable_objects": { "bindings": [{ "name": "ROOMS", "class_name": "Room" }] },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Room"] }]
   // Secret, set with "wrangler secret put PEPPER": a long random string mixed into every stored hash.
 }

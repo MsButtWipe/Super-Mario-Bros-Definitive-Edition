@@ -17,6 +17,8 @@ var account_button := AccountButton.new()
 var account_menu := AccountMenu.new()
 var gamebanana_menu := GameBananaMenu.new()
 var multiplayer_menu := MultiplayerMenu.new()
+var online_menu := OnlineMenu.new()
+var playing_online := false
 
 var star_offset_x := 0
 var star_offset_y := 0
@@ -72,10 +74,19 @@ func setup_multiplayer() -> void:
 	$CanvasLayer.add_child(multiplayer_menu)
 	multiplayer_menu.closed.connect(%Options2.open)
 	multiplayer_menu.ready_to_play.connect(open_multiplayer_story)
+	online_menu.set_anchors_preset(Control.PRESET_FULL_RECT)
+	$CanvasLayer.add_child(online_menu)
+	multiplayer_menu.online_chosen.connect(online_menu.open)
+	online_menu.closed.connect(multiplayer_menu.open)
+	online_menu.ready_to_play.connect(open_online_story)
 
 func open_multiplayer() -> void:
 	%Options2.close()
 	multiplayer_menu.open()
+
+func open_online_story() -> void:
+	playing_online = true
+	open_multiplayer_story()
 
 func open_multiplayer_story() -> void:
 	get_highscore()
@@ -364,6 +375,10 @@ func continue_game() -> void:
 
 func on_story_options_closed() -> void:
 	LocalMultiplayer.stop()
+	if playing_online:
+		playing_online = false
+		online_menu.open()
+		return
 	$CanvasLayer/Options2.open()
 
 func go_to_credits() -> void:
