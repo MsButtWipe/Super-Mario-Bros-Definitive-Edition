@@ -15,8 +15,6 @@ var has_achievements_to_unlock := false
 
 var account_button := AccountButton.new()
 var account_menu := AccountMenu.new()
-## True while the cursor is on the Account button.
-var on_account_button := false
 
 var star_offset_x := 0
 var star_offset_y := 0
@@ -61,34 +59,27 @@ func setup_account() -> void:
 		cover.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		for part: Control in cover.find_children("*", "Control", true, false):
 			part.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	$CanvasLayer.add_child(account_button)
-	# Below the menus, so that they cover it.
-	$CanvasLayer.move_child(account_button, %Cursor.get_index())
+	%Extras.add_child(account_button)
+	%Extras.move_child(account_button, %Extras.options.back().get_index() + 1)
+	%Extras.options.append(account_button)
+	%Extras.option_3_selected.connect(account_menu.open)
+	account_button.pressed.connect(account_button_clicked)
 	account_menu.set_anchors_preset(Control.PRESET_FULL_RECT)
 	$CanvasLayer.add_child(account_menu)
-	account_button.pressed.connect(open_account_menu)
-	account_menu.closed.connect(%Options1.open)
+	account_menu.closed.connect(%Extras.open)
 	SaveManager.slot_changed.connect(slot_changed)
+	AccountManager.changed.connect(show_account_notice)
+	show_account_notice()
 	AccountManager.sync()
 
-func open_account_menu() -> void:
-	if %Options1.active or on_account_button:
-		%Options1.active = false
-		on_account_button = false
-		account_menu.open()
+func account_button_clicked() -> void:
+	if %Extras.active:
+		%Extras.selected_index = %Extras.options.find(account_button)
+		%Extras.option_selected()
 
-func handle_account_button() -> void:
-	account_button.visible = %Options1.visible
-	AccountManager.can_replace_progress = %Options1.active or on_account_button or account_menu.visible
-	if on_account_button:
-		if Global.multibind_action_just_pressed("ui_accept"):
-			open_account_menu()
-		elif Global.multibind_action_just_pressed("ui_down") or Global.multibind_action_just_pressed("ui_back"):
-			on_account_button = false
-			%Options1.open()
-	elif %Options1.active and %Options1.selected_index == 0 and Global.multibind_action_just_pressed("ui_up"):
-		%Options1.active = false
-		on_account_button = true
+## Points the way to the Account entry when it needs a decision.
+func show_account_notice() -> void:
+	$"CanvasLayer/Options1/Quit Game".text = tr("MENU_EXTRAS") + ("" if AccountManager.conflict.is_empty() else " !")
 
 ## Another slot was chosen, or this one was replaced by the account's progress.
 func slot_changed() -> void:
@@ -116,8 +107,8 @@ func play_bgm() -> void:
 
 func _process(_delta: float) -> void:
 	Global.can_time_tick = false
-	handle_account_button()
-	cursor.global_position = account_button.global_position - Vector2(8, -4) if on_account_button else active_options.options[active_options.selected_index].global_position - Vector2(8, -4)
+	AccountManager.can_replace_progress = %Options1.active or %Extras.active or account_menu.visible
+	cursor.global_position = active_options.options[active_options.selected_index].global_position - Vector2(8, -4)
 	$BGM.stream_paused = Settings.file.audio.menu_bgm == 0
 	if $BGM.is_playing() == false and Settings.file.audio.menu_bgm == 1 and has_achievements_to_unlock == false:
 		$BGM.play()
