@@ -112,6 +112,10 @@ var file := {
 static var SETTINGS_DIR: String = Global.config_path.path_join("settings.cfg")
 
 func _enter_tree() -> void:
+	if OS.has_feature("mobile"):
+		# Phones are wider than any fixed size, so fill the screen unless the player chose otherwise.
+		file.video.size = Global.RESOLUTIONS.size() - 1
+		file.video.scaling = 1
 	DirAccess.make_dir_absolute(Global.config_path.path_join("resource_packs"))
 	load_settings()
 	await get_tree().physics_frame

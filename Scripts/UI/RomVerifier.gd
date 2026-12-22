@@ -25,7 +25,10 @@ func _ready() -> void:
 		return
 	
 	# Fallback: local ROM
-	var local_rom := find_local_rom()
+	var local_rom := find_local_rom(OS.get_executable_path().get_base_dir())
+	if local_rom == "":
+		# On phones, players can copy the ROM into the game's own folder instead.
+		local_rom = find_local_rom(Global.config_path)
 	if local_rom != "" and handle_rom(local_rom):
 		return
 	
@@ -40,14 +43,13 @@ func _ready() -> void:
 	DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_WINDOWED)
 	DisplayServer.window_set_flag(DisplayServer.WINDOW_FLAG_BORDERLESS, false)
 
-func find_local_rom() -> String:
-	var exe_dir := OS.get_executable_path().get_base_dir()
-	var dir := DirAccess.open(exe_dir)
+func find_local_rom(folder: String) -> String:
+	var dir := DirAccess.open(folder)
 	if not dir:
 		return ""
 	for file_name in dir.get_files():
 		if file_name.to_lower().ends_with(".nes"):
-			return exe_dir.path_join(file_name)
+			return folder.path_join(file_name)
 	return ""
   
 func on_file_dropped(files: PackedStringArray) -> void:
@@ -79,7 +81,12 @@ func handle_rom(path: String) -> bool:
 	return true
 
 func copy_rom(file_path: String) -> void:
-	DirAccess.copy_absolute(file_path, Global.ROM_PATH)
+	# Read and written by hand, because files picked on Android are not plain paths.
+	var bytes := FileAccess.get_file_as_bytes(file_path)
+	var copy := FileAccess.open(Global.ROM_PATH, FileAccess.WRITE)
+	if copy:
+		copy.store_buffer(bytes)
+		copy.close()
 
 static func get_hash(file_path: String) -> String:
 	var file := FileAccess.open(file_path, FileAccess.READ)

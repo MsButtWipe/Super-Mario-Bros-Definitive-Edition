@@ -35,7 +35,9 @@ func create_container(resource_pack := "") -> void:
 		image.load(resource_pack + "/icon.png")
 		container.icon = ImageTexture.create_from_image(image)
 	elif FileAccess.file_exists(resource_pack + "/icon.gif"):
-		container.icon = GifManager.animated_texture_from_file(resource_pack + "/icon.gif")
+		# The GIF library is not available on every platform, so it can't be named directly.
+		if Engine.has_singleton("GifManager"):
+			container.icon = Engine.get_singleton("GifManager").animated_texture_from_file(resource_pack + "/icon.gif")
 	container.pack_id = resource_pack.replace(Global.config_path.path_join("resource_packs"), "").trim_prefix("/")
 	$"../ScrollContainer/VBoxContainer".add_child(container)
 	containers.append(container)

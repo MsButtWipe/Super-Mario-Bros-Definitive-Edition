@@ -17,3 +17,5 @@ godotgif/bin/~godotgif.windows.template_debug.x86_64.dll
 # Personal builds only: the ROM must never be committed or shared
 /BundledRom/
 *.nes
+*.TMP
+~*.dll

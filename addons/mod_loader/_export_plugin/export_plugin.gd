@@ -16,9 +16,7 @@ func _export_file(path: String, type: String, features: PackedStringArray) -> vo
 	if type != "GDScript":
 		return
 	
-	# skip() 
-	# We can't skip any files anymore. 
-	# Godot has now a weird bug where any file that's skipped cannot be added
-	# During the project exporting process.
-	var hookableFile = hook_pre_processor.process_script(path, true).to_utf8_buffer()
-	add_file(path, hookableFile, false)
+	# Definitive Edition: the processed script is stored beside the original's path and remapped to it,
+	# like Godot does with compiled scripts. Storing both under one path makes Android packages invalid.
+	var hookable_file := hook_pre_processor.process_script(path, true).to_utf8_buffer()
+	add_file(path.trim_suffix(".gd") + ".hooked.gd", hookable_file, true)

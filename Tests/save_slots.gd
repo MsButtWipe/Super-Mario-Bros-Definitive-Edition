@@ -57,5 +57,6 @@ func _ready() -> void:
 	check("progress can be changed after an erase", int(ChallengeModeHandler.red_coins_collected[0][0]) == 1)
 
 	SaveManager.delete_folder(Global.config_path)
+	check("GIF icons still load on this platform", Engine.has_singleton("GifManager"))
 	print("FAILURES: %d" % failures)
 	get_tree().quit(failures)
