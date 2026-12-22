@@ -143,8 +143,7 @@ func reset_resolution() -> void:
 
 
 func spawn_in_extra_players() -> void:
-	# Fuck you lmao, no multiplayer
-	return
+	LocalMultiplayer.spawn_partners(self)
 
 func update_theme() -> void:
 	Global.update_theme()

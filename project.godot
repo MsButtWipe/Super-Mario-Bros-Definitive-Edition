@@ -48,6 +48,7 @@ GameBanana="*res://Scripts/Classes/Singletons/GameBananaManager.gd"
 SpeedrunHandler="*res://Scripts/Classes/Singletons/SpeedrunHandler.gd"
 AccountManager="*res://Scripts/Classes/Singletons/AccountManager.gd"
 TouchControls="*res://Scripts/Classes/Singletons/TouchControls.gd"
+LocalMultiplayer="*res://Scripts/Classes/Singletons/LocalMultiplayer.gd"
 MenuMouse="*res://Scripts/Classes/Singletons/MenuMouse.gd"
 
 [debug]

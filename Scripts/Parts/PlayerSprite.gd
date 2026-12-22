@@ -15,8 +15,9 @@ func _ready() -> void:
 	update()
 
 func update() -> void:
-	character = Player.CHARACTERS[int(Global.player_characters[player_id])]
-	var power_state = Global.player_power_states[player_id]
+	var id := player_id if player_id > 0 else LocalMultiplayer.active_player()
+	character = Player.CHARACTERS[int(Global.player_characters[id])]
+	var power_state = Global.player_power_states[id]
 	if force_power_state != "":
 		power_state = force_power_state
 	if force_character != "":

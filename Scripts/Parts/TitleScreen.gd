@@ -15,6 +15,7 @@ var has_achievements_to_unlock := false
 
 var account_button := AccountButton.new()
 var account_menu := AccountMenu.new()
+var multiplayer_menu := MultiplayerMenu.new()
 
 var star_offset_x := 0
 var star_offset_y := 0
@@ -52,6 +53,32 @@ func _ready() -> void:
 	Global.world_num = clamp(Global.world_num, 1, get_world_count())
 	update_title()
 	setup_account()
+	setup_multiplayer()
+
+func setup_multiplayer() -> void:
+	LocalMultiplayer.stop()
+	var entry: Label = $CanvasLayer/Options2/Marathon.duplicate()
+	entry.name = "Multiplayer"
+	entry.text = "MENU_MULTIPLAYER"
+	%Options2.add_child(entry)
+	%Options2.move_child(entry, $CanvasLayer/Options2/Marathon.get_index() + 1)
+	%Options2.options.append(entry)
+	# Four entries only fit under the logo when they sit closer together.
+	%Options2.add_theme_constant_override("separation", -4)
+	%Options2.option_1_selected.connect(LocalMultiplayer.stop)
+	%Options2.option_4_selected.connect(open_multiplayer)
+	multiplayer_menu.set_anchors_preset(Control.PRESET_FULL_RECT)
+	$CanvasLayer.add_child(multiplayer_menu)
+	multiplayer_menu.closed.connect(%Options2.open)
+	multiplayer_menu.ready_to_play.connect(open_multiplayer_story)
+
+func open_multiplayer() -> void:
+	%Options2.close()
+	multiplayer_menu.open()
+
+func open_multiplayer_story() -> void:
+	get_highscore()
+	%StoryOptions.open()
 
 func setup_account() -> void:
 	# These are always there, invisibly covering the screen, so let the mouse through.
@@ -325,6 +352,7 @@ func continue_game() -> void:
 		$CanvasLayer/StoryMode/ContinueUnbeatenGame/CharacterSelect.open()
 
 func on_story_options_closed() -> void:
+	LocalMultiplayer.stop()
 	$CanvasLayer/Options2.open()
 
 func go_to_credits() -> void:

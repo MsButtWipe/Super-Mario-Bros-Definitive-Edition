@@ -25,6 +25,7 @@ func on_area_entered(area: Area2D) -> void:
 		destroy_bridge(area.owner)
 
 func destroy_bridge(player: Player) -> void:
+	LocalMultiplayer.end_level(player, true)
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	Global.can_pause = false
 	for i in get_tree().get_nodes_in_group("Enemies"):

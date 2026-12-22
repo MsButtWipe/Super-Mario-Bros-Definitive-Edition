@@ -44,6 +44,33 @@ func run() -> void:
 					key.pressed = true
 					Input.parse_input_event(key)
 					await get_tree().create_timer(0.2).timeout
+				"kdown", "kup", "ktap":
+					for name in parts[1].split("+"):
+						physical_key(name, parts[0] != "kup")
+					await get_tree().create_timer(0.1).timeout
+					if parts[0] == "ktap":
+						physical_key(parts[1], false)
+						await get_tree().create_timer(0.25).timeout
+				"set":
+					# set:lives=1 changes one of the game's values
+					var pair := parts[1].split("=")
+					Global.set(pair[0], str_to_var(pair[1]))
+				"do":
+					# do:kill 1 or do:move 0 500 -100, for one of the players
+					var words := parts[1].split(" ")
+					for player in get_tree().get_nodes_in_group("Players"):
+						if player.player_id == int(words[1]):
+							if words[0] == "kill": player.die()
+							else:
+								player.global_position = Vector2(float(words[2]), float(words[3]))
+								player.recenter_camera()
+				"state":
+					var found := []
+					for player in Global.current_level.get_children() if is_instance_valid(Global.current_level) else []:
+						if player is Player:
+							found.append("P%d %s at %s" % [player.player_id + 1, player.state_machine.state.name, Vector2i(player.global_position)])
+					var camera := get_viewport().get_camera_2d()
+					print("STATE %s: %s lives=%d turn=%d wins=%s camera=%s paused=%s level=%d-%d" % [parts[1], found, Global.lives, LocalMultiplayer.turn, LocalMultiplayer.wins, Vector2i(camera.get_screen_center_position()) if camera else "none", get_tree().paused, Global.world_num, Global.level_num])
 				"rclick", "wheel":
 					var wheel := InputEventMouseButton.new()
 					wheel.button_index = MOUSE_BUTTON_RIGHT if parts[0] == "rclick" else MOUSE_BUTTON_WHEEL_DOWN if parts[1] == "down" else MOUSE_BUTTON_WHEEL_UP
@@ -79,6 +106,13 @@ func run() -> void:
 					await RenderingServer.frame_post_draw
 					get_viewport().get_texture().get_image().save_png(out.path_join(parts[1] + ".png"))
 	get_tree().quit()
+
+func physical_key(key_name: String, pressed: bool) -> void:
+	var key := InputEventKey.new()
+	key.keycode = OS.find_keycode_from_string(key_name)
+	key.physical_keycode = key.keycode
+	key.pressed = pressed
+	Input.parse_input_event(key)
 
 func send(action: String, pressed: bool) -> void:
 	var event := InputEventAction.new()

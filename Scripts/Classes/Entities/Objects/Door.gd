@@ -124,6 +124,7 @@ func player_enter(player: Player) -> void:
 			i.run_door_check()
 	else:
 		same_scene_exiting_door = null
+		LocalMultiplayer.end_level(player)
 		if Global.level_editor != null:
 			Global.level_editor.transition_to_sublevel(sublevel_id)
 		else:

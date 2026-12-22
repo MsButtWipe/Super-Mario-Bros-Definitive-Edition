@@ -104,6 +104,13 @@ func get_custom_characters() -> void:
 				Global.log_warning("Character: \"%s\" is missing: %s!" % [i, final_list_str])
 
 func open() -> void:
+	player_id = 0
+	open_for_player()
+
+## With several players, everyone chooses one after the other.
+func open_for_player() -> void:
+	var title: Label = $Panel/MarginContainer/VBoxContainer/Label
+	title.text = "MENU_CHARA_SELECT" if LocalMultiplayer.player_count() == 1 else "%s %d" % [tr("MENU_MULTIPLAYER_PLAYER"), player_id + 1]
 	get_custom_characters()
 	show()
 	selected_index = int(Global.player_characters[player_id])
@@ -131,9 +138,19 @@ func handle_input() -> void:
 				characters = [0, 0, 0, 0]
 		Settings.file.game.characters = characters
 		Settings.save_settings()
+		if player_id < LocalMultiplayer.player_count() - 1:
+			player_id += 1
+			active = false
+			open_for_player()
+			return
 		selected.emit()
 		close()
 	elif Global.multibind_action_just_pressed("ui_back"):
+		if player_id > 0:
+			player_id -= 1
+			active = false
+			open_for_player()
+			return
 		close()
 		cancelled.emit()
 

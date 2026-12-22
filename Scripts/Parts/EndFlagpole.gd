@@ -17,6 +17,7 @@ func on_area_entered(area: Area2D) -> void:
 func player_touch(player: Player) -> void:
 	if ConditionalClear.valid == false:
 		return
+	LocalMultiplayer.end_level(player, true)
 	player_reached.emit()
 	if Global.current_game_mode == Global.GameMode.MARATHON_PRACTICE:
 		SpeedrunHandler.is_warp_run = false

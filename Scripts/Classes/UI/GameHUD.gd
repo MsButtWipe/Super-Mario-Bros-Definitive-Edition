@@ -41,7 +41,7 @@ func handle_main_hud() -> void:
 	$ModernHUD.set_anchors_preset(Control.PRESET_CENTER_TOP if Settings.file.video.hud_size == 1 else Control.PRESET_TOP_WIDE, true)
 	%Score.text = str(clamp(Global.score, 0, 9999990)).pad_zeros(6)
 	%CoinLabel.text = "*" + str(Global.coins).pad_zeros(2)
-	if current_chara != Global.player_characters[0]:
+	if current_chara != Global.player_characters[LocalMultiplayer.active_player()]:
 		update_character_info()
 	%CharacterIcon.get_node("Shadow").texture = %CharacterIcon.texture
 	# DawnLR: This can at the same time fallback to the Mario icon, it kinda does when it's still visible but yeah.
@@ -69,7 +69,7 @@ func handle_main_hud() -> void:
 		handle_speedrun_timer()
 
 func update_character_info() -> void:
-	current_chara = Global.player_characters[0]
+	current_chara = Global.player_characters[LocalMultiplayer.active_player()]
 	%CharacterName.text = tr(Player.CHARACTER_NAMES[int(current_chara)])
 	if (character_icons[int(current_chara)] != null):
 		%CharacterIcon.get_node("ResourceSetterNew").json_path = character_icons[int(current_chara)]

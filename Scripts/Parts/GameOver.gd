@@ -48,6 +48,7 @@ func quit_to_menu() -> void:
 	Global.transition_to_scene("res://Scenes/Levels/TitleScreen.tscn")
 
 func reset_values() -> void:
+	LocalMultiplayer.restart_turns()
 	if Global.world_num <= 8:
 		ChallengeModeHandler.current_run_red_coins_collected = 0
 	Global.lives = 3

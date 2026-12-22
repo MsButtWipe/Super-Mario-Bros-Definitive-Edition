@@ -634,7 +634,13 @@ var swim_stroke := false
 var simulated_velocity := Vector2.ZERO
 
 func _ready() -> void:
-	get_viewport().size_changed.connect(recenter_camera)
+	get_viewport().size_changed.connect(%CameraHandler.recenter_camera)
+	if LocalMultiplayer.mode == LocalMultiplayer.Mode.TURNS:
+		player_id = LocalMultiplayer.turn
+	elif player_id > 0:
+		# Everyone shares the first player's camera.
+		camera.enabled = false
+		%CameraHandler.passive = true
 	show()
 	$Checkpoint/Label.text = str(player_id + 1)
 	$Checkpoint/Label.modulate = [Color("5050FF"), Color("F73910"), Color("1A912E"), Color("FFB762")][player_id]
@@ -761,6 +767,9 @@ func apply_classic_physics() -> void:
 		set(i, json[i])
 
 func recenter_camera() -> void:
+	if LocalMultiplayer.together():
+		LocalMultiplayer.focus_camera(self)
+		return
 	%CameraHandler.recenter_camera()
 	%CameraHandler.update_camera_barriers()
 
@@ -1280,11 +1289,16 @@ var valid_death_types = ["", "Fire"]
 func die(pit: bool = false, type: String = "") -> void:
 	if ["Dead", "Pipe", "LevelExit"].has(state_machine.state.name):
 		return
+	if LocalMultiplayer.together() and (LocalMultiplayer.level_over or Global.transitioning_scene):
+		return
 	if type != "": last_damage_source = type if type in valid_death_types else ""
 	is_dead = true
 	visible = not pit
 	dead.emit()
 	AudioManager.play_sfx("die_sting", global_position)
+	if LocalMultiplayer.has_partner(self):
+		LocalMultiplayer.lose_player(self, pit)
+		return
 	Global.p_switch_active = false
 	Global.p_switch_timer = 0
 	stop_all_timers()
@@ -1312,6 +1326,8 @@ func die(pit: bool = false, type: String = "") -> void:
 func fire_die() -> void: die(false, "Fire")
 
 func death_load() -> void:
+	if LocalMultiplayer.has_partner(self):
+		return
 	power_state = get_node("PowerStates/" + physics_params("STARTING_POWER_STATE", POWER_PARAMETERS))
 	Global.player_power_states[player_id] = "0"
 
@@ -1321,8 +1337,10 @@ func death_load() -> void:
 
 	# Handle lives decrement for CAMPAIGN and MARATHON
 	if [Global.GameMode.CAMPAIGN, Global.GameMode.MARATHON].has(Global.current_game_mode):
-		if Settings.file.difficulty.inf_lives == 0:
+		if Settings.file.difficulty.inf_lives == 0 and LocalMultiplayer.mode != LocalMultiplayer.Mode.VS:
 			Global.lives -= 1
+	if LocalMultiplayer.pass_turn():
+		return
 
 	# Full dispatch table for death handling
 	var death_actions = {
@@ -1367,6 +1385,7 @@ func death_load() -> void:
 		death_actions["default_reload"].call()
 
 func time_up() -> void:
+	LocalMultiplayer.time_is_up = true
 	die()
 
 func set_power_state_frame() -> void:
@@ -1530,6 +1549,8 @@ func enter_pipe(pipe: PipeArea, warp_to_level := true, wait_forever := false) ->
 		global_position.y = pipe.global_position.y + 14
 	AudioManager.play_sfx("pipe", global_position)
 	state_machine.transition_to("Pipe")
+	if warp_to_level:
+		LocalMultiplayer.end_level(self)
 	PipeArea.exiting_pipe_id = pipe.pipe_id
 	hide_pipe_animation()
 	if !wait_forever:
@@ -1653,6 +1674,8 @@ func on_area_entered(area: Area2D) -> void:
 		if area.owner.velocity.y > 0 and area.owner.is_actually_on_floor() == false:
 			area.owner.enemy_bounce_off(false)
 			velocity.y = sign(gravity_vector.y) * 50
+			if LocalMultiplayer.mode == LocalMultiplayer.Mode.VS and state_machine.state.name == "Normal" and can_hurt:
+				state_machine.transition_to("Stunned")
 			AudioManager.play_sfx("bump", global_position)
 	elif area.owner is WaterArea:
 		water_entered()

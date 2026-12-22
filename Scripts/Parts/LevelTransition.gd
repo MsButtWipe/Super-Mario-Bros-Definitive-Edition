@@ -29,6 +29,7 @@ static var level_to_transition_to := "res://Scenes/Levels/World1/1-1.tscn":
 
 func _ready() -> void:
 	Global.level_theme = "Underground"
+	LocalMultiplayer.prepare_turns()
 	value_cleanup()
 	get_tree().call_group("PlayerGhosts", "delete")
 	get_tree().paused = false
@@ -44,6 +45,7 @@ func _ready() -> void:
 	SaveManager.visited_levels[lvl_idx] = "1"
 	
 	%PlayerSprite.play("LevelTransition")
+	show_players()
 	
 	if Global.current_game_mode == Global.GameMode.CAMPAIGN:
 		SaveManager.write_save(Global.current_campaign)
@@ -70,6 +72,29 @@ func _ready() -> void:
 	await get_tree().create_timer(0.1, false).timeout
 	$TextShadowColourChanger.queue_free()
 	begin_transition_wait()
+
+## Says whose turn it is, or who is playing and winning.
+func show_players() -> void:
+	if LocalMultiplayer.mode == LocalMultiplayer.Mode.SINGLE:
+		return
+	var label: Label = %World.duplicate()
+	label.unique_name_in_owner = false
+	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	%World.get_parent().add_child(label)
+	label.position = Vector2(-128, 28)
+	label.size = Vector2(256, 16)
+	var names := []
+	for id in LocalMultiplayer.player_count():
+		names.append(LocalMultiplayer.player_name(id) + (" %d" % LocalMultiplayer.wins[id] if LocalMultiplayer.mode == LocalMultiplayer.Mode.VS else ""))
+	match LocalMultiplayer.mode:
+		LocalMultiplayer.Mode.TURNS:
+			label.text = "%s %d - %s" % [tr("MENU_MULTIPLAYER_PLAYER"), LocalMultiplayer.turn + 1, names[LocalMultiplayer.turn]]
+		LocalMultiplayer.Mode.VS:
+			label.text = "  ".join(names)
+			%LivesCount.hide()
+		_:
+			label.text = " + ".join(names)
+	text_shadows.append(label)
 
 func begin_transition_wait() -> void:
 	if (Global.current_game_mode != Global.GameMode.CUSTOM_LEVEL) and not Global.in_custom_campaign():

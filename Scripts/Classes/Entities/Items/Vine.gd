@@ -98,7 +98,7 @@ func _physics_process(delta: float) -> void:
 func handle_player_interaction(delta: float) -> void:
 	for i in hitbox.get_overlapping_areas():
 		if i.owner is Player:
-			if Input.get_axis("move_up_0", "move_down_0") * i.owner.gravity_vector.y < 0 and i.owner.state_machine.state.name == "Normal":
+			if Input.get_axis("move_up_%d" % i.owner.player_id, "move_down_%d" % i.owner.player_id) * i.owner.gravity_vector.y < 0 and i.owner.state_machine.state.name == "Normal":
 				i.owner.state_machine.transition_to("Climb", {"Vine": self})
 			elif i.owner.state_machine.state.name == "Climb" and global_position.y >= top_point and can_grow:
 				i.owner.global_position.y -= SPEED * delta
@@ -106,9 +106,10 @@ func handle_player_interaction(delta: float) -> void:
 				on_player_entered(i.owner)
 
 
-func on_player_entered(_player: Player) -> void:
+func on_player_entered(player: Player) -> void:
 	if can_tele == false:
 		return
+	LocalMultiplayer.end_level(player)
 	can_tele = false
 	Level.vine_return_level = Global.current_level.scene_file_path
 	if Global.level_editor_is_playtesting():

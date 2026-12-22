@@ -34,6 +34,9 @@ static var sp_screen_scroll := false
 
 var player: Player = null
 
+## Another player's camera is the one in use.
+var passive := false
+
 var sp_scrolling := false
 
 
@@ -46,6 +49,8 @@ func _ready() -> void:
 
 
 func _physics_process(delta: float) -> void:
+	if passive:
+		return
 	sp_screen_scroll = Settings.file.visuals.smbs_scroll > 0
 	handle_camera.call_deferred(delta)
 	if is_instance_valid(player):
@@ -54,15 +59,18 @@ func _physics_process(delta: float) -> void:
 func handle_camera(delta: float) -> void:
 	if get_tree().get_first_node_in_group("Players") == null:
 		return
-	for i in get_tree().get_nodes_in_group("Players"):
+	var players := get_tree().get_nodes_in_group("Players")
+	if LocalMultiplayer.together() and not player in players:
+		follow(players[0])
+	for i in players:
 		if is_instance_valid(player) == false:
 			player = i
 		if i != player:
 			if i.velocity.x > player.velocity.x:
 				if i.global_position.x + (i.velocity.x * delta * 60) > player.global_position.x:
-					player = i
+					follow(i)
 			elif i.global_position.x > player.global_position.x:
-				player = i
+				follow(i)
 	can_scroll_left = camera_position.x + camera_offset.x > -255
 	can_scroll_right = camera_position.x + camera_offset.x < camera_right_limit - 1
 	
@@ -173,7 +181,16 @@ func tween_ahead() -> void:
 	var tween = create_tween()
 	tween.tween_property(self, "camera_position:x", camera_position.x + (32 * cam_direction), 0.25)
 
+## Changes who the camera follows without it jumping.
+func follow(new_player: Player) -> void:
+	if new_player == player:
+		return
+	player = new_player
+	last_position = player.global_position
+
 func recenter_camera() -> void:
+	if passive:
+		return
 	if is_instance_valid(player) == false:
 		player = owner
 	camera_position = player.global_position

@@ -8,6 +8,9 @@ signal slot_changed
 ## Emitted after any progress was written to the active slot.
 signal progress_saved
 
+## Off while playing something that is separate from the story, such as a race between players.
+var saves_progress := true
+
 ## The save slot in use, from 1 to SLOT_COUNT. Each slot holds the progress for every campaign and mode.
 var current_slot := 1
 
@@ -155,7 +158,7 @@ func verify_saves() -> void:
 			JSONParser.save_to_file(SAVE_TEMPLATE, save_path(campaign))
 
 func write_save(campaign: String = Global.current_campaign, force := false) -> void:
-	if Global.debugged_in and not force:
+	if (Global.debugged_in and not force) or not saves_progress:
 		return
 	var save = null
 	var save_json = {}

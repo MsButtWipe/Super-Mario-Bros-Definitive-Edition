@@ -1,0 +1,343 @@
+extends Node
+## Two to four players on one device: taking turns like the original game, playing together, or racing.
+## The title screen starts it, and going back to the title screen's main menus ends it.
+
+enum Mode { SINGLE, TURNS, COOP, VS }
+
+const PLAYER_SCENE := "res://Scenes/Prefabs/Entities/Player.tscn"
+const MAX_PLAYERS := 4
+const RESPAWN_TIME := 3.0
+const LEFT_BEHIND_TIME := 0.75
+const ACTIONS := ["jump", "run", "action", "move_left", "move_right", "move_up", "move_down"]
+const COLOURS := [Color("5050FF"), Color("F73910"), Color("1A912E"), Color("FFB762")]
+
+## Two sets of keys that fit on one keyboard, for playing without controllers.
+const KEY_SETS := [
+	{"move_up": KEY_W, "move_left": KEY_A, "move_down": KEY_S, "move_right": KEY_D, "run": KEY_F, "action": KEY_F, "jump": KEY_G},
+	{"move_up": KEY_UP, "move_left": KEY_LEFT, "move_down": KEY_DOWN, "move_right": KEY_RIGHT, "run": KEY_COMMA, "action": KEY_COMMA, "jump": KEY_PERIOD},
+]
+
+var mode := Mode.SINGLE
+## What each player holds: "keys", "keys2" or "pad0", "pad1" and so on.
+var devices: Array[String] = []
+## Whose turn it is.
+var turn := 0
+## Everyone's own progress while taking turns.
+var games: Array[Dictionary] = []
+var wins := [0, 0, 0, 0]
+## The level is over, so nobody can be lost or come back any more.
+var level_over := false
+var time_is_up := false
+
+var original_controls := {}
+var left_behind := {}
+
+func player_count() -> int:
+	return 1 if mode == Mode.SINGLE else devices.size()
+
+func together() -> bool:
+	return mode in [Mode.COOP, Mode.VS]
+
+## Whose character and score the one-player parts of the game should show.
+func active_player() -> int:
+	return turn if mode == Mode.TURNS else 0
+
+func player_name(id: int) -> String:
+	return tr(Player.CHARACTER_NAMES[int(Global.player_characters[id])])
+
+func start(new_mode: Mode, new_devices: Array[String]) -> void:
+	mode = new_mode
+	devices = new_devices.duplicate()
+	turn = 0
+	games.clear()
+	wins = [0, 0, 0, 0]
+	Global.connected_players = devices.size() if together() else 1
+	# Races and turns are games of their own, so they leave the story's save alone.
+	SaveManager.saves_progress = mode == Mode.COOP
+	apply_controls()
+
+func stop() -> void:
+	if mode == Mode.SINGLE:
+		return
+	mode = Mode.SINGLE
+	devices.clear()
+	turn = 0
+	games.clear()
+	Global.connected_players = 1
+	SaveManager.saves_progress = true
+	restore_controls()
+
+# --- Controls ---
+
+func keys_of_first_player() -> Array:
+	var used := []
+	for action in ACTIONS:
+		for event in InputMap.action_get_events(action + "_0"):
+			if event is InputEventKey:
+				used.append(event.keycode if event.keycode != 0 else event.physical_keycode)
+	return used
+
+## The set that doesn't share keys with the first player's own controls.
+func second_key_set() -> int:
+	var used := keys_of_first_player()
+	for i in KEY_SETS.size():
+		if not KEY_SETS[i].values().any(func(key): return key in used):
+			return i
+	return 0
+
+func key_event(key: Key) -> InputEventKey:
+	var event := InputEventKey.new()
+	event.physical_keycode = key
+	return event
+
+func apply_controls() -> void:
+	restore_controls()
+	for id in MAX_PLAYERS:
+		for action in ACTIONS:
+			var full_name := "%s_%d" % [action, id]
+			if not InputMap.has_action(full_name):
+				InputMap.add_action(full_name)
+			original_controls[full_name] = InputMap.action_get_events(full_name)
+	var own_controls := original_controls.duplicate()
+	var second_set := second_key_set()
+	for full_name in original_controls:
+		InputMap.action_erase_events(full_name)
+	for id in devices.size():
+		for action in ACTIONS:
+			var full_name := "%s_%d" % [action, id]
+			for event in controls_for(devices[id], action, own_controls[action + "_0"], second_set):
+				InputMap.action_add_event(full_name, event)
+
+func controls_for(device: String, action: String, own: Array, second_set: int) -> Array:
+	var events := []
+	if device == "keys2":
+		return [key_event(KEY_SETS[second_set][action])]
+	if device == "keys":
+		events = own.filter(func(event): return event is InputEventKey)
+		# With someone else on the same keyboard, both hands can move over to one side.
+		if "keys2" in devices:
+			events.append(key_event(KEY_SETS[1 - second_set][action]))
+		return events
+	for event in own:
+		if event is InputEventJoypadButton or event is InputEventJoypadMotion:
+			var copy: InputEvent = event.duplicate()
+			copy.device = int(device.trim_prefix("pad"))
+			events.append(copy)
+	return events
+
+func restore_controls() -> void:
+	for full_name in original_controls:
+		InputMap.action_erase_events(full_name)
+		for event in original_controls[full_name]:
+			InputMap.action_add_event(full_name, event)
+	original_controls.clear()
+
+# --- Playing together ---
+
+func spawn_partners(level: Level) -> void:
+	level_over = false
+	time_is_up = false
+	left_behind.clear()
+	var first: Player = null
+	for child in level.get_children():
+		if child is Player:
+			first = child
+			break
+	if first == null or first.pipe_cutscene:
+		return
+	for id in range(1, player_count()):
+		var partner: Player = load(PLAYER_SCENE).instantiate()
+		partner.name = "Player%d" % (id + 1)
+		partner.player_id = id
+		partner.position = first.position - Vector2(10 * id, 0)
+		level.add_child(partner)
+
+func living_players() -> Array[Player]:
+	var found: Array[Player] = []
+	for node in get_tree().get_nodes_in_group("Players"):
+		if node is Player and not node.is_dead and not node.is_queued_for_deletion():
+			found.append(node)
+	return found
+
+func has_partner(player: Player) -> bool:
+	return together() and living_players().any(func(other): return other != player)
+
+## The first player's node carries the camera, whoever it is following.
+func camera_handler() -> CameraHandler:
+	if Global.current_level == null:
+		return null
+	for child in Global.current_level.get_children():
+		if child is Player and child.player_id == 0:
+			return child.get_node("%CameraHandler")
+	return null
+
+func focus_camera(player: Player) -> void:
+	var handler := camera_handler()
+	if handler == null or not handler.is_node_ready():
+		return
+	handler.player = player
+	handler.recenter_camera()
+	handler.update_camera_barriers()
+
+func leader() -> Player:
+	var handler := camera_handler()
+	if handler != null and is_instance_valid(handler.player) and handler.player in living_players():
+		return handler.player
+	var players := living_players()
+	return null if players.is_empty() else players[0]
+
+## Someone was lost while a partner is still going, so the level continues without them for now.
+func lose_player(player: Player, pit: bool) -> void:
+	player.remove_from_group("Players")
+	player.stop_all_timers()
+	Global.player_power_states[player.player_id] = "0"
+	if mode == Mode.COOP and not time_is_up and Settings.file.difficulty.inf_lives == 0:
+		Global.lives -= 1
+	var mask := player.collision_mask
+	player.state_machine.transition_to("Dead", {"Pit": pit})
+	if time_is_up:
+		return
+	await get_tree().create_timer(RESPAWN_TIME, false).timeout
+	while is_instance_valid(player) and player.is_inside_tree() and not level_over:
+		var partner := leader()
+		var has_life: bool = mode == Mode.VS or Global.lives > 0 or Settings.file.difficulty.inf_lives != 0
+		if has_life and partner != null and is_safe(partner):
+			player.collision_mask = mask
+			bring_back(player, partner)
+			return
+		await get_tree().physics_frame
+
+func is_safe(player: Player) -> bool:
+	return player.state_machine.state.name == "Normal" and player.is_actually_on_floor() and not player.crouching
+
+func bring_back(player: Player, partner: Player) -> void:
+	player.is_dead = false
+	player.last_damage_source = ""
+	player.z_index = partner.z_index
+	player.velocity = Vector2.ZERO
+	player.gravity_vector = partner.gravity_vector
+	player.global_rotation = partner.global_rotation
+	player.power_state = player.get_node("PowerStates/Small")
+	player.handle_power_up_states(0)
+	player.set_power_state_frame()
+	player.get_node("Hitbox/Shape").set_deferred("disabled", false)
+	player.add_to_group("Players")
+	move_to_partner(player, partner)
+
+func move_to_partner(player: Player, partner: Player) -> void:
+	player.global_position = partner.global_position
+	player.velocity = Vector2.ZERO
+	player.reset_physics_interpolation()
+	player.state_machine.transition_to("Normal")
+	player.show()
+	player.do_smoke_effect()
+	player.do_i_frames()
+
+## The level is ending because of this player, so the others leave with them.
+func end_level(player: Player, is_win := false) -> void:
+	if not together() or level_over:
+		return
+	level_over = true
+	if is_win and mode == Mode.VS:
+		wins[player.player_id] += 1
+	for other in living_players():
+		if other != player:
+			other.do_smoke_effect()
+			other.remove_from_group("Players")
+			other.state_machine.transition_to("Freeze")
+			other.velocity = Vector2.ZERO
+			other.can_hurt = false
+			other.get_node("Hitbox/Shape").set_deferred("disabled", true)
+			other.hide()
+	var handler := camera_handler()
+	if handler != null:
+		handler.follow(player)
+
+func _physics_process(delta: float) -> void:
+	if not together() or level_over or get_tree().paused or Global.current_level == null or Global.transitioning_scene:
+		return
+	var ahead := leader()
+	var camera := get_viewport().get_camera_2d()
+	if ahead == null or camera == null or not is_safe(ahead):
+		return
+	var size := get_viewport().get_visible_rect().size
+	var screen := Rect2(camera.get_screen_center_position() - size / 2, size).grow(16)
+	for player in living_players():
+		var is_outside := not screen.has_point(Vector2(player.global_position.x, maxf(player.global_position.y, screen.position.y)))
+		if player == ahead or not is_outside or player.state_machine.state.name != "Normal":
+			left_behind.erase(player.player_id)
+			continue
+		left_behind[player.player_id] = left_behind.get(player.player_id, 0.0) + delta
+		if left_behind[player.player_id] > LEFT_BEHIND_TIME:
+			left_behind.erase(player.player_id)
+			move_to_partner(player, ahead)
+
+# --- Taking turns ---
+
+func new_game() -> Dictionary:
+	return {"world": Global.world_num, "level": Global.level_num, "custom_level": Global.custom_level_idx,
+		"lives": 3, "score": 0, "coins": 0, "out": false, "start_level": LevelTransition.level_to_transition_to,
+		"checkpoints": [], "sublevel": 0, "seen_cutscene": false}
+
+## Called when a level is about to be shown, once the choices on the title screen are final.
+func prepare_turns() -> void:
+	if mode != Mode.TURNS or not games.is_empty():
+		return
+	for id in player_count():
+		games.append(new_game())
+	Level.start_level_path = LevelTransition.level_to_transition_to
+	remember_turn()
+
+func remember_turn() -> void:
+	games[turn].merge({"world": Global.world_num, "level": Global.level_num, "custom_level": Global.custom_level_idx,
+		"lives": Global.lives, "score": Global.score, "coins": Global.coins,
+		"start_level": LevelTransition.level_to_transition_to if Level.start_level_path == "" else Level.start_level_path,
+		"checkpoints": Checkpoint.passed_checkpoints.duplicate(), "sublevel": Checkpoint.sublevel_id,
+		"checkpoint_state": [Checkpoint.old_state.duplicate(true), Checkpoint.unlocked_doors.duplicate(),
+			Checkpoint.keys_collected, Checkpoint.global_counters.duplicate(), Checkpoint.broadcasters.duplicate()],
+		"seen_cutscene": PipeCutscene.seen_cutscene}, true)
+
+## Someone just lost a life. Hands over to the next player who still has lives, if there is one.
+func pass_turn() -> bool:
+	if mode != Mode.TURNS:
+		return false
+	remember_turn()
+	games[turn].out = Global.lives <= 0 and Settings.file.difficulty.inf_lives == 0
+	for step in range(1, player_count()):
+		var next := (turn + step) % player_count()
+		if not games[next].out:
+			take_turn(next)
+			return true
+	return false
+
+func take_turn(id: int) -> void:
+	turn = id
+	var game := games[id]
+	Global.world_num = game.world
+	Global.level_num = game.level
+	Global.custom_level_idx = game.custom_level
+	Global.lives = game.lives
+	Global.score = game.score
+	Global.coins = game.coins
+	Checkpoint.passed_checkpoints = game.checkpoints.duplicate()
+	Checkpoint.sublevel_id = game.sublevel
+	if game.has("checkpoint_state"):
+		var state: Array = game.checkpoint_state
+		Checkpoint.old_state = state[0].duplicate(true)
+		Checkpoint.unlocked_doors = state[1].duplicate()
+		Checkpoint.keys_collected = state[2]
+		Checkpoint.global_counters = state[3].duplicate()
+		Checkpoint.broadcasters = state[4].duplicate()
+	PipeCutscene.seen_cutscene = game.seen_cutscene
+	Level.start_level_path = game.start_level
+	Level.first_load = true
+	Level.can_set_time = true
+	LevelPersistance.reset_states()
+	LevelTransition.level_to_transition_to = game.start_level
+	Global.transition_to_scene("res://Scenes/Levels/LevelTransition.tscn")
+
+## Everyone is out. Continuing starts over with new lives for all.
+func restart_turns() -> void:
+	games.clear()
+	turn = 0
+	wins = [0, 0, 0, 0]
