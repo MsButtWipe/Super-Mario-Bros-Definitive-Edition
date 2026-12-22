@@ -240,3 +240,11 @@ test("without a Google project, linking says so", async () => {
   assert.equal((await api("GET", "/drive", null, token)).available, false);
   assert.equal((await api("POST", "/drive/link", null, token)).error, "drive_unavailable");
 });
+
+test("the home and privacy pages open without an account", async () => {
+  for (const [path, text] of [["/", "Definitive Editions"], ["/privacy", "only see files they made themselves"]]) {
+    const response = await worker.fetch(new Request("http://x" + path), makeEnv());
+    assert.equal(response.status, 200);
+    assert.ok((await response.text()).includes(text));
+  }
+});

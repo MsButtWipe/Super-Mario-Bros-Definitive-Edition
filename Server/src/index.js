@@ -175,7 +175,7 @@ function page(status, title, text, button = null) {
   return new Response(`<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width">
 <title>Butt Wipe Accounts</title><style>body{font:18px/1.5 system-ui,sans-serif;max-width:32em;margin:15vh auto;padding:0 1em;background:#181425;color:#fff}
 a{display:inline-block;background:#e43b44;color:#fff;padding:.6em 1.2em;border-radius:.4em;text-decoration:none}</style>
-<h1>${escapeHtml(title)}</h1><p>${escapeHtml(text)}</p>${link}</html>`, {
+<h1>${escapeHtml(title)}</h1>${[text].flat().map((part) => `<p>${escapeHtml(part)}</p>`).join("")}${link}</html>`, {
     status,
     headers: {
       "content-type": "text/html; charset=utf-8", "cache-control": "no-store", "referrer-policy": "no-referrer", "x-frame-options": "DENY",
@@ -283,7 +283,27 @@ const gameRoutes = {
   },
 };
 
+const HOME = [
+  "The Definitive Editions are free fan-made versions of classic games. Butt Wipe Accounts is one account for all of them. It keeps your saves, settings, best scores and achievements, so you can continue on another device.",
+  "You can also link your Google Drive. The game then keeps a copy of your own import there, so signing in is enough to play on a new device.",
+  "They aren't made or supported by the companies behind the original games.",
+  "Questions: msbuttwipe@googlegroups.com",
+];
+const PRIVACY = [
+  "Your account: the server keeps your username, scrambled versions of your password and recovery code, and when you made the account. It doesn't ask for your name or email address.",
+  "Your games: it keeps your saves, settings, best scores, achievements, and a note of which games you have imported. Other signed-in players can see your username and scores on the leaderboards. Game files never pass through the server.",
+  "Google Drive: linking it is optional. The games can only see files they made themselves in your Drive, never your other files. They use this only to save a copy of your own import and bring it back on another device. The server keeps Google's permission encrypted, and the game talks to Google Drive directly. This data isn't sold, used for ads, or shared with anyone.",
+  "Unlinking: choose Unlink Google Drive in the game at any time, and the server deletes the permission. You can also remove Definitive Editions in your Google Account. The copy stays in your Drive until you delete it.",
+  "Your internet address: the server uses it to stop people guessing passwords, and only keeps it in scrambled form. Cloudflare runs the server and handles each request, including your internet address.",
+  "Deleting your account in the game deletes your username, saves, settings, scores, achievements, import notes and Google Drive permission from the server.",
+  "Questions: msbuttwipe@googlegroups.com",
+];
+
 const routes = {
+  // Google asks for these two before players can link their drives.
+  "GET /": () => page(200, "Definitive Editions", HOME, { url: "/privacy", text: "Privacy" }),
+  "GET /privacy": () => page(200, "Privacy", PRIVACY),
+
   async "POST /v1/signup"(request, env, ip) {
     const { username, usernameKey, key } = credentials(await readJson(request, MAX_SMALL_BYTES));
     await limit(env, "signup-ip", ip, 10, 3600);
