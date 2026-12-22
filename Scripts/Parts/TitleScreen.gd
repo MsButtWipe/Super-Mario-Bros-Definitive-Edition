@@ -13,6 +13,11 @@ var last_campaign := "SMB1"
 var has_achievements_to_unlock := false
 @export var active_options: TitleScreenOptions = null
 
+var account_button := AccountButton.new()
+var account_menu := AccountMenu.new()
+## True while the cursor is on the Account button.
+var on_account_button := false
+
 var star_offset_x := 0
 var star_offset_y := 0
 
@@ -48,6 +53,49 @@ func _ready() -> void:
 	Global.current_level = null
 	Global.world_num = clamp(Global.world_num, 1, get_world_count())
 	update_title()
+	setup_account()
+
+func setup_account() -> void:
+	# These are always there, invisibly covering the screen, so let the mouse through.
+	for cover: Control in [$CanvasLayer/QuitDialog, %AchievementUnlock]:
+		cover.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		for part: Control in cover.find_children("*", "Control", true, false):
+			part.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	$CanvasLayer.add_child(account_button)
+	# Below the menus, so that they cover it.
+	$CanvasLayer.move_child(account_button, %Cursor.get_index())
+	account_menu.set_anchors_preset(Control.PRESET_FULL_RECT)
+	$CanvasLayer.add_child(account_menu)
+	account_button.pressed.connect(open_account_menu)
+	account_menu.closed.connect(%Options1.open)
+	SaveManager.slot_changed.connect(slot_changed)
+	AccountManager.sync()
+
+func open_account_menu() -> void:
+	if %Options1.active or on_account_button:
+		%Options1.active = false
+		on_account_button = false
+		account_menu.open()
+
+func handle_account_button() -> void:
+	account_button.visible = %Options1.visible
+	AccountManager.can_replace_progress = %Options1.active or on_account_button or account_menu.visible
+	if on_account_button:
+		if Global.multibind_action_just_pressed("ui_accept"):
+			open_account_menu()
+		elif Global.multibind_action_just_pressed("ui_down") or Global.multibind_action_just_pressed("ui_back"):
+			on_account_button = false
+			%Options1.open()
+	elif %Options1.active and %Options1.selected_index == 0 and Global.multibind_action_just_pressed("ui_up"):
+		%Options1.active = false
+		on_account_button = true
+
+## Another slot was chosen, or this one was replaced by the account's progress.
+func slot_changed() -> void:
+	# Stars earned elsewhere aren't new here, so they shouldn't be announced.
+	AchievementMenu.unlocked_achievements = Global.achievements
+	setup_stars()
+	update_title()
 
 func update_title() -> void:
 	SaveManager.apply_save(SaveManager.load_save(Global.current_campaign))
@@ -68,7 +116,8 @@ func play_bgm() -> void:
 
 func _process(_delta: float) -> void:
 	Global.can_time_tick = false
-	cursor.global_position = active_options.options[active_options.selected_index].global_position - Vector2(8, -4)
+	handle_account_button()
+	cursor.global_position = account_button.global_position - Vector2(8, -4) if on_account_button else active_options.options[active_options.selected_index].global_position - Vector2(8, -4)
 	$BGM.stream_paused = Settings.file.audio.menu_bgm == 0
 	if $BGM.is_playing() == false and Settings.file.audio.menu_bgm == 1 and has_achievements_to_unlock == false:
 		$BGM.play()
@@ -211,6 +260,7 @@ func start_level_run() -> void:
 
 func _exit_tree() -> void:
 	Global.in_title_screen = false
+	AccountManager.can_replace_progress = false
 
 func challenge_hunt_selected() -> void:
 	Global.second_quest = false

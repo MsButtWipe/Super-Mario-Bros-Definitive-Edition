@@ -17,6 +17,8 @@ var session := {}
 ## Set when this device and the account both have progress the other one lacks.
 var conflict := {}
 var last_error := ""
+## True only on the title screen before a game is being set up, so progress never changes mid-game.
+var can_replace_progress := false
 var busy := false:
 	set(value):
 		busy = value
@@ -115,8 +117,7 @@ func sync() -> void:
 			conflict = remote
 			changed.emit()
 		elif has_remote_changes and int(remote.revision) > 0:
-			# Progress is only replaced from the title screen, never in the middle of a level.
-			if Global.in_title_screen:
+			if can_replace_progress:
 				use_remote(remote)
 		elif has_local_changes or int(remote.revision) == 0:
 			await upload(local, int(remote.revision))

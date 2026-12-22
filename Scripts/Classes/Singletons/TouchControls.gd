@@ -26,6 +26,7 @@ const LINE := Color(1, 1, 1, 0.55)
 var fingers: Dictionary[int, String] = {}
 var held_directions: Array[int] = []
 var pad := Control.new()
+var menu_open := false
 var enabled := OS.has_feature("mobile") or OS.get_cmdline_user_args().has("--touch")
 
 func _ready() -> void:
@@ -39,8 +40,13 @@ func _ready() -> void:
 	Input.joy_connection_changed.connect(func(_device, _connected): update_visibility())
 	update_visibility()
 
+## For menus where every part can be tapped directly.
+func hide_for_menu(hidden: bool) -> void:
+	menu_open = hidden
+	update_visibility()
+
 func update_visibility() -> void:
-	visible = enabled and Input.get_connected_joypads().is_empty()
+	visible = enabled and not menu_open and Input.get_connected_joypads().is_empty()
 	if not visible:
 		release_all()
 	set_process_input(visible)

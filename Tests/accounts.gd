@@ -26,7 +26,7 @@ func _ready() -> void:
 	Settings.SETTINGS_DIR = "user://test_accounts/settings.cfg"
 	Global.current_campaign = "SMB1"
 	Global.debugged_in = false
-	Global.in_title_screen = true
+	AccountManager.can_replace_progress = true
 	await run()
 	SaveManager.delete_folder("user://test_accounts")
 	print("FAILURES: %d" % failures)
@@ -84,7 +84,7 @@ func run() -> void:
 	check("another slot has its own sign-in", not AccountManager.is_signed_in())
 	SaveManager.select_slot(1)
 	check("the first slot is still signed in", AccountManager.is_signed_in())
-	Global.in_title_screen = false
+	AccountManager.can_replace_progress = false
 	var fixed := await AccountManager.recover(player, made.recovery_code, "new password")
 	check("recovery code sets a new password", fixed.has("recovery_code") and fixed.recovery_code != made.recovery_code)
 	use_device("pc")

@@ -10,6 +10,9 @@ const RANK_COLOURS := {"F": Color.DIM_GRAY, "D": Color.WEB_MAROON, "C": Color.PA
 var delta_time := 0.0
 
 func _ready() -> void:
+	# The HUD covers the whole screen, so it must let the mouse through to the menus.
+	for control: Control in find_children("*", "Control", true, false):
+		control.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	Global.level_theme_changed.connect(update_character_info)
 
 func _process(delta: float) -> void:
