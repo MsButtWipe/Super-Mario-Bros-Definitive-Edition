@@ -1,0 +1,23 @@
+# Making a release
+
+1. Raise `EDITION_VERSION` in `Scripts/Classes/Singletons/Global.gd`, and the version numbers in `export_presets.cfg` (Android also needs a higher `version/code`).
+2. Run `Tools/test.sh`, then `Tools/build.sh` and `Tools/build_standard.sh` for every platform, then `Tools/installers.sh`.
+3. Commit and push.
+4. Run `Tools/release.sh`. It refuses builds that contain the ROM, and uploads the shareable files as release `v<version>`.
+5. Start the "check installers" workflow. It installs and starts the Linux and Mac versions on real machines.
+
+## How the updater finds it
+
+`Scripts/Classes/Singletons/UpdateManager.gd` asks GitHub for the latest release and compares its tag with `EDITION_VERSION`. It picks the file by the end of its name:
+
+| System | Name ends with | What happens |
+|---|---|---|
+| Windows | `Windows-Setup.exe` | installed over this copy, then the game opens again |
+| Linux | `Linux.run` | the same |
+| macOS | `macOS.dmg` | opened in Finder for the player to drag |
+| Android | `Android.apk` | opened in the browser |
+| iOS | `iOS-Xcode.zip` | the release's page is opened |
+
+- A download is only used when it matches the SHA-256 checksum that GitHub lists.
+- **A private repository can't be seen by the game.** It then says that there are no public releases. Never put a GitHub token in the game to get around that.
+- A copy with the ROM built in is never replaced on Windows or Linux: the update is installed next to it, after a question.

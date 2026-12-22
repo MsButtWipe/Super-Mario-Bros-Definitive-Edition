@@ -1,66 +1,39 @@
-# Super Mario Bros Remastered
-A Remake / Celebration of the original 'Super Mario Bros.' games. Features new levels, custom modes, new characters, alongside a full level editor / custom level system!
+# Super Mario Bros. Definitive Edition
 
-<img width="3840" height="2160" alt="SMB1R_BANNER_printable" src="https://github.com/user-attachments/assets/ed0e97a8-614a-44e2-b69f-2654fca6196c" />
+A fan-made edition of [Super Mario Bros. Remastered](https://github.com/JHDev2006/Super-Mario-Bros.-Remastered-Public) by JHDev2006 and its contributors, with more ways to play it. Definitive Edition is made by MsButtWipe.
 
-### Art by [@krystalphantasm.bsky.social](https://bsky.app/profile/krystalphantasm.bsky.social/post/3lvgmgvjeks2f)
+**You need your own original SMB1 NES ROM to play.** No ROM is included here or in the releases. This is not a replacement for the original games, and it isn't connected to Nintendo or to the Remastered team. Please don't report problems with this edition to them.
 
-### Download: https://github.com/JHDev2006/Super-Mario-Bros.-Remastered-Public/releases
+## What it adds to Remastered
 
-# Requires an original SMB1 NES ROM to play! None of the original assets are contained in the source code, unless it was originally made by us!
+- Three save slots, and optional accounts that sync each one
+- Local multiplayer: taking turns, co-op and VS
+- Online play by hosting a game and sharing a code
+- GameBanana inside the game: characters, resource packs, levels, level packs, music and more
+- Full mouse control, next to keyboard, controller and touch
+- Updates inside the game
+- Versions for Windows, Linux, macOS, Android and iOS
 
-# This does NOT act as a replacement for the original Super Mario Bros. games. Super Mario Bros. & Super Mario Bros.: The Lost Levels, can be played now on Nintendo Switch, through Nintendo Switch Online
+## Installing
 
-## Features
-- Super Mario Bros., Super Mario Bros.: The Lost Levels, Super Mario Bros. Special and All Night Nippon: Super Mario Bros. Fully recreated from the ground up!
-- Improved physics / level design
-- Resource Packs! Fully customize how the game looks and sounds.
-- Custom Characters - Add in your own characters to use in game.
-- Fully Open Source!
-- Level Share Square Partnered
-- Portable mode by creating `portable.txt` in the executable directory
+Files are on the [Releases](https://github.com/MsButtWipe/Super-Mario-Bros-Definitive-Edition/releases) page.
 
-## Downloading
+| System | File | How |
+|---|---|---|
+| Windows | `Windows-Setup.exe` | Open it. Windows may warn about an unknown publisher: More info, Run anyway |
+| Linux (x86_64) | `Linux.run` | Run `sh` followed by the file's name in a terminal, or mark it as executable and open it |
+| macOS | `macOS.dmg` | Open it and drag the game to Applications. The app isn't notarized by Apple, so the first time you may have to allow it in System Settings, Privacy & Security |
+| Android | `Android.apk` | Open it and allow installing from your browser |
+| iOS | `iOS-Xcode.zip` | An Xcode project. Making an app out of it needs a Mac; see the note inside |
 
-### Windows/Linux
-1. Go to the 'Releases' page
-2. Look for the latest version
-3. Download the .zip for your OS
-4. Extract and run
-5. Enjoy!
+Later versions can be installed from Extras, Updates in the game.
 
-### macOS (Unofficial)
-1. Go to the [macOS repo](https://github.com/yuriko-shimizu/Super-Mario-Bros.-Remastered-Public-Mac/releases)
-2. (NOTE: THIS IS AN UNOFFICIAL FORK OF THE GAME)
-3. Look for the latest version
-4. Download the .zip file
-5. Extract, drag into the 'Applictions' folder and run
-6. Enjoy!
+For a portable copy on Windows or Linux, put an empty `portable.txt` next to the game. Saves then stay in that folder.
 
-## Importing for editing
-1. Download the source
-2. Download Godot 4.6.1
-3. Import the project
-4. Enjoy!
+## Editing it
 
-## Contributing
-You are more than welcome to contribute any fixes / improvements you'd like, simply open a pull request, and I'll review it ASAP!
+Open the project with Godot 4.6.2 (the .NET edition). Notes are in [Docs](Docs), and the tests are in [Tests](Tests).
 
-## System Requirements
+## License
 
-Please refer to the Godot engine requirements for minimum and recommended hardware specifications.
-
-[Minimum Requirements](https://docs.godotengine.org/en/latest/about/system_requirements.html#desktop-or-laptop-pc-minimum)
-
-[Recommended Requirements](https://docs.godotengine.org/en/latest/about/system_requirements.html#id3)
-
-
-## Issues
-When opening an issue, please keep it to one report, per post, and try and be as helpful as possible, when telling me what has occured, so that its as easy to fix as possible.
-Please do not open issues, for feature requests, suggestions, or opinions. BUG REPORTS ONLY
-
-## Known Issues
-There are a couple known issues, mainly due to being built off of Godot, and these issues existing in the engine itself.
-- Physics are weird, when interacting with corners + the camera barrier
-- Drop shadows jitter when playing with "Smooth Rendering"
-- Several entities jitter at times.
+GPL-3.0, like Remastered. See [LICENSE](LICENSE) and [credits.txt](credits.txt).

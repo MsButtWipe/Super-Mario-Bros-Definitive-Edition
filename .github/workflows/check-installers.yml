@@ -1,0 +1,55 @@
+name: "check installers"
+# Installs the latest release on real Linux and Mac machines, and starts it.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  GH_TOKEN: ${{ github.token }}
+
+jobs:
+  linux:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - run: gh release download --repo "$GITHUB_REPOSITORY" --pattern '*Linux.run' --output game.run
+      - run: sh game.run
+      - name: Start it
+        run: |
+          D="$HOME/.local/share/smb-definitive-edition"; ls -la "$D"
+          sudo apt-get install -y desktop-file-utils > /dev/null && desktop-file-validate "$HOME/.local/share/applications/smb-definitive-edition.desktop"
+          timeout 60 "$D/Super Mario Bros Definitive Edition.x86_64" --headless --quit-after 300 2>&1 | tee log.txt
+          ! grep "SCRIPT ERROR" log.txt
+      - name: Update a portable copy, and start it again
+        run: |
+          sleep 3 & sh game.run --portable --dir "$PWD/port able" --relaunch $! > again.txt 2>&1 & G=$!
+          sleep 20; cat again.txt; pgrep -f "port able/Super Mario" || grep -i "display\|x11\|wayland" again.txt
+          pkill -f "port able/Super Mario" || true
+      - name: Uninstall it
+        run: |
+          sh "$HOME/.local/share/smb-definitive-edition/uninstall.sh"
+          test ! -e "$HOME/.local/share/smb-definitive-edition"
+  mac:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-latest, macos-15-intel]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 8
+    steps:
+      - run: gh release download --repo "$GITHUB_REPOSITORY" --pattern '*macOS.dmg' --output game.dmg
+      - run: hdiutil verify game.dmg
+      - name: Drag it to Applications
+        run: |
+          hdiutil attach game.dmg -nobrowse -mountpoint /tmp/game
+          ls -la /tmp/game; test -d /tmp/game/Applications/Utilities
+          cp -R "/tmp/game/Super Mario Bros. Definitive Edition.app" /Applications/
+          hdiutil detach /tmp/game
+      - run: codesign --verify --deep --strict --verbose=4 "/Applications/Super Mario Bros. Definitive Edition.app"
+      - name: Start it
+        run: |
+          "/Applications/Super Mario Bros. Definitive Edition.app/Contents/MacOS/Super Mario Bros. Definitive Edition" --headless --quit-after 300 2>&1 | tee log.txt
+          test "${PIPESTATUS[0]}" = 0
+          ! grep "SCRIPT ERROR" log.txt

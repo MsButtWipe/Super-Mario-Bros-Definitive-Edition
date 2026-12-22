@@ -12,7 +12,7 @@ const CAROUSELS := ["CampaignSelect", "CharacterSelect"]
 ## Screens where a click anywhere continues.
 const CLICK_THROUGH := ["Credits", "Disclaimer"]
 ## Menus that take clicks on their entries themselves.
-const PANELS := ["AccountMenu", "MultiplayerMenu", "GameBananaMenu", "OnlineMenu", "OnlineChatBox"]
+const PANELS := ["AccountMenu", "MultiplayerMenu", "GameBananaMenu", "OnlineMenu", "OnlineChatBox", "UpdateMenu"]
 const OTHERS := ["SettingsMenu", "AchievementMenu"]
 const SIDEWAYS := ["CampaignSelect", "CharacterSelect", "SaveDeletionWarning", "MarathonSelect", "BooSelect",
 	"QuestSelect", "WorldSelect", "LevelSelect", "CustomWorldSelect", "CustomLevelSelect"]
@@ -120,12 +120,18 @@ func items_of(menu: Node) -> Array:
 
 func item_at(menu: Node, point: Vector2) -> int:
 	var items := items_of(menu)
+	var found := -1
+	var nearest := INF
 	for i in items.size():
 		if is_under(items[i], point):
+			# Entries that sit close together overlap, so the one with the nearest middle counts.
+			var distance := (area_of(items[i]).get_center() - point).abs()
+			if distance.y + distance.x / 1000 < nearest:
+				nearest = distance.y + distance.x / 1000
+				found = i
+		elif found < 0 and menus[menu] == "SaveSlotSelect" and i < menu.details.size() and is_under(menu.details[i], point):
 			return i
-		if menus[menu] == "SaveSlotSelect" and i < menu.details.size() and is_under(menu.details[i], point):
-			return i
-	return -1
+	return found
 
 # --- Selecting ---
 

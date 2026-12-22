@@ -16,6 +16,8 @@ var has_achievements_to_unlock := false
 var account_button := AccountButton.new()
 var account_menu := AccountMenu.new()
 var gamebanana_menu := GameBananaMenu.new()
+var update_menu := UpdateMenu.new()
+var update_entry: Label = null
 var multiplayer_menu := MultiplayerMenu.new()
 var online_menu := OnlineMenu.new()
 var playing_online := false
@@ -56,6 +58,7 @@ func _ready() -> void:
 	Global.world_num = clamp(Global.world_num, 1, get_world_count())
 	update_title()
 	setup_account()
+	setup_updates()
 	setup_multiplayer()
 
 func setup_multiplayer() -> void:
@@ -112,24 +115,41 @@ func setup_account() -> void:
 	entry.text = "GameBanana"
 	account_button.add_sibling(entry)
 	%Extras.options.append(entry)
-	%Extras.add_theme_constant_override("separation", -4)
+	# Five entries only fit under the logo when they sit closer together.
+	%Extras.add_theme_constant_override("separation", -6)
 	%Extras.option_4_selected.connect(gamebanana_menu.open)
 	gamebanana_menu.set_anchors_preset(Control.PRESET_FULL_RECT)
 	$CanvasLayer.add_child(gamebanana_menu)
 	gamebanana_menu.closed.connect(%Extras.open)
 	SaveManager.slot_changed.connect(slot_changed)
-	AccountManager.changed.connect(show_account_notice)
-	show_account_notice()
+	AccountManager.changed.connect(show_notices)
+	show_notices()
 	AccountManager.sync()
+
+func setup_updates() -> void:
+	update_entry = %Extras.options[0].duplicate()
+	update_entry.name = "Updates"
+	%Extras.options.back().add_sibling(update_entry)
+	%Extras.options.append(update_entry)
+	%Extras.option_5_selected.connect(update_menu.open)
+	update_menu.set_anchors_preset(Control.PRESET_FULL_RECT)
+	$CanvasLayer.add_child(update_menu)
+	update_menu.closed.connect(%Extras.open)
+	Updater.changed.connect(show_notices)
+	show_notices()
+	Updater.check()
 
 func account_button_clicked() -> void:
 	if %Extras.active:
 		%Extras.selected_index = %Extras.options.find(account_button)
 		%Extras.option_selected()
 
-## Points the way to the Account entry when it needs a decision.
-func show_account_notice() -> void:
-	$"CanvasLayer/Options1/Quit Game".text = tr("MENU_EXTRAS") + ("" if AccountManager.conflict.is_empty() else " !")
+## Points the way to the Account entry when it needs a decision, and to Updates when there is one.
+func show_notices() -> void:
+	var update := Updater.is_available()
+	$"CanvasLayer/Options1/Quit Game".text = tr("MENU_EXTRAS") + (" !" if update or not AccountManager.conflict.is_empty() else "")
+	if update_entry != null:
+		update_entry.text = tr("UPDATE_TITLE") + (" !" if update else "")
 
 ## Another slot was chosen, or this one was replaced by the account's progress.
 func slot_changed() -> void:

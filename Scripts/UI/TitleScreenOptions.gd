@@ -14,6 +14,7 @@ signal option_1_selected
 signal option_2_selected
 signal option_3_selected
 signal option_4_selected
+signal option_5_selected
 
 signal closed
 
