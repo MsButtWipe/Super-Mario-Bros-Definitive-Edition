@@ -1,6 +1,6 @@
 class_name OnlineMenu
 extends FormMenu
-## Making or joining an online room, and seeing who is in it.
+## Hosting an online game or joining one by its address, and seeing who is in it.
 
 signal ready_to_play
 
@@ -9,15 +9,16 @@ func _ready() -> void:
 	OnlinePlay.changed.connect(room_changed)
 
 func home_page() -> String:
-	if not AccountManager.is_available():
-		return "offline"
 	return "room" if OnlinePlay.in_room() else "start"
 
 func open() -> void:
-	if values.get("name", "") == "":
-		values.name = str(Settings.file.game.get("online_name", ""))
+	for field in ["name", "address", "port"]:
+		if values.get(field, "") == "":
+			values[field] = str(Settings.file.game.get("online_" + field, ""))
 	if values.name == "":
 		values.name = AccountManager.username()
+	if values.port == "":
+		values.port = str(OnlinePlay.DEFAULT_PORT)
 	super()
 
 func room_changed() -> void:
@@ -33,67 +34,88 @@ func room_changed() -> void:
 func build_page() -> void:
 	title.text = tr("MENU_MULTIPLAYER_ONLINE")
 	match page:
-		"offline":
-			message = tr("MENU_ACCOUNT_NO_SERVER")
 		"start":
 			add_field("name", "MENU_ONLINE_NAME")
-			add_row("MENU_ONLINE_CREATE", create_room)
+			add_row("MENU_ONLINE_HOST", go_to.bind("host"))
 			add_row("MENU_ONLINE_JOIN", go_to.bind("join"))
 			selected_index = 0 if values.get("name", "") == "" else 1
+		"host":
+			title.text = tr("MENU_ONLINE_HOST")
+			add_field("port", "MENU_ONLINE_PORT")
+			add_row("MENU_ONLINE_HOST", host_game)
+			selected_index = 1
 		"join":
 			title.text = tr("MENU_ONLINE_JOIN")
-			values.erase("code")
-			add_field("code", "MENU_ONLINE_CODE")
-			add_row("MENU_ONLINE_JOIN", join_room)
+			add_field("address", "MENU_ONLINE_ADDRESS")
+			add_field("port", "MENU_ONLINE_PORT")
+			add_row("MENU_ONLINE_JOIN", join_game)
+			selected_index = 0 if values.get("address", "") == "" else 2
 		"room":
-			title.text = tr("MENU_ONLINE_ROOM") + " " + OnlinePlay.room
+			title.text = tr("MENU_ONLINE_HOSTING" if OnlinePlay.hosting else "MENU_MULTIPLAYER_ONLINE")
 			add_row("MENU_ONLINE_PLAY", play)
-			add_row("MENU_ONLINE_COPY", copy_code)
-			add_row("MENU_ONLINE_LEAVE", leave_room)
+			if OnlinePlay.hosting:
+				add_row("MENU_ONLINE_COPY", copy_address)
+			add_row("MENU_ONLINE_STOP" if OnlinePlay.hosting else "MENU_ONLINE_LEAVE", leave_game)
 	add_row("MENU_ACCOUNT_BACK", step_back)
 
 func page_note() -> String:
 	match page:
 		"start": return tr("MENU_ONLINE_NOTE")
+		"host": return tr("MENU_ONLINE_HOST_NOTE").replace("{PORT}", values.get("port", ""))
 		"join": return tr("MENU_ONLINE_JOIN_NOTE")
-		"room": return tr("MENU_ONLINE_REJOINING") if OnlinePlay.rejoining else player_list()
+		"room": return tr("MENU_ONLINE_REJOINING") if OnlinePlay.rejoining else room_note()
 	return ""
 
-func player_list() -> String:
+func room_note() -> String:
 	var names := [OnlinePlay.my_name]
 	for id in OnlinePlay.players:
 		var player := OnlinePlay.players[id]
 		var world := str(player.state.get("w", "")).left(5)
 		names.append(player.name + ("" if world == "" else " " + world))
-	return "%s (%d/8)\n%s" % [tr("MENU_ONLINE_PLAYERS"), names.size(), "\n".join(names)]
+	var text := "%s (%d/%d): %s" % [tr("MENU_ONLINE_PLAYERS"), names.size(), OnlinePlay.MAX_PLAYERS, ", ".join(names)]
+	if OnlinePlay.hosting:
+		var places := OnlinePlay.my_addresses().slice(0, 2)
+		text = "%s: %s\n%s: %d\n" % [tr("MENU_ONLINE_SAME_NETWORK"), "\n".join(places) if not places.is_empty() else "?", tr("MENU_ONLINE_PORT"), OnlinePlay.port] + text
+	return text
 
 func length_of(field: String) -> int:
-	return OnlinePlay.CODE_LENGTH if field == "code" else OnlinePlay.NAME_LENGTH
+	return {"address": 64, "port": 5}.get(field, OnlinePlay.NAME_LENGTH)
 
 func error_text(error: String) -> String:
 	var key := "MENU_ONLINE_ERROR_" + error.to_upper()
 	return tr(key) if tr(key) != key else super(error)
 
-func finish_editing() -> void:
-	var was_code := editing == "code"
-	super()
-	if was_code and values.get("code", "").length() == OnlinePlay.CODE_LENGTH:
-		join_room()
-
-func player_name() -> String:
-	var typed: String = values.get("name", "").strip_edges()
-	Settings.file.game.online_name = typed
+func remember() -> void:
+	for field in ["name", "address", "port"]:
+		values[field] = values.get(field, "").strip_edges()
+		Settings.file.game["online_" + field] = values[field]
 	Settings.save_settings()
-	return typed if typed != "" else "Player"
 
-func create_room() -> void:
-	await enter(OnlinePlay.host.bind(player_name()))
+## The port that was typed, or 0 if it can't be one.
+func typed_port() -> int:
+	var typed: String = values.get("port", "")
+	var number := int(typed) if typed.is_valid_int() else 0
+	return number if number >= 1024 and number <= 65535 else 0
 
-func join_room() -> void:
-	if values.get("code", "").length() != OnlinePlay.CODE_LENGTH:
-		show_error("no_room")
+func host_game() -> void:
+	remember()
+	if typed_port() == 0:
+		show_error("port")
 		return
-	await enter(OnlinePlay.join.bind(values.code, player_name()))
+	await enter(OnlinePlay.host.bind(values.name, typed_port()))
+
+func join_game() -> void:
+	remember()
+	# An address can also be pasted together with its port.
+	var parts: PackedStringArray = values.address.split(":")
+	if parts.size() == 2 and parts[1].is_valid_int():
+		values.address = parts[0]
+		values.port = parts[1]
+		remember()
+	if typed_port() == 0:
+		show_error("port")
+		return
+	await enter(OnlinePlay.join.bind(values.address, typed_port(), values.name))
 
 func enter(action: Callable) -> void:
 	if waiting:
@@ -111,8 +133,11 @@ func enter(action: Callable) -> void:
 	AudioManager.play_global_sfx("switch")
 	go_to("room")
 
-func copy_code() -> void:
-	DisplayServer.clipboard_set(OnlinePlay.room)
+func copy_address() -> void:
+	var places := OnlinePlay.my_addresses()
+	if places.is_empty():
+		return
+	DisplayServer.clipboard_set("%s:%d" % [places[0], OnlinePlay.port])
 	message = tr("MENU_ACCOUNT_COPIED")
 	refresh()
 
@@ -121,7 +146,7 @@ func select_row(index: int) -> void:
 		message = ""
 	super(index)
 
-func leave_room() -> void:
+func leave_game() -> void:
 	waiting = true
 	OnlinePlay.leave()
 	waiting = false

@@ -1,40 +1,60 @@
 extends Node
-## Playing online, like Super Mario World Definitive Edition: everyone plays their own copy of the game,
-## sees the others who are in the same level, and can chat. Rooms are joined with a short code and run on the
-## account server (Server/src/room.js), so nobody has to change their router.
+## Playing online, like Super Mario World Definitive Edition: one player hosts the game on their own device and
+## the others join with that device's address. Everyone plays their own copy of the game, sees the others who
+## are in the same level, and can chat.
+## Messages are JSON texts whose "t" says what they are. To the host: hello {game, name}, p {d}, say {text}.
+## From the host: welcome {id, players}, join {id, name}, leave {id}, p {id, d}, say {id, text}, full, bye.
 
-## The room, or who is in it, changed.
+## The game, or who is in it, changed.
 signal changed
 
+## The same as Super Mario World Definitive Edition, so one router setting covers both.
+const DEFAULT_PORT := 25565
+const MAX_PLAYERS := 8
+const GAME := "smb"
+const HOST_ID := 1
 const SENDS_PER_SECOND := 10.0
-const CONNECT_TIME := 8.0
-const PING_EVERY := 10.0
-const SILENT_FOR := 25.0
-const REJOIN_TRIES := 6
+const CONNECT_TIME := 6.0
+const HELLO_WITHIN := 6.0
+## How long the others get to hear that the host stopped, in milliseconds.
+const GOODBYE_TIME := 400
+const REJOIN_TRIES := 5
 const REJOIN_WAIT := 3.0
-const CODE_LENGTH := 5
 const NAME_LENGTH := 16
+const TEXT_LENGTH := 100
+const MAX_MESSAGE := 1000
+const MAX_PER_SECOND := 40
 const CHAT_ACTION := "online_chat"
-const COLOURS := [Color("d0d0ff"), Color("ff8a6b"), Color("4fd564"), Color("ffb762"), Color("e58cff"), Color("5fe0e0"), Color("fff07a"), Color("ff9ec4")]
+const COLOURS := [Color("fff07a"), Color("ff8a6b"), Color("4fd564"), Color("ffb762"), Color("e58cff"), Color("5fe0e0"), Color("d0d0ff"), Color("ff9ec4")]
 
-## The code of the room we are in, or "".
-var room := ""
+var connected := false
+var hosting := false
+var address := ""
+var port := DEFAULT_PORT
 var my_id := 0
 var my_name := ""
 ## The others, by number: {name, state, stand_in}. A state is what "my_state" makes.
 var players: Dictionary[int, Dictionary] = {}
-## True while trying to get back into the room after the connection was lost.
+## True while trying to get back in after the connection was lost.
 var rejoining := false
 
-var socket: WebSocketPeer = null
+var peer: ENetMultiplayerPeer = null
+## What the host knows about each connection: {id, since, second, count}. The id is 0 until it said hello.
+var guests: Dictionary[int, Dictionary] = {}
+var refusal := ""
+## A game we just stopped hosting, until the others have left it.
+var closing: ENetMultiplayerPeer = null
+var closing_until := 0
 var chat := OnlineChat.new()
 var last_sent := {}
 var send_wait := 0.0
-var ping_wait := 0.0
-var silence := 0.0
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
+	add_child(chat)
+	changed.connect(TouchControls.pad.queue_redraw)
+	if InputMap.has_action(CHAT_ACTION):
+		return
 	InputMap.add_action(CHAT_ACTION)
 	var key := InputEventKey.new()
 	key.keycode = KEY_T
@@ -43,140 +63,296 @@ func _ready() -> void:
 	stick.button_index = JOY_BUTTON_RIGHT_STICK
 	stick.device = -1
 	InputMap.action_add_event(CHAT_ACTION, stick)
-	add_child(chat)
-	changed.connect(TouchControls.pad.queue_redraw)
 
 func in_room() -> bool:
-	return room != ""
+	return connected
 
-# --- Rooms. Each returns "" on success, or an error code. ---
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_EXIT_TREE:
+		say_goodbye()
+		# The game is closing, so this is the last chance for the goodbye to arrive.
+		var deadline := Time.get_ticks_msec() + GOODBYE_TIME
+		while closing != null and Time.get_ticks_msec() < deadline:
+			finish_goodbye()
+			OS.delay_msec(5)
 
-func host(player_name: String) -> String:
-	var answer := await AccountManager.send_request(HTTPClient.METHOD_POST, "/games/smb/rooms", {})
-	if answer.has("error"):
-		return answer.error
-	return await join(str(answer.get("room", "")), player_name)
+# --- Hosting and joining. Each returns "" on success, or an error code. ---
 
-func join(code: String, player_name: String) -> String:
+func host(player_name: String, new_port := DEFAULT_PORT) -> String:
 	leave()
-	code = code.strip_edges().to_upper()
-	if code.length() != CODE_LENGTH:
-		return "no_room"
-	# A refused connection doesn't say why, so ask first.
-	var answer := await AccountManager.send_request(HTTPClient.METHOD_GET, "/games/smb/rooms/" + code)
-	if answer.has("error"):
-		return answer.error
-	my_name = player_name
-	if not await connect_to(code):
-		return "offline"
-	room = code
+	finish_goodbye(true)
+	var server := ENetMultiplayerPeer.new()
+	if OS.get_cmdline_user_args().has("--online-here"):
+		# For tests: only reachable from this computer, so the firewall has nothing to ask.
+		server.set_bind_ip("127.0.0.1")
+	if server.create_server(new_port, MAX_PLAYERS) != OK:
+		return "port"
+	peer = server
+	peer.peer_connected.connect(guest_came)
+	peer.peer_disconnected.connect(guest_left)
+	hosting = true
+	connected = true
+	port = new_port
+	my_id = HOST_ID
+	my_name = cleaned(player_name, NAME_LENGTH, "Host")
 	changed.emit()
 	return ""
 
+func join(new_address: String, new_port: int, player_name: String) -> String:
+	leave()
+	address = new_address.strip_edges()
+	port = new_port
+	if address == "":
+		return "address"
+	my_name = cleaned(player_name, NAME_LENGTH, "Player")
+	var error := await connect_to_host()
+	if error == "":
+		connected = true
+		changed.emit()
+	return error
+
 func leave() -> void:
-	room = ""
+	say_goodbye()
+	connected = false
+	hosting = false
 	rejoining = false
-	disconnect_socket()
+	close_connection()
 	chat.clear()
 	changed.emit()
 
-func disconnect_socket() -> void:
-	if socket != null:
-		socket.close()
-	socket = null
+## Tells the others that this is on purpose, so that they don't wait for the host to come back.
+func say_goodbye() -> void:
+	if not hosting or peer == null or guests.is_empty():
+		return
+	pass_on({"t": "bye"})
+	peer.peer_connected.disconnect(guest_came)
+	peer.peer_disconnected.disconnect(guest_left)
+	closing = peer
+	closing_until = Time.get_ticks_msec() + GOODBYE_TIME
+	peer = null
+
+func finish_goodbye(at_once := false) -> void:
+	if closing == null:
+		return
+	closing.poll()
+	if at_once or closing.host.get_peers().is_empty() or Time.get_ticks_msec() > closing_until:
+		closing.close()
+		closing = null
+
+func close_connection() -> void:
+	if peer != null:
+		var old := peer
+		peer = null
+		old.close()
 	my_id = 0
+	guests.clear()
 	last_sent = {}
 	for id in players.keys():
 		remove_player(id)
 
-func connect_to(code: String) -> bool:
-	disconnect_socket()
-	var attempt := WebSocketPeer.new()
-	var address := AccountManager.server_url.trim_suffix("/").replace("https://", "wss://").replace("http://", "ws://")
-	if attempt.connect_to_url("%s/v1/games/smb/rooms/%s" % [address, code]) != OK:
-		return false
-	socket = attempt
-	silence = 0.0
-	ping_wait = PING_EVERY
+func connect_to_host() -> String:
+	close_connection()
+	refusal = ""
+	var attempt := ENetMultiplayerPeer.new()
+	if attempt.create_client(address, port) != OK:
+		return "offline"
+	peer = attempt
 	var greeted := false
 	var deadline := Time.get_ticks_msec() + int(CONNECT_TIME * 1000)
-	while socket == attempt and my_id == 0 and Time.get_ticks_msec() < deadline:
-		var state := attempt.get_ready_state()
-		if state == WebSocketPeer.STATE_CLOSED:
+	while peer == attempt and my_id == 0 and refusal == "" and Time.get_ticks_msec() < deadline:
+		var status := attempt.get_connection_status()
+		if status == MultiplayerPeer.CONNECTION_DISCONNECTED:
 			break
-		if state == WebSocketPeer.STATE_OPEN and not greeted:
+		if status == MultiplayerPeer.CONNECTION_CONNECTED and not greeted:
 			greeted = true
-			send({"t": "hello", "name": my_name})
+			be_patient(HOST_ID)
+			send(HOST_ID, {"t": "hello", "game": GAME, "name": my_name})
 		await get_tree().process_frame
-	if socket == attempt and my_id != 0:
-		return true
-	if socket == attempt:
-		disconnect_socket()
-	return false
+	if peer != attempt:
+		return "offline"
+	if my_id == 0:
+		close_connection()
+		return refusal if refusal != "" else "offline"
+	return ""
 
-## Tries to get back in for a while. The server keeps an empty room for two minutes.
+## Tries to get back in for a while.
 func rejoin() -> void:
-	if rejoining:
-		return
 	rejoining = true
-	var code := room
-	disconnect_socket()
+	close_connection()
 	chat.add_notice(tr("MENU_ONLINE_REJOINING"))
 	changed.emit()
 	for attempt in REJOIN_TRIES:
 		await get_tree().create_timer(REJOIN_WAIT).timeout
-		if room != code or not rejoining:
+		if not rejoining:
 			return
-		if await connect_to(code):
+		if await connect_to_host() == "":
 			rejoining = false
 			chat.add_notice(tr("MENU_ONLINE_BACK_IN"))
 			changed.emit()
 			return
-	if room == code and rejoining:
-		leave()
-		chat.add_notice(tr("MENU_ONLINE_LOST"))
+		if not rejoining:
+			return
+	leave()
+	chat.add_notice(tr("MENU_ONLINE_ERROR_LOST"))
 
-func send(message: Dictionary) -> void:
-	if socket != null and socket.get_ready_state() == WebSocketPeer.STATE_OPEN:
-		socket.send_text(JSON.stringify(message))
+## The addresses this device has, for telling to someone on the same network.
+func my_addresses() -> Array[String]:
+	var found: Array[String] = []
+	for network in IP.get_local_interfaces():
+		var label := str(network.get("friendly", "")).to_lower()
+		# These, and VirtualBox's 192.168.56, lead to programs on this computer, not to other people.
+		if ["vethernet", "wsl", "virtualbox", "vmware", "docker"].any(func(word): return word in label):
+			continue
+		for place: String in network.addresses:
+			if place.count(".") == 3 and not place.begins_with("127.") and not place.begins_with("192.168.56.") and not place.begins_with("169.254.") and not place in found:
+				found.append(place)
+	return found
+
+# --- Sending ---
+
+func send(target: int, message: Dictionary) -> void:
+	if peer == null or peer.get_connection_status() != MultiplayerPeer.CONNECTION_CONNECTED:
+		return
+	var other := peer.get_peer(target)
+	if other == null or other.get_state() != ENetPacketPeer.STATE_CONNECTED:
+		return
+	peer.set_target_peer(target)
+	peer.transfer_mode = MultiplayerPeer.TRANSFER_MODE_RELIABLE
+	peer.put_packet(JSON.stringify(message).to_utf8_buffer())
+
+## From the host to everyone who has said hello.
+func pass_on(message: Dictionary, except := 0) -> void:
+	for guest in guests:
+		if guests[guest].id != 0 and guest != except:
+			send(guest, message)
 
 func say(text: String) -> void:
-	text = text.strip_edges()
-	if text != "":
-		send({"t": "say", "text": text})
+	text = cleaned(text, TEXT_LENGTH)
+	if text == "" or not connected:
+		return
+	if hosting:
+		pass_on({"t": "say", "id": my_id, "text": text})
+		chat.add_message(my_name, text, colour_of(my_id))
+	else:
+		send(HOST_ID, {"t": "say", "text": text})
 
-# --- Messages ---
+## The game's font only has these characters.
+func cleaned(text: String, length: int, otherwise := "") -> String:
+	var result := ""
+	for letter in text:
+		if letter >= " " and letter <= "~":
+			result += letter
+	result = result.strip_edges().left(length)
+	return result if result != "" else otherwise
+
+func be_patient(target: int) -> void:
+	# Notices a lost connection after 5 to 12 seconds, instead of up to 30.
+	var other := peer.get_peer(target)
+	if other != null:
+		other.set_timeout(32, 5000, 12000)
 
 func _process(delta: float) -> void:
-	if socket == null:
+	finish_goodbye()
+	if peer == null:
 		return
-	var current := socket
+	var current := peer
 	current.poll()
-	while socket == current and current.get_available_packet_count() > 0:
-		silence = 0.0
-		receive(current.get_packet().get_string_from_utf8())
-	if socket != current or my_id == 0:
+	while peer == current and current.get_available_packet_count() > 0:
+		var sender := current.get_packet_peer()
+		var packet := current.get_packet()
+		var parser := JSON.new()
+		var message = null
+		if packet.size() <= MAX_MESSAGE * (1 if hosting else 4) and parser.parse(packet.get_string_from_utf8()) == OK:
+			message = parser.data
+		if hosting:
+			hear_guest(sender, message)
+		elif message is Dictionary:
+			receive(message)
+	if peer != current or my_id == 0:
 		return
-	silence += delta
-	if current.get_ready_state() == WebSocketPeer.STATE_CLOSED or silence > SILENT_FOR:
+	if hosting:
+		for guest in guests.keys():
+			if guests[guest].id == 0 and Time.get_ticks_msec() - guests[guest].since > HELLO_WITHIN * 1000:
+				drop(guest)
+	elif current.get_connection_status() == MultiplayerPeer.CONNECTION_DISCONNECTED:
 		rejoin()
 		return
-	ping_wait -= delta
-	if ping_wait <= 0:
-		ping_wait = PING_EVERY
-		current.send_text("ping")
 	send_wait -= delta
 	if send_wait <= 0:
 		send_wait = 1.0 / SENDS_PER_SECOND
 		send_state()
 
-func receive(text: String) -> void:
-	if text == "pong":
+# --- What the host does for the others ---
+
+func guest_came(guest: int) -> void:
+	guests[guest] = {"id": 0, "since": Time.get_ticks_msec(), "second": 0, "count": 0}
+	be_patient(guest)
+
+func guest_left(guest: int) -> void:
+	if not guests.has(guest):
 		return
-	var message = JSON.parse_string(text)
-	if not message is Dictionary:
+	var id: int = guests[guest].id
+	guests.erase(guest)
+	if id != 0:
+		pass_on({"t": "leave", "id": id})
+		receive({"t": "leave", "id": id})
+
+func drop(guest: int) -> void:
+	guest_left(guest)
+	if peer != null and peer.get_peer(guest) != null:
+		peer.get_peer(guest).peer_disconnect_later()
+
+func hear_guest(guest: int, message: Variant) -> void:
+	if not guests.has(guest):
 		return
-	var id := int(message.get("id", 0))
+	var about := guests[guest]
+	var second := Time.get_ticks_msec() / 1000
+	about.count = about.count + 1 if about.second == second else 1
+	about.second = second
+	if not message is Dictionary or about.count > MAX_PER_SECOND:
+		drop(guest)
+		return
+	var id: int = about.id
+	match message.get("t"):
+		"hello":
+			if id != 0:
+				return
+			if message.get("game") != GAME:
+				drop(guest)
+				return
+			id = 2
+			while players.has(id):
+				id += 1
+			if id > MAX_PLAYERS:
+				send(guest, {"t": "full"})
+				drop(guest)
+				return
+			var everyone := [{"id": my_id, "name": my_name}]
+			for other in players:
+				everyone.append({"id": other, "name": players[other].name})
+			send(guest, {"t": "welcome", "id": id, "players": everyone})
+			for other in players:
+				if not players[other].state.is_empty():
+					send(guest, {"t": "p", "id": other, "d": players[other].state})
+			var arrival := {"t": "join", "id": id, "name": cleaned(str(message.get("name", "")), NAME_LENGTH, "Player")}
+			pass_on(arrival)
+			about.id = id
+			receive(arrival)
+		"p":
+			if id != 0 and message.get("d") is Dictionary:
+				var state := checked_state(message.d)
+				pass_on({"t": "p", "id": id, "d": state}, guest)
+				receive({"t": "p", "id": id, "d": state})
+		"say":
+			var text := cleaned(str(message.get("text", "")), TEXT_LENGTH)
+			if id != 0 and text != "":
+				pass_on({"t": "say", "id": id, "text": text})
+				receive({"t": "say", "id": id, "text": text})
+
+# --- What happens in the game ---
+
+func receive(message: Dictionary) -> void:
+	var id := int(message.id) if message.get("id") is float or message.get("id") is int else 0
 	match message.get("t"):
 		"welcome":
 			my_id = id
@@ -203,14 +379,19 @@ func receive(text: String) -> void:
 					changed.emit()
 		"say":
 			chat.add_message(name_of(id), str(message.get("text", "")), colour_of(id))
+		"full":
+			refusal = "full"
+		"bye":
+			leave()
+			chat.add_notice(tr("MENU_ONLINE_ERROR_CLOSED"))
 
 ## Only what we know how to use, as what it should be. It comes from someone else's game.
 func checked_state(from: Dictionary) -> Dictionary:
 	var state := {}
 	for key in ["w", "l", "c", "a"]:
-		state[key] = from[key] if from.get(key) is String else ""
+		state[key] = from[key].left(200) if from.get(key) is String else ""
 	for key in ["x", "y", "s", "v", "f", "r"]:
-		if from.get(key) is float and is_finite(from[key]):
+		if (from.get(key) is float or from.get(key) is int) and is_finite(from[key]):
 			state[key] = from[key]
 	if not (state.has("x") and state.has("y")):
 		state.erase("x")
@@ -263,7 +444,10 @@ func send_state() -> void:
 	var state := my_state()
 	if state != last_sent:
 		last_sent = state
-		send({"t": "p", "d": state})
+		if hosting:
+			pass_on({"t": "p", "id": my_id, "d": state})
+		else:
+			send(HOST_ID, {"t": "p", "d": state})
 
 ## Gives a player in our level someone to be seen as.
 func show_player(id: int) -> void:

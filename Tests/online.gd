@@ -1,12 +1,13 @@
 extends Node
-## Start the local server first: node Server/test/local.mjs 8788
-## Then: godot --headless --path . res://Tests/online.tscn -- --account-server=http://127.0.0.1:8788
-## A second player is played by a bare connection.
+## godot --headless --path . res://Tests/online.tscn -- --online-here
+## First the game hosts, with a friend who is a bare connection. Then it joins a second copy of the online code.
 
 const LEVEL := "res://Scenes/Levels/SMB1/World1/1-1.tscn"
 
 var failures := 0
-var friend: WebSocketPeer
+const PORT := 25999
+
+var friend: ENetMultiplayerPeer
 var got: Array[Dictionary] = []
 
 func check(what: String, ok: bool) -> void:
@@ -25,6 +26,8 @@ func _ready() -> void:
 func _process(_delta: float) -> void:
 	if friend == null:
 		return
+	if is_out():
+		return
 	friend.poll()
 	while friend.get_available_packet_count() > 0:
 		var message = JSON.parse_string(friend.get_packet().get_string_from_utf8())
@@ -35,15 +38,24 @@ func wait(seconds: float) -> void:
 	await get_tree().create_timer(seconds, true, false, true).timeout
 
 func tell(message: Dictionary) -> void:
-	friend.send_text(JSON.stringify(message))
+	tell_raw(JSON.stringify(message))
 
-func friend_joins() -> void:
-	friend = WebSocketPeer.new()
-	friend.connect_to_url("%s/v1/games/smb/rooms/%s" % [AccountManager.server_url.replace("https://", "wss://").replace("http://", "ws://"), OnlinePlay.room])
-	while friend.get_ready_state() == WebSocketPeer.STATE_CONNECTING:
+func tell_raw(text: String) -> void:
+	friend.set_target_peer(1)
+	friend.put_packet(text.to_utf8_buffer())
+
+func friend_comes(hello := {"t": "hello", "game": "smb", "name": "Friend"}) -> void:
+	got.clear()
+	friend = ENetMultiplayerPeer.new()
+	friend.create_client("127.0.0.1", PORT)
+	while friend.get_connection_status() == MultiplayerPeer.CONNECTION_CONNECTING:
 		await get_tree().process_frame
-	tell({"t": "hello", "name": "Friend"})
+	if not hello.is_empty():
+		tell(hello)
 	await wait(0.4)
+
+func is_out() -> bool:
+	return friend.get_connection_status() == MultiplayerPeer.CONNECTION_DISCONNECTED
 
 func latest(kind: String) -> Dictionary:
 	for i in range(got.size() - 1, -1, -1):
@@ -52,10 +64,25 @@ func latest(kind: String) -> Dictionary:
 	return {}
 
 func run() -> void:
-	check("a wrong code is explained", await OnlinePlay.join("BBBBB", "Me") == "no_room")
-	check("a short code is refused", await OnlinePlay.join("BB", "Me") == "no_room")
-	check("a room can be made", await OnlinePlay.host("Me") == "" and OnlinePlay.room.length() == 5)
-	await friend_joins()
+	check("no address is explained", await OnlinePlay.join(" ", PORT, "Me") == "address")
+	check("nobody there is explained", await OnlinePlay.join("127.0.0.1", PORT, "Me") == "offline" and not OnlinePlay.in_room())
+	check("a game can be hosted", await OnlinePlay.host("Me", PORT) == "" and OnlinePlay.in_room() and OnlinePlay.hosting)
+	print("ADDRESSES ", OnlinePlay.my_addresses().size())
+
+	await friend_comes({"t": "hello", "game": "smw", "name": "Lost"})
+	check("another game is turned away", is_out() and OnlinePlay.players.is_empty())
+	await friend_comes({})
+	tell_raw("not json")
+	await wait(0.4)
+	check("nonsense instead of hello is turned away", is_out())
+	await friend_comes({})
+	tell({"t": "say", "text": "I never said hello"})
+	await wait(0.2)
+	check("a stranger can't chat", OnlinePlay.chat.lines.get_child_count() == 0)
+	friend.close()
+	await wait(0.2)
+
+	await friend_comes()
 	check("a friend is seen joining", OnlinePlay.players.size() == 1 and OnlinePlay.players.values()[0].name == "Friend")
 	check("the friend knows who is here", latest("welcome").get("players", []).size() == 1)
 	check("nobody is in a level yet", latest("p").get("d", {}).get("w") == "")
@@ -105,18 +132,58 @@ func run() -> void:
 	await wait(1.0)
 	check("standing still sends next to nothing", got.size() - count <= 2)
 
-	var code := OnlinePlay.room
-	OnlinePlay.socket.close()
-	await wait(1.0)
-	check("a lost connection is noticed", OnlinePlay.rejoining and OnlinePlay.room == code)
-	await wait(4.0)
-	check("and comes back by itself", OnlinePlay.in_room() and not OnlinePlay.rejoining and OnlinePlay.players.size() == 1)
-	tell({"t": "p", "d": theirs})
-	await wait(0.3)
-	check("with the friend in it", OnlinePlay.players.values()[0].stand_in != null)
-
 	friend.close()
 	await wait(0.5)
 	check("a friend leaving is noticed", OnlinePlay.players.is_empty())
+	await friend_comes()
+	for i in 80:
+		tell({"t": "p", "d": {}})
+	await wait(0.5)
+	check("someone who floods the game is turned away", is_out() and OnlinePlay.players.is_empty())
+	await friend_comes()
 	OnlinePlay.leave()
-	check("leaving works", not OnlinePlay.in_room() and OnlinePlay.socket == null)
+	await wait(0.4)
+	check("the others are told that the host stopped", not latest("bye").is_empty() and not OnlinePlay.in_room())
+	friend = null
+
+	# The other way around: another copy of the same code hosts.
+	var other: Node = load("res://Scripts/Classes/Singletons/OnlinePlay.gd").new()
+	add_child(other)
+	check("another copy hosts", await other.host("Other", PORT) == "")
+	check("a used port is explained", await OnlinePlay.host("Me", PORT) == "port")
+	check("joining works", await OnlinePlay.join("127.0.0.1", PORT, "Me") == "" and OnlinePlay.name_of(1) == "Other" and OnlinePlay.my_id == 2)
+	await wait(0.6)
+	check("both see each other in the level", OnlinePlay.players[1].stand_in != null and other.players[2].stand_in != null)
+	other.say("From the host")
+	OnlinePlay.say("From the guest")
+	await wait(0.3)
+	check("chat goes both ways", latest_line(OnlinePlay, "OTHER: FROM THE HOST") and latest_line(other, "ME: FROM THE GUEST") and latest_line(OnlinePlay, "ME: FROM THE GUEST"))
+	var others: Array[Node] = []
+	for i in 6:
+		others.append(load("res://Scripts/Classes/Singletons/OnlinePlay.gd").new())
+		add_child(others[i])
+		await others[i].join("127.0.0.1", PORT, "P%d" % i)
+	await wait(0.3)
+	check("eight can play", other.players.size() == 7 and OnlinePlay.players.size() == 7 and others[5].players.size() == 7)
+	var ninth: Node = load("res://Scripts/Classes/Singletons/OnlinePlay.gd").new()
+	add_child(ninth)
+	check("a ninth is told that it is full", await ninth.join("127.0.0.1", PORT, "Ninth") == "full")
+	for node in others:
+		node.leave()
+	await wait(0.5)
+	check("they are gone again", other.players.size() == 1)
+
+	other.connected = false
+	other.hosting = false
+	other.close_connection()
+	await wait(0.8)
+	check("a lost connection is noticed", OnlinePlay.rejoining and OnlinePlay.in_room())
+	await other.host("Other", PORT)
+	await wait(4.5)
+	check("and comes back by itself", not OnlinePlay.rejoining and OnlinePlay.players.size() == 1 and other.players.size() == 1)
+	other.leave()
+	await wait(0.5)
+	check("the host stopping ends it", not OnlinePlay.in_room() and not OnlinePlay.rejoining and latest_line(OnlinePlay, "THE HOST STOPPED THE GAME"))
+
+func latest_line(play: Node, text: String) -> bool:
+	return play.chat.lines.get_children().any(func(line): return line.text == text)

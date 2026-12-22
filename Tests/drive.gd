@@ -60,19 +60,6 @@ func run() -> void:
 					# Shows the on-screen buttons even when a controller is connected
 					TouchControls.show()
 					TouchControls.pad.queue_redraw()
-				"room":
-					# room:save keeps the online room's code for another copy of the game, room:type types it
-					var note := out.get_base_dir().path_join("room.txt")
-					if parts[1] == "save":
-						FileAccess.open(note, FileAccess.WRITE).store_string(OnlinePlay.room)
-					else:
-						for letter in FileAccess.get_file_as_string(note):
-							var key := InputEventKey.new()
-							key.unicode = letter.to_lower().unicode_at(0)
-							key.keycode = OS.find_keycode_from_string(letter)
-							key.pressed = true
-							Input.parse_input_event(key)
-							await get_tree().process_frame
 				"cursor": print("CURSOR %s: mode=%d steering=%s" % [parts[1], Input.mouse_mode, MousePlay.steering])
 				"savecursor":
 					MousePlay.draw_cursor(MousePlay.ARROW if parts[1] == "arrow" else MousePlay.GLOVE, Color.WHITE, 8).get_image().save_png(out.path_join("9%s.png" % parts[1]))

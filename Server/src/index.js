@@ -1,9 +1,6 @@
 // Butt Wipe Accounts: one account for every Definitive Edition game. A Cloudflare Worker with a D1 database.
 // Docs/BUTT_WIPE_ACCOUNTS.md explains how a game uses it. A game never sends the password itself, only a slow PBKDF2 key made from it.
 
-import { Room } from "./room.js";
-export { Room };
-
 const DAY = 86400;
 const SESSION_LIFETIME = 180 * DAY;
 const MAX_SAVE_BYTES = 1_000_000;
@@ -280,41 +277,6 @@ const routes = {
   },
 };
 
-// Room codes leave out vowels and look-alikes, so they never spell a word and are easy to read out.
-const ROOM_LETTERS = "BCDFGHJKLMNPQRSTVWXZ";
-const ROOM_CODE = /^[BCDFGHJKLMNPQRSTVWXZ]{5}$/;
-
-function newRoomCode() {
-  let code = "";
-  while (code.length < 5) {
-    const [byte] = crypto.getRandomValues(new Uint8Array(1));
-    if (byte < 240) code += ROOM_LETTERS[byte % 20];
-  }
-  return code;
-}
-
-// Playing online needs no account: whoever has the code can join. See room.js.
-async function makeRoom(request, env, game, ip) {
-  await limit(env, "room", ip, 30, 3600);
-  for (let attempt = 0; attempt < 5; attempt++) {
-    const room = newRoomCode();
-    const made = await env.ROOMS.get(env.ROOMS.idFromName(`${game}:${room}`)).fetch("https://room/create", { method: "POST" });
-    if (made.status === 201) return reply(201, { room });
-  }
-  throw new ApiError(503, "server_error");
-}
-
-async function joinRoom(request, env, game, room, ip) {
-  await limit(env, "join", ip, 120, 600);
-  // A refused connection can't tell a game why, so it first asks without connecting.
-  const wantsIn = request.headers.get("upgrade")?.toLowerCase() === "websocket";
-  if (!ROOM_CODE.test(room)) throw new ApiError(404, "no_room");
-  const answer = await env.ROOMS.get(env.ROOMS.idFromName(`${game}:${room}`)).fetch(new Request(wantsIn ? "https://room/join" : "https://room/check", request));
-  if (answer.status === 404) throw new ApiError(404, "no_room");
-  if (answer.status === 409) throw new ApiError(409, "room_full");
-  return wantsIn ? answer : reply(200, { room });
-}
-
 export default {
   async fetch(request, env) {
     const { pathname } = new URL(request.url);
@@ -323,12 +285,8 @@ export default {
       const [, game, thing] = pathname.match(/^\/v1\/games\/([a-z0-9]+)\/([a-z]+)$/) ?? [];
       const gameRoute = `${request.method} ${thing}`;
       if (GAMES.has(game) && Object.hasOwn(gameRoutes, gameRoute)) return await gameRoutes[gameRoute](request, env, game);
-      const ip = request.headers.get("cf-connecting-ip") ?? "unknown";
-      const [, roomGame, , room] = pathname.match(/^\/v1\/games\/([a-z0-9]+)\/rooms(\/([A-Z]{1,8}))?$/) ?? [];
-      if (GAMES.has(roomGame) && request.method === "POST" && !room) return await makeRoom(request, env, roomGame, ip);
-      if (GAMES.has(roomGame) && request.method === "GET" && room) return await joinRoom(request, env, roomGame, room, ip);
       if (!Object.hasOwn(routes, route)) throw new ApiError(404, "not_found");
-      return await routes[route](request, env, ip);
+      return await routes[route](request, env, request.headers.get("cf-connecting-ip") ?? "unknown");
     } catch (error) {
       if (error instanceof ApiError) return reply(error.status, { error: error.code, ...error.extra });
       console.error(JSON.stringify({ message: "request failed", route, error: String(error?.stack ?? error) }));
