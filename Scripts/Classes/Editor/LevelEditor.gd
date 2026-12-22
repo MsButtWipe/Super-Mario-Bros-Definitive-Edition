@@ -1165,7 +1165,6 @@ func theme_selected(theme_idx := 0) -> void:
 	AudioManager.current_level_theme = ""
 	$Level.theme = Level.THEME_IDXS[theme_idx]
 	Global.level_theme = $Level.theme
-	Global.update_theme()
 
 func time_selected(time_idx := 0) -> void:
 	ResourceSetterNew.clear_cache()

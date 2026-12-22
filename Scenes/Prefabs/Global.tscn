@@ -280,7 +280,9 @@ func _ready() -> void:
 	update_texture()
 
 func update_texture() -> void:
-	cursor.atlas = texture
+	# Changing it makes the whole interface be laid out again.
+	if not PackFiles.same_picture(cursor.atlas, texture):
+		cursor.atlas = texture
 "
 
 [sub_resource type="AtlasTexture" id="AtlasTexture_m6bur"]

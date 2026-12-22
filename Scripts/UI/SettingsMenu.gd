@@ -18,7 +18,25 @@ static var physics_warning_shown := false
 
 signal opened
 
+const ICON_SIZE := 24
+const ICONS := preload("res://Assets/Sprites/UI/SettingsIcon.png")
+const GAMEPLAY_ICON := 4
+const MOUSE_ICON := 8
+## Resource packs made before a tab existed have no picture for it, by how many pictures they have.
+const MISSING_ICONS := {9: [MOUSE_ICON], 8: [GAMEPLAY_ICON, MOUSE_ICON]}
+
+## The game's own picture, for tabs that the resource pack has none for.
+var own_icon := TextureRect.new()
+## Whether the mouse is on the tab's name.
+var pointed_at_header := false
+
 func _ready() -> void:
+	var own_picture := AtlasTexture.new()
+	own_picture.atlas = ICONS
+	own_icon.texture = own_picture
+	own_icon.stretch_mode = TextureRect.STRETCH_KEEP
+	own_icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	%Icon.add_sibling(own_icon)
 	SharedSettings.add_to(self)
 	if OS.has_feature("mobile"):
 		return
@@ -34,10 +52,10 @@ func _process(_delta: float) -> void:
 	var icon_index := category_index
 	if OS.has_feature("mobile") and category_index == containers.size() - 1:
 		icon_index += 1
-	%Icon.region_rect.position.x = icon_index * 24
+	show_icon(icon_index)
 	
 	for i in [%LeftArrow, %RightArrow]:
-		i.modulate.a = int(current_container.selected_index == -1)
+		i.modulate.a = int(current_container.selected_index == -1 or pointed_at_header)
 	if Global.multibind_action_just_pressed("ui_accept"):
 		$CanvasLayer.hide()
 	for i in containers.size():
@@ -53,6 +71,40 @@ func _process(_delta: float) -> void:
 	if Global.multibind_action_just_pressed("ui_back") and active and current_container.can_input and can_move:
 		close()
 
+func show_icon(index: int) -> void:
+	var in_sheet := index
+	var missing: Array = []
+	if %Icon.texture != null:
+		missing = MISSING_ICONS.get(int(%Icon.texture.get_width()) / ICON_SIZE, [])
+	for icon: int in missing:
+		if icon < index:
+			in_sheet -= 1
+	own_icon.visible = index in missing
+	%Icon.visible = not own_icon.visible
+	%Icon.region_rect.position.x = in_sheet * ICON_SIZE
+	own_icon.texture.region = Rect2(index * ICON_SIZE, 0, ICON_SIZE, ICON_SIZE)
+	own_icon.position = %Icon.position
+
+## The shoulder buttons change the tab from anywhere in the menu.
+func _input(event: InputEvent) -> void:
+	if not active or not can_move or not current_container.can_input or SelectableInputOption.rebinding_input or $CanvasLayer.visible:
+		return
+	if event is InputEventJoypadButton and event.pressed:
+		if event.button_index == JOY_BUTTON_LEFT_SHOULDER:
+			change_category(-1)
+		elif event.button_index == JOY_BUTTON_RIGHT_SHOULDER:
+			change_category(1)
+
+func change_category(direction: int) -> void:
+	category_index = wrap(category_index + direction, 0, containers.size())
+	if disabled_containers.has(containers[category_index]):
+		category_index = wrap(category_index + direction, 0, containers.size())
+	current_container.active = false
+	current_container = containers[category_index]
+	get_viewport().gui_release_focus()
+	if Settings.file.audio.extra_sfx == 1:
+		AudioManager.play_global_sfx("menu_move")
+
 func show_physics_warning(value := 0) -> void:
 	if physics_warning_shown:
 		return
@@ -65,21 +117,10 @@ func show_physics_warning(value := 0) -> void:
 		can_move = true
 
 func handle_inputs() -> void:
-	var direction := 0
 	if Global.multibind_action_just_pressed("ui_left"):
-		category_index -= 1
-		direction = -1
-		if Settings.file.audio.extra_sfx == 1:
-			AudioManager.play_global_sfx("menu_move")
+		change_category(-1)
 	if Global.multibind_action_just_pressed("ui_right"):
-		category_index += 1
-		direction += 1
-		if Settings.file.audio.extra_sfx == 1:
-			AudioManager.play_global_sfx("menu_move")
-	category_index = wrap(category_index, 0, containers.size())
-	if disabled_containers.has(containers[category_index]):
-		category_index = wrap(category_index + direction, 0, containers.size())
-	current_container = containers[category_index]
+		change_category(1)
 
 func open_pack_config_menu(pack: ResourcePackContainer) -> void:
 	$ResourcePackConfigMenu.config_json = pack.config

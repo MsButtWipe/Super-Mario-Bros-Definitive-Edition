@@ -149,6 +149,12 @@ func select() -> void:
 	if Global.current_campaign != "SMBANN" and Global.in_custom_campaign() == false:
 		SpeedrunHandler.load_best_times()
 	Settings.save_settings()
+	var changed := old_campaign != Global.current_campaign
+	if changed:
+		Global.freeze_screen()
+		ResourceSetter.cache.clear()
+		ResourceSetterNew.clear_cache()
+		ResourceGetter.cache.clear()
 	if Global.in_custom_campaign():
 		if Global.custom_campaign_jsons[Global.current_custom_campaign].has("resource_pack"):
 			var pack = Global.custom_campaign_jsons[Global.current_custom_campaign].get("resource_pack", "")
@@ -168,12 +174,10 @@ func select() -> void:
 		Global.custom_pack = ""
 		selected.emit()
 	hide()
-	if old_campaign != Global.current_campaign:
-		Global.freeze_screen()
-		ResourceSetter.cache.clear()
-		ResourceSetterNew.clear_cache()
-		ResourceGetter.cache.clear()
-		Global.update_theme()
+	if changed:
+		# The title screen has already changed its look for the game's own campaigns.
+		if Global.in_custom_campaign() or not old_campaign in Global.CAMPAIGNS:
+			Global.update_theme()
 		Global.get_node("Transition").hide()
 		for i in 2:
 			await get_tree().process_frame

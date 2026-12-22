@@ -72,6 +72,7 @@ func select() -> void:
 	ResourceSetter.cache.clear()
 	ResourceSetterNew.clear_cache()
 	ResourceGetter.cache.clear()
+	PackFiles.forget()
 	AudioManager.current_level_theme = ""
 	loaded = not loaded
 	if loaded and Settings.file.visuals.resource_packs.has(pack_id) == false:

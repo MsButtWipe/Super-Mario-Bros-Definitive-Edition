@@ -21,6 +21,8 @@ func _exit_tree() -> void:
 
 
 func done() -> void:
+	PackFiles.forget()
+	ResourceGetter.cache.clear()
 	if not Settings.file.visuals.resource_packs.has(Global.ROM_PACK_NAME):
 		Settings.file.visuals.resource_packs.insert(0, Global.ROM_PACK_NAME)
 		

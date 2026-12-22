@@ -100,6 +100,7 @@ func begin_transition_wait() -> void:
 	if (Global.current_game_mode != Global.GameMode.CUSTOM_LEVEL) and not Global.in_custom_campaign():
 		can_transition = true
 		$Timer.start()
+		Global.load_ahead(level_to_transition_to)
 	else:
 		if LevelEditor.sub_areas == [null, null, null, null, null]:
 			if Global.current_game_mode == Global.GameMode.CUSTOM_LEVEL:

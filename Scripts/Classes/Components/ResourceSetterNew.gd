@@ -68,12 +68,13 @@ func update_resource() -> void:
 	randomize()
 	if is_inside_tree() == false or is_queued_for_deletion() or json_path == "" or node_to_affect == null:
 		return
+	PackFiles.check_packs()
 	if state != [Global.level_theme, Global.theme_time, Global.current_room_type]:
 		cache.clear()
 		active_flags.clear()
 		property_cache.clear()
 	if node_to_affect != null:
-		var json: JSON = load(json_path)
+		var json := PackFiles.description(json_path)
 		# DawnLR: Load backup if the json path doesn't return a file.
 		if (json == null):
 			json = load(backup_json_path)
@@ -124,7 +125,7 @@ func get_resource(json_file: JSON) -> Resource:
 			current_resource_pack = i
 		resource_path = new_path
 	
-	source_json = JSONParser.parse_to_dict(resource_path)
+	source_json = PackFiles.content(resource_path)
 	if (FileAccess.file_exists(resource_path) && source_json.is_empty() && current_resource_pack != "BaseAssets"):
 		# DawnLR: Given file cannot be worked with, skipping resource pack!
 		ignore_resource_from.append(current_resource_pack)
@@ -544,7 +545,7 @@ func get_config_file(resource_pack := "") -> void:
 func get_resource_pack_path(res_path := "", resource_pack := "") -> String:
 	var user_path := res_path.replace("res://Assets", Global.config_path.path_join("resource_packs/" + resource_pack))
 	user_path = user_path.replace(Global.config_path.path_join("custom_characters"), Global.config_path.path_join("resource_packs/" + resource_pack + "/Sprites/Players/CustomCharacters/"))
-	if FileAccess.file_exists(user_path):
+	if PackFiles.exists(user_path):
 		return user_path
 	else:
 		return res_path
@@ -604,10 +605,7 @@ func load_image_from_path(path := "") -> Texture2D:
 	if path.contains("res://"):
 		if path.contains("NULL"):
 			return null
-		return load(path)
-	var image = Image.new()
-	image.load(path)
-	return ImageTexture.create_from_image(image)
+	return PackFiles.picture(path)
 
 func sync_metadata() -> void:
 	for i in sync:

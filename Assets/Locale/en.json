@@ -452,6 +452,7 @@
 	"EDITOR_FILTER_SAVED": "Saved Levels",
 	"EDITOR_FILTER_DOWNLOADED": "Downloaded Levels",
 	"RESOURCE_PACK_CREATE": "Create new resource pack",
+	"RESOURCE_PACK_CREATING": "Creating pack:",
 	"RESOURCE_PACK_CREATE_PROGRESS": "Creating new resource pack...",
 	"LEVEL_TITLE": "{NAME} By {AUTHOR}",
 	"EDITOR_HUD_MENU": "E to open menu",

@@ -223,6 +223,7 @@ func use_packs(id: int, on: bool) -> void:
 	ResourceSetter.cache.clear()
 	ResourceSetterNew.clear_cache()
 	ResourceGetter.cache.clear()
+	PackFiles.forget()
 	AudioManager.current_level_theme = ""
 	Global.load_default_translations()
 	Global.update_theme()

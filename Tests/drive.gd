@@ -60,6 +60,7 @@ func run() -> void:
 					# Shows the on-screen buttons even when a controller is connected
 					TouchControls.show()
 					TouchControls.pad.queue_redraw()
+				"say": print("STEP %s at %d" % [parts[1], Time.get_ticks_msec()])
 				"cursor": print("CURSOR %s: mode=%d steering=%s" % [parts[1], Input.mouse_mode, MousePlay.steering])
 				"savecursor":
 					MousePlay.draw_cursor(MousePlay.ARROW if parts[1] == "arrow" else MousePlay.GLOVE, Color.WHITE, 8).get_image().save_png(out.path_join("9%s.png" % parts[1]))
@@ -137,6 +138,14 @@ func run() -> void:
 					await RenderingServer.frame_post_draw
 					get_viewport().get_texture().get_image().save_png(out.path_join(parts[1] + ".png"))
 	get_tree().quit()
+
+## Every frame that took long enough to be seen as a freeze.
+var last_tick := 0
+func _process(_delta: float) -> void:
+	var now := Time.get_ticks_msec()
+	if last_tick > 0 and now - last_tick > 60:
+		print("SLOW %d ms at %d in %s" % [now - last_tick, now, get_tree().current_scene.name if get_tree().current_scene else "nothing"])
+	last_tick = now
 
 func physical_key(key_name: String, pressed: bool) -> void:
 	var key := InputEventKey.new()

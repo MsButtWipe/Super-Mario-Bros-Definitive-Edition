@@ -19,4 +19,5 @@ func _ready() -> void:
 func update_fonts() -> void:
 	if FONT_MAIN.base_font.get_meta("base_path", "") != main_font.get_meta("base_path", "null"):
 		FONT_MAIN.base_font = main_font
-	SCORE_FONT.base_font = score_font
+	if SCORE_FONT.base_font.get_meta("base_path", "") != score_font.get_meta("base_path", "null"):
+		SCORE_FONT.base_font = score_font

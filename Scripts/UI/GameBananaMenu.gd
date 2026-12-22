@@ -193,7 +193,8 @@ func add_mod_row(entry: Dictionary) -> void:
 	line.add_theme_constant_override("separation", 5)
 	line.custom_minimum_size.y = 22
 	var id := int(entry._idRow)
-	var picture := add_picture(line, Vector2(38, 21))
+	var picture := add_picture(line, Vector2(34, 19))
+	picture.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	load_picture(picture, entry, false)
 	var words := VBoxContainer.new()
 	words.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -234,7 +235,13 @@ func load_picture(place: TextureRect, entry: Dictionary, large: bool) -> void:
 func build_mod() -> void:
 	var id := int(mod._idRow)
 	title.text = str(mod._sName).to_upper()
-	var picture := add_picture(list, Vector2(0, 74))
+	# The lines sit closer together than their height, so the picture needs room below it.
+	var frame := MarginContainer.new()
+	frame.add_theme_constant_override("margin_top", 2)
+	frame.add_theme_constant_override("margin_bottom", 8)
+	frame.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	list.add_child(frame)
+	var picture := add_picture(frame, Vector2(0, 66))
 	load_picture(picture, mod, true)
 	var about := make_label(list)
 	about.clip_text = true

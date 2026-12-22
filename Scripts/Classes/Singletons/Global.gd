@@ -232,14 +232,51 @@ func _ready() -> void:
 	setup_config_dirs()
 	check_for_rom()
 	load_default_translations()
-	level_theme_changed.connect(load_default_translations)
+	level_theme_changed.connect(refresh_translations)
+
+## While this is on, the theme can be put together from its parts without applying each one.
+var theme_on_hold := false
 
 func update_theme() -> void:
+	if theme_on_hold:
+		return
 	theme_override = ""
 	time_override = ""
 	$ThemeGetter.update_resource()
 	ResourceSetterNew.clear_cache()
+	hold_interface()
 	level_theme_changed.emit()
+	release_interface()
+
+## Each picture or font of the interface that changes makes every menu be laid out again.
+## Holding it back while they change does that only once, at the end.
+var interface: Theme = null
+var interface_changed := false
+
+func hold_interface() -> void:
+	if interface == null:
+		interface = ThemeDB.get_project_theme()
+		var parts: Array[Resource] = [interface.default_font]
+		for type in interface.get_type_list():
+			for icon in interface.get_icon_list(type):
+				parts.append(interface.get_icon(icon, type))
+			for box in interface.get_stylebox_list(type):
+				parts.append(interface.get_stylebox(box, type))
+			for font in interface.get_font_list(type):
+				parts.append(interface.get_font(font, type))
+		for part in parts:
+			if part != null and not part.changed.is_connected(interface_part_changed):
+				part.changed.connect(interface_part_changed)
+	interface_changed = false
+	interface.set_block_signals(true)
+
+func interface_part_changed() -> void:
+	interface_changed = true
+
+func release_interface() -> void:
+	interface.set_block_signals(false)
+	if interface_changed:
+		interface.emit_changed()
 
 func setup_config_dirs() -> void:
 	var dirs = [
@@ -313,6 +350,7 @@ func _process(delta: float) -> void:
 		ResourceSetter.cache.clear()
 		ResourceSetterNew.clear_cache()
 		ResourceGetter.cache.clear()
+		PackFiles.forget()
 		AudioManager.current_level_theme = ""
 		update_theme()
 		TranslationServer.reload_pseudolocalization()
@@ -508,12 +546,26 @@ func clear_saved_values() -> void:
 	lives = 3
 	player_power_states = "0000"
 
+## Reads a scene in the background, so that the game keeps moving meanwhile.
+func load_ahead(scene_path: String) -> void:
+	if ResourceLoader.exists(scene_path) and ResourceLoader.load_threaded_get_status(scene_path) == ResourceLoader.THREAD_LOAD_INVALID_RESOURCE:
+		ResourceLoader.load_threaded_request(scene_path)
+
+func loaded_scene(scene_path: String) -> PackedScene:
+	while ResourceLoader.load_threaded_get_status(scene_path) == ResourceLoader.THREAD_LOAD_IN_PROGRESS:
+		await get_tree().process_frame
+	if ResourceLoader.load_threaded_get_status(scene_path) == ResourceLoader.THREAD_LOAD_LOADED:
+		return ResourceLoader.load_threaded_get(scene_path)
+	return null
+
 func transition_to_scene(scene_path = "") -> void:
 	fade_transition = bool(Settings.file.visuals.transition_animation)
 	if transitioning_scene:
 		return
 	var time_stamp_1 = Time.get_ticks_msec()
 	transitioning_scene = true
+	if scene_path is String:
+		load_ahead(scene_path)
 	if fade_transition:
 		freeze_screen()
 		$Transition/AnimationPlayer.play("FadeIn")
@@ -526,7 +578,11 @@ func transition_to_scene(scene_path = "") -> void:
 	if scene_path == null:
 		scene_path = "res://Scenes/Levels/CustomLevelBase.tscn"
 	if scene_path is String:
-		get_tree().change_scene_to_file(scene_path)
+		var scene := await loaded_scene(scene_path)
+		if scene != null:
+			get_tree().change_scene_to_packed(scene)
+		else:
+			get_tree().change_scene_to_file(scene_path)
 	elif scene_path is PackedScene:
 		get_tree().change_scene_to_packed(scene_path)
 	await get_tree().scene_changed
@@ -700,7 +756,17 @@ func get_snapshot_num_int(ver_num := "26w00a") -> int:
 func get_rc_num_int(rc_num := "rc1") -> int:
 	return int(rc_num.right(1)) * 1000
 
+var translated_packs := []
+var translations_vary := false
+
+## Reading every language takes a while, so it only happens when their text can have changed.
+func refresh_translations() -> void:
+	if translations_vary or translated_packs != Settings.file.visuals.resource_packs:
+		load_default_translations()
+
 func load_default_translations() -> void:
+	translated_packs = Settings.file.visuals.resource_packs.duplicate()
+	translations_vary = false
 	for i in lang_codes:
 		if i != "gal":
 			create_translation_from_json(i)
@@ -708,12 +774,17 @@ func load_default_translations() -> void:
 
 func create_translation_from_json(locale := "") -> void:
 	var locale_json := {}
+	var read := []
 	for resource_pack in Settings.file.visuals.resource_packs:
 		var path = $ResourceSetterNew.get_resource_pack_path("res://Assets/Locale/" + locale + ".json", resource_pack)
+		if read.has(path):
+			continue
+		read.append(path)
 		var file_json = JSONParser.parse_to_dict(path)
 		for i in file_json.keys():
 			var value = file_json[i]
 			if value is Dictionary:
+				translations_vary = true
 				value = $ResourceSetterNew.get_variation_json(value).source
 			value = remove_cryllic_characters(value)
 			if locale_json.has(i) == false:

@@ -21,5 +21,8 @@ func update_labels() -> void:
 	for i in labels:
 		if i == null:
 			continue
+		# Giving a label its font measures all of its text again.
+		if i.has_theme_font_override("font") and i.get_theme_font("font") == MAIN_FONT:
+			continue
 		i.remove_theme_font_override("font")
 		i.add_theme_font_override("font", MAIN_FONT)

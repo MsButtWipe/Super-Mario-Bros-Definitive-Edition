@@ -8,6 +8,7 @@ static var cache := {}
 func get_resource(resource: Resource, use_cache := true) -> Resource:
 	if resource == null:
 		return null
+	PackFiles.check_packs()
 
 	if not use_cache:
 		original_resource = null
@@ -28,11 +29,7 @@ func get_resource(resource: Resource, use_cache := true) -> Resource:
 		return original_resource
 	
 	if original_resource is Texture:
-		var new_resource = null
-		if path.contains(Global.config_path):
-			new_resource = ImageTexture.create_from_image(Image.load_from_file(path))
-		else: 
-			new_resource = load(path)
+		var new_resource = PackFiles.picture(path)
 		send_to_cache(original_resource.resource_path, new_resource)
 		if original_resource is AtlasTexture:
 			var atlas = AtlasTexture.new()
@@ -66,6 +63,11 @@ func send_to_cache(resource_path := "", resource_to_cache: Resource = null) -> v
 		cache.set(resource_path, resource_to_cache)
 
 func get_resource_path(resource_path := "") -> String:
+	if not PackFiles.places.has(resource_path):
+		PackFiles.places[resource_path] = find_resource_path(resource_path)
+	return PackFiles.places[resource_path]
+
+func find_resource_path(resource_path: String) -> String:
 	for i in Settings.file.visuals.resource_packs:
 		var test = resource_path.replace("res://Assets/", Global.config_path.path_join("resource_packs/" + i + "/"))
 		test = test.replace(Global.config_path.path_join("custom_characters"), Global.config_path.path_join("resource_packs/" + test + "/Sprites/Players/CustomCharacters/"))

@@ -111,6 +111,7 @@ func apply_level_data(data := "") -> void:
 		else:
 			values.append(i)
 	level.theme = Level.THEME_IDXS[values[0]]
+	Global.theme_on_hold = true
 	Global.level_theme = level.theme
 	level.theme_time = ["Day", "Night"][values[1]]
 	Global.theme_time = level.theme_time
@@ -129,6 +130,7 @@ func apply_level_data(data := "") -> void:
 		%TimeLimit.value = values[6]
 		%SubLevelID.selected = editor.sub_level_id
 	ResourceSetterNew.clear_cache()
+	Global.theme_on_hold = false
 	Global.update_theme()
 
 func apply_bg_data(data := "") -> void:

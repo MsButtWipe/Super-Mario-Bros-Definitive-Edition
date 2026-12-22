@@ -146,7 +146,8 @@ func spawn_in_extra_players() -> void:
 	LocalMultiplayer.spawn_partners(self)
 
 func update_theme() -> void:
-	Global.update_theme()
+	Global.theme_override = ""
+	Global.time_override = ""
 	if auto_set_theme:
 		if Global.CAMPAIGNS.has(Global.current_campaign) == false and first_load:
 			Global.current_campaign = "SMB1"
@@ -164,8 +165,11 @@ func update_theme() -> void:
 		campaign = Global.current_campaign
 		ResourceSetterNew.clear_cache()
 	Global.current_campaign = campaign
+	Global.theme_on_hold = true
 	Global.level_theme = theme
 	Global.theme_time = theme_time
+	Global.theme_on_hold = false
+	Global.update_theme()
 	TitleScreen.last_theme = theme
 	if get_node_or_null("LevelBG") != null:
 		$LevelBG.update_visuals()

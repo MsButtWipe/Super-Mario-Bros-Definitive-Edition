@@ -42,6 +42,8 @@ func _input(event: InputEvent) -> void:
 	if options.menus == 0 and not is_touch:
 		return
 	if event is InputEventMouseMotion:
+		for menu in open_menus(["SettingsMenu"]):
+			menu.pointed_at_header = is_under(menu.get_node("%Category").get_parent(), event.position)
 		if dragged_slider != null:
 			set_slider(dragged_slider, event.position)
 		elif options.hover == 1 or is_touch:

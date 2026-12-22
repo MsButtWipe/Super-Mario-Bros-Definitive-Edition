@@ -8,6 +8,7 @@ signal fnt_file_downloaded(text: String)
 var downloaded_fnt_text := []
 
 signal pack_created
+signal progressed(title: String)
 
 const base_info_json := {
 	"name": "New Pack",
@@ -20,15 +21,39 @@ const base_info_json := {
 const disallowed_files := ["bgm","ctex","json", "fnt", "svg", "txt"]
 const extention_blacklist := ["txt"]
 
+## How long to work before letting the game draw again, in milliseconds.
+const WORK_TIME := 8
+
+var working := false
+
 func create_template() -> void:
+	if working:
+		return
+	working = true
+	files.clear()
+	directories.clear()
 	await get_tree().process_frame
+	var started := Time.get_ticks_msec()
+	# Turning a picture into a file is the slowest part, so other threads do that.
+	var saving: Array[int] = []
 	
 	get_directories("res://Assets", files, directories)
 	for i in directories:
 		DirAccess.make_dir_recursive_absolute(i.replace("res://Assets", Global.config_path.path_join("resource_packs/new_pack")))
+	# Imported files are listed twice, once for their .import file.
+	var unique := {}
 	for i in files:
+		unique[i] = true
+	files.assign(unique.keys())
+	var done := 0
+	for i in files:
+		done += 1
 		if i.get_extension() in extention_blacklist:
 			continue
+		if Time.get_ticks_msec() - started > WORK_TIME:
+			progressed.emit("%s %d%%" % [tr("RESOURCE_PACK_CREATING"), done * 100 / files.size()])
+			await get_tree().process_frame
+			started = Time.get_ticks_msec()
 		var destination = i
 		if destination.contains("res://"):
 			destination = i.replace("res://Assets", Global.config_path.path_join("resource_packs/new_pack"))
@@ -40,7 +65,6 @@ func create_template() -> void:
 			var fnt_file = FileAccess.open(i.replace(".fnt", ".txt"), FileAccess.READ)
 			print(fnt_file)
 			data = fnt_file.get_buffer(fnt_file.get_length())
-			print(data)
 		elif i.ends_with("/ScoreFont.png"):
 			# For some reason, Godot's BMFont importer REALLY
 			# doesn't like ScoreFont when the PNG is saved at runtime
@@ -54,7 +78,7 @@ func create_template() -> void:
 				if OS.is_debug_build(): print("texture:" + i)
 				var image: Image = resource.get_image()
 				image.convert(Image.FORMAT_RGBA8)
-				data = image.save_png_to_buffer()
+				saving.append(WorkerThreadPool.add_task(func(): image.save_png(destination)))
 			elif resource is AudioStream:
 				match i.get_extension():
 					"mp3":
@@ -86,6 +110,11 @@ func create_template() -> void:
 			if OS.is_debug_build(): print("saving error: " + error_string(new_file.get_error()))
 			new_file.close()
 	
+	for task in saving:
+		while not WorkerThreadPool.is_task_completed(task):
+			await get_tree().process_frame
+		WorkerThreadPool.wait_for_task_completion(task)
+	working = false
 	var pack_info_path = Global.config_path.path_join("resource_packs/new_pack/pack_info.json")
 	DirAccess.make_dir_recursive_absolute(pack_info_path.get_base_dir())
 	JSONParser.save_to_file(base_info_json, pack_info_path)
