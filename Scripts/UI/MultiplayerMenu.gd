@@ -1,6 +1,6 @@
 class_name MultiplayerMenu
 extends Control
-## Chooses how to play together, then who holds which keyboard side or controller.
+## Asks for Local or Online and how to play together, then who holds which keyboard side or controller.
 
 signal closed
 signal ready_to_play
@@ -20,6 +20,8 @@ var mode := LocalMultiplayer.Mode.TURNS
 var devices: Array[String] = []
 var opened_on_frame := -1
 
+var place := MultiplayerPlace.new()
+var page: CenterContainer
 var title: Label
 var note: Label
 var list: VBoxContainer
@@ -27,14 +29,14 @@ var rows: Array[Label] = []
 
 func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_STOP
-	var center := CenterContainer.new()
-	center.set_anchors_preset(Control.PRESET_FULL_RECT)
-	center.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	add_child(center)
+	page = CenterContainer.new()
+	page.set_anchors_preset(Control.PRESET_FULL_RECT)
+	page.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(page)
 	var panel := PanelContainer.new()
 	panel.add_theme_stylebox_override("panel", PANEL)
 	panel.custom_minimum_size.x = 240
-	center.add_child(panel)
+	page.add_child(panel)
 	var column := VBoxContainer.new()
 	column.add_theme_constant_override("separation", 6)
 	panel.add_child(column)
@@ -47,6 +49,9 @@ func _ready() -> void:
 	note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	note.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	note.modulate = DIM_COLOUR
+	add_child(place)
+	place.local_chosen.connect(show_modes)
+	place.closed.connect(close)
 	hide()
 
 func make_label(parent: Control) -> Label:
@@ -59,13 +64,18 @@ func make_label(parent: Control) -> Label:
 
 func open() -> void:
 	show()
-	show_modes()
+	show_place()
 
 func close() -> void:
 	hide()
 	closed.emit()
 
+func show_place() -> void:
+	page.hide()
+	place.open()
+
 func show_modes() -> void:
+	page.show()
 	joining = false
 	devices.clear()
 	build(MODES.size() + 1)
@@ -135,7 +145,7 @@ func device_name(device: String) -> String:
 
 func _process(_delta: float) -> void:
 	# The press that opened this page shouldn't also choose something.
-	if not visible or Engine.get_process_frames() <= opened_on_frame + 1:
+	if not visible or place.visible or Engine.get_process_frames() <= opened_on_frame + 1:
 		return
 	var direction := int(Global.multibind_action_just_pressed("ui_down")) - int(Global.multibind_action_just_pressed("ui_up"))
 	if direction != 0:
@@ -152,7 +162,7 @@ func _process(_delta: float) -> void:
 
 func go_back() -> void:
 	if not joining:
-		close()
+		show_place()
 	elif devices.is_empty():
 		show_modes()
 	else:
@@ -161,7 +171,7 @@ func go_back() -> void:
 
 ## While joining, the jump buttons add players instead of pressing the selected entry.
 func _input(event: InputEvent) -> void:
-	if not visible or not joining or not event.is_pressed() or event.is_echo() or Engine.get_process_frames() <= opened_on_frame + 1:
+	if not visible or place.visible or not joining or not event.is_pressed() or event.is_echo() or Engine.get_process_frames() <= opened_on_frame + 1:
 		return
 	if event.is_action("ui_back"):
 		return
@@ -212,7 +222,7 @@ func activate_row(index: int) -> void:
 		if joining:
 			show_modes()
 		else:
-			close()
+			show_place()
 	elif not joining:
 		show_joining()
 	elif can_select(index):

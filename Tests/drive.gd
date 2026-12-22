@@ -114,6 +114,15 @@ func run() -> void:
 						click.pressed = pressed
 						get_viewport().push_input(click, true)
 					await get_tree().create_timer(0.3).timeout
+				"pad":
+					# pad:0 presses a button of the first controller
+					for pressed in [true, false]:
+						var button := InputEventJoypadButton.new()
+						button.button_index = int(parts[1]) as JoyButton
+						button.set_meta("test", true)
+						button.pressed = pressed
+						Input.parse_input_event(button)
+						await get_tree().create_timer(0.15).timeout
 				"hold": send(parts[1], true)
 				"release": send(parts[1], false)
 				"shot":
@@ -137,7 +146,7 @@ func send(action: String, pressed: bool) -> void:
 
 func _input(event: InputEvent) -> void:
 	# A real controller that someone is playing with must not steer the test.
-	if event is InputEventJoypadButton or event is InputEventJoypadMotion:
+	if not event.has_meta("test") and (event is InputEventJoypadButton or event is InputEventJoypadMotion):
 		get_viewport().set_input_as_handled()
 	elif event.is_pressed() and event.is_action_type():
 		print("%d input: %s" % [Time.get_ticks_msec(), event.as_text()])
