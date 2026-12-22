@@ -61,6 +61,7 @@ func _ready() -> void:
 	setup_account()
 	setup_updates()
 	setup_multiplayer()
+	TouchMenuLayout.add_to_title(self)
 
 func setup_multiplayer() -> void:
 	LocalMultiplayer.stop()
@@ -185,7 +186,8 @@ func play_bgm() -> void:
 func _process(_delta: float) -> void:
 	Global.can_time_tick = false
 	AccountManager.can_replace_progress = %Options1.active or %Extras.active or account_menu.visible
-	cursor.global_position = active_options.options[active_options.selected_index].global_position - Vector2(8, -4)
+	var entry := active_options.options[active_options.selected_index]
+	cursor.global_position = entry.global_position + Vector2(-10 if entry.size.y > 20 else -8, roundf(entry.size.y / 2) - 4)
 	$BGM.stream_paused = Settings.file.audio.menu_bgm == 0
 	if $BGM.is_playing() == false and Settings.file.audio.menu_bgm == 1 and has_achievements_to_unlock == false:
 		$BGM.play()

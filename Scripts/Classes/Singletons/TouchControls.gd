@@ -3,6 +3,7 @@ extends CanvasLayer
 ## rebound buttons work the same way. Run with "-- --touch" to try them on a computer.
 
 const DPAD := "dpad"
+const BACK := "back"
 ## Joypad buttons sent by each on-screen button.
 const BUTTONS := {
 	"A": JOY_BUTTON_A,
@@ -41,6 +42,8 @@ var pad := Control.new()
 var menu_open := false
 ## The Touch settings are open.
 var preview := false
+## For menus whose entries are big buttons: 1 only shows a way back, 0 shows nothing, -1 is as usual.
+var menu_back := -1
 ## The player is dragging the buttons to new places.
 var editing := false
 var idle := 0.0
@@ -78,12 +81,18 @@ func update_visibility() -> void:
 		wanted = false
 	elif options.show == 1 and not editing and not Input.get_connected_joypads().is_empty():
 		wanted = false
-	elif options.menus == 0 and not (in_level() or preview or editing):
+	elif options.menus == 0 and not (in_level() or preview or editing or menu_back == 1):
 		wanted = false
 	if not wanted and visible:
 		release_all()
 	visible = wanted
 	set_process_input(wanted)
+
+func set_menu_back(value: int) -> void:
+	if menu_back != value:
+		release_all()
+		menu_back = value
+		pad.queue_redraw()
 
 func set_option(value: int, key: String) -> void:
 	options[key] = value
@@ -163,11 +172,21 @@ func centre_of(control: String) -> Vector2:
 		"A": at = Vector2(area.x - 8 - 18 * size, area.y - 34 - 18 * size)
 		"B": at = Vector2(area.x - 8 - 56 * size, area.y - 14 - 18 * size)
 		"chat": at.x -= 26 * size
+		BACK:
+			at = Vector2(26, area.y - 26)
+			if options.menu_side == TouchMenuLayout.Side.LEFT:
+				at.x = area.x - at.x
+			return at
 	at += options.moved.get(control, Vector2.ZERO)
 	if options.side == 1:
 		at.x = area.x - at.x
 	var edge := Vector2.ONE * radius_of(control)
 	return at.clamp(edge, (area - edge).max(edge))
+
+func shown_controls() -> Array:
+	if menu_back >= 0 and not editing:
+		return [BACK] if menu_back == 1 else []
+	return [DPAD] + shown_buttons()
 
 ## The chat button is only there while playing online.
 func shown_buttons() -> Array:
@@ -182,13 +201,15 @@ func shown_buttons() -> Array:
 		return true)
 
 func radius_of(control: String) -> float:
+	if control == BACK:
+		return 16.0
 	return {DPAD: DPAD_RADIUS, "A": 18.0, "B": 18.0}.get(control, 9.0) * scale_of(control)
 
 ## The nearest control within reach, as large touch areas can overlap.
 func control_at(point: Vector2) -> String:
 	var found := ""
 	var nearest: float = REACHES[options.reach]
-	for control in [DPAD] + shown_buttons():
+	for control in shown_controls():
 		var distance := point.distance_to(centre_of(control)) / radius_of(control)
 		if distance <= nearest:
 			nearest = distance
@@ -234,6 +255,9 @@ func press_control(finger: int, control: String, point: Vector2) -> void:
 		if options.movement == Movement.FLOATING and in_level():
 			floating_centre = point
 		set_directions(point)
+		return
+	if control == BACK:
+		tap_action("ui_back")
 		return
 	if control == "B" and in_level():
 		run_switched = not run_switched
@@ -289,7 +313,7 @@ func release_finger(finger: int) -> void:
 	if control == DPAD:
 		set_directions(centre_of(DPAD))
 		floating_centre = Vector2.ZERO
-	else:
+	elif control != BACK:
 		send_button(control, false)
 
 func release_all() -> void:
@@ -373,6 +397,13 @@ func draw_controls() -> void:
 	elif options.look == Look.OUTLINE:
 		fill = Color.TRANSPARENT
 	var held := fingers.values()
+	if menu_back >= 0 and not editing:
+		if menu_back == 1:
+			var at := centre_of(BACK)
+			pad.draw_circle(at, radius_of(BACK), held_fill if held.has(BACK) else fill)
+			pad.draw_arc(at, radius_of(BACK), 0, TAU, 24, line, 1)
+			pad.draw_colored_polygon([at + Vector2(-8, 0), at + Vector2(4, -7), at + Vector2(4, 7)], mark)
+		return
 	var centre := centre_of(DPAD)
 	var size := scale_of(DPAD)
 	pad.draw_circle(centre, radius_of(DPAD), fill)

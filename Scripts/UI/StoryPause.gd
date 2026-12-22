@@ -17,10 +17,13 @@ signal option_4_selected
 
 signal closed
 
+func _ready() -> void:
+	TouchMenuLayout.add_to_pause(self)
+
 func _process(_delta: float) -> void:
 	if active:
 		handle_inputs()
-	cursor.global_position.y = options[selected_index].global_position.y + 4
+	cursor.global_position.y = options[selected_index].global_position.y + roundf(options[selected_index].size.y / 2) - 4
 	cursor.global_position.x = options[selected_index].global_position.x - 10
 
 func handle_inputs() -> void:

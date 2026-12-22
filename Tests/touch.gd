@@ -204,7 +204,7 @@ func _ready() -> void:
 	await frames()
 	var list: Node = menu.current_container
 	check("there is a Touch section with every option", list.options.size() == TouchSettings.OPTIONS.size() + 1)
-	var row := MenuMouse.area_of(list.options[6]).get_center()
+	var row := MenuMouse.area_of(list.options[TouchSettings.OPTIONS.keys().find("swap")]).get_center()
 	await finger(row, true)
 	await finger(row + Vector2(0, -60))
 	await finger(row + Vector2(0, -60), false)
@@ -214,12 +214,33 @@ func _ready() -> void:
 	await finger(row + Vector2(0, 200))
 	await finger(row + Vector2(0, 200), false)
 	check("and back up", list.scroll_container.scroll_vertical == 0)
-	var arrow := MenuMouse.area_of(list.options[6].get_node("%RightArrow")).get_center()
+	var arrow := MenuMouse.area_of(list.options[TouchSettings.OPTIONS.keys().find("swap")].get_node("%RightArrow")).get_center()
 	await finger(arrow, true)
 	check("a tap waits for the finger to lift", Settings.file.touch.swap == 0)
 	await finger(arrow, false)
 	check("then changes the row", Settings.file.touch.swap == 1)
 	menu.queue_free()
+	await frames()
+
+	# Big buttons in menus.
+	await set_options()
+	t.set_menu_back(1)
+	check("beside big buttons there is only a way back", t.shown_controls() == [t.BACK] and t.control_at(t.centre_of(t.BACK)) == t.BACK)
+	var on_left: bool = t.centre_of(t.BACK).x < t.pad.size.x / 2
+	await set_options({"menu_side": 2})
+	check("away from the buttons", on_left and t.centre_of(t.BACK).x > t.pad.size.x / 2)
+	t.set_menu_back(0)
+	check("the first menu has no way back", t.shown_controls().is_empty())
+	t.set_menu_back(-1)
+	await set_options()
+	var pause: Control = load("res://Scenes/Prefabs/UI/BasePauseMenu.tscn").instantiate()
+	add_child(pause)
+	await frames()
+	check("the pause menu has big buttons", pause.options[0].size.y >= 24 and pause.options[0].size.x >= 100)
+	await set_options({"menu_side": 0})
+	await frames()
+	check("and goes back to normal", pause.options[0].size.y < 24 and not pause.options[0].has_theme_stylebox_override("normal"))
+	pause.queue_free()
 	await frames()
 
 	Settings.file.touch.look = 2

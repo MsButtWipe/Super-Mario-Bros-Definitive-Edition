@@ -91,6 +91,7 @@ var file := {
 	{
 		"show": 1,
 		"menus": 1,
+		"menu_side": 1,
 		"movement": 0,
 		"move_size": 2,
 		"dead_zone": 1,
