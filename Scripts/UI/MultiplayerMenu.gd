@@ -14,14 +14,17 @@ const MODES := {
 	"MENU_MULTIPLAYER_VS": LocalMultiplayer.Mode.VS,
 }
 
+const PLACES := ["MENU_MULTIPLAYER_LOCAL", "MENU_MULTIPLAYER_ONLINE"]
+const LOCAL := 0
+const REFUSED_COLOUR := Color("ff7a6b")
+
+var choosing_place := false
 var joining := false
 var selected_index := 0
 var mode := LocalMultiplayer.Mode.TURNS
 var devices: Array[String] = []
 var opened_on_frame := -1
 
-var place := MultiplayerPlace.new()
-var page: CenterContainer
 var title: Label
 var note: Label
 var list: VBoxContainer
@@ -29,14 +32,14 @@ var rows: Array[Label] = []
 
 func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_STOP
-	page = CenterContainer.new()
-	page.set_anchors_preset(Control.PRESET_FULL_RECT)
-	page.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	add_child(page)
+	var center := CenterContainer.new()
+	center.set_anchors_preset(Control.PRESET_FULL_RECT)
+	center.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(center)
 	var panel := PanelContainer.new()
 	panel.add_theme_stylebox_override("panel", PANEL)
 	panel.custom_minimum_size.x = 240
-	page.add_child(panel)
+	center.add_child(panel)
 	var column := VBoxContainer.new()
 	column.add_theme_constant_override("separation", 6)
 	panel.add_child(column)
@@ -49,9 +52,6 @@ func _ready() -> void:
 	note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	note.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	note.modulate = DIM_COLOUR
-	add_child(place)
-	place.local_chosen.connect(show_modes)
-	place.closed.connect(close)
 	hide()
 
 func make_label(parent: Control) -> Label:
@@ -71,11 +71,12 @@ func close() -> void:
 	closed.emit()
 
 func show_place() -> void:
-	page.hide()
-	place.open()
+	choosing_place = true
+	joining = false
+	build(PLACES.size() + 1)
 
 func show_modes() -> void:
-	page.show()
+	choosing_place = false
 	joining = false
 	devices.clear()
 	build(MODES.size() + 1)
@@ -102,6 +103,10 @@ func build(row_count: int) -> void:
 		rows.append(label)
 	refresh()
 
+## The entries above Back, except while joining.
+func entries() -> Array:
+	return PLACES if choosing_place else MODES.keys()
+
 func can_select(index: int) -> bool:
 	if not joining:
 		return true
@@ -114,7 +119,7 @@ func refresh() -> void:
 		if i == rows.size() - 1:
 			text = tr("MENU_ACCOUNT_BACK")
 		elif not joining:
-			text = tr(MODES.keys()[i])
+			text = tr(entries()[i])
 		elif i == LocalMultiplayer.MAX_PLAYERS:
 			text = tr("MENU_MULTIPLAYER_START")
 		else:
@@ -125,12 +130,13 @@ func refresh() -> void:
 			rows[i].modulate = LocalMultiplayer.COLOURS[i].lightened(0.4) if i < devices.size() else DIM_COLOUR
 		elif not can_select(i):
 			rows[i].modulate = DIM_COLOUR
+	note.modulate = DIM_COLOUR
 	if joining:
 		note.text = tr("MENU_MULTIPLAYER_JOIN_NOTE").replace("{KEY}", second_jump_key())
 		if mode == LocalMultiplayer.Mode.TURNS:
 			note.text += " " + tr("MENU_MULTIPLAYER_SHARE_NOTE")
 	else:
-		note.text = tr(MODES.keys()[selected_index] + "_NOTE") if selected_index < MODES.size() else ""
+		note.text = tr(entries()[selected_index] + "_NOTE") if selected_index < entries().size() else ""
 
 func second_jump_key() -> String:
 	return OS.get_keycode_string(LocalMultiplayer.KEY_SETS[LocalMultiplayer.second_key_set()]["jump"])
@@ -145,7 +151,7 @@ func device_name(device: String) -> String:
 
 func _process(_delta: float) -> void:
 	# The press that opened this page shouldn't also choose something.
-	if not visible or place.visible or Engine.get_process_frames() <= opened_on_frame + 1:
+	if not visible or Engine.get_process_frames() <= opened_on_frame + 1:
 		return
 	var direction := int(Global.multibind_action_just_pressed("ui_down")) - int(Global.multibind_action_just_pressed("ui_up"))
 	if direction != 0:
@@ -161,7 +167,9 @@ func _process(_delta: float) -> void:
 		activate_row(selected_index)
 
 func go_back() -> void:
-	if not joining:
+	if choosing_place:
+		close()
+	elif not joining:
 		show_place()
 	elif devices.is_empty():
 		show_modes()
@@ -171,7 +179,7 @@ func go_back() -> void:
 
 ## While joining, the jump buttons add players instead of pressing the selected entry.
 func _input(event: InputEvent) -> void:
-	if not visible or place.visible or not joining or not event.is_pressed() or event.is_echo() or Engine.get_process_frames() <= opened_on_frame + 1:
+	if not visible or not joining or not event.is_pressed() or event.is_echo() or Engine.get_process_frames() <= opened_on_frame + 1:
 		return
 	if event.is_action("ui_back"):
 		return
@@ -222,7 +230,13 @@ func activate_row(index: int) -> void:
 		if joining:
 			show_modes()
 		else:
-			show_place()
+			go_back()
+	elif choosing_place:
+		if index == LOCAL:
+			show_modes()
+		else:
+			AudioManager.play_global_sfx("bump")
+			note.modulate = REFUSED_COLOUR
 	elif not joining:
 		show_joining()
 	elif can_select(index):
