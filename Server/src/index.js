@@ -7,6 +7,7 @@ const MAX_SAVE_BYTES = 1_000_000;
 const MAX_SMALL_BYTES = 4_096;
 const USERNAME = /^[A-Za-z0-9_-]{3,16}$/;
 const KEY = /^[0-9a-f]{64}$/;
+const DRIVE_SCOPE = "https://www.googleapis.com/auth/drive.file"; // only files that the games made themselves
 const BOARD = /^[A-Za-z0-9_-]{1,32}$/;
 // A new game only has to be added here.
 const GAMES = new Set(["smb", "smb2", "smb3", "sml", "sml2", "jungle", "fiesta", "rayman2", "adventures", "mini", "ctr", "ctre", "ctrtt"]);
@@ -119,6 +120,81 @@ async function requireAccount(request, env) {
   return { account, tokenHash };
 }
 
+// --- The player's own Google Drive ---
+// The server only keeps Google's permission, encrypted. The games talk to the drive directly: game files never come here.
+
+const toBase64 = (bytes) => btoa(String.fromCharCode(...new Uint8Array(bytes)));
+const fromBase64 = (text) => Uint8Array.from(atob(text), (c) => c.charCodeAt(0));
+
+async function driveKey(env) {
+  const bytes = (await mac(env, "drive-permission-key")).match(/../g).map((pair) => parseInt(pair, 16));
+  return crypto.subtle.importKey("raw", new Uint8Array(bytes), "AES-GCM", false, ["encrypt", "decrypt"]);
+}
+
+// Tied to its account, so a permission copied to another account's row can't be read.
+async function encryptPermission(env, accountId, text) {
+  const iv = crypto.getRandomValues(new Uint8Array(12));
+  const additionalData = new TextEncoder().encode(accountId);
+  const sealed = await crypto.subtle.encrypt({ name: "AES-GCM", iv, additionalData }, await driveKey(env), new TextEncoder().encode(text));
+  return `${toBase64(iv)}.${toBase64(sealed)}`;
+}
+
+async function decryptPermission(env, accountId, stored) {
+  const [iv, sealed] = stored.split(".").map(fromBase64);
+  const additionalData = new TextEncoder().encode(accountId);
+  return new TextDecoder().decode(await crypto.subtle.decrypt({ name: "AES-GCM", iv, additionalData }, await driveKey(env), sealed));
+}
+
+async function askGoogle(env, path, fields) {
+  try {
+    const response = await fetch((env.GOOGLE_OAUTH ?? "https://oauth2.googleapis.com") + path, { method: "POST", body: new URLSearchParams(fields) });
+    return { ok: response.ok, ...(await response.json().catch(() => ({}))) };
+  } catch {
+    return { ok: false };
+  }
+}
+
+const googleClient = (env) => ({ client_id: env.GOOGLE_CLIENT_ID, client_secret: env.GOOGLE_CLIENT_SECRET });
+const driveReady = (env) => Boolean(env.GOOGLE_CLIENT_ID && env.GOOGLE_CLIENT_SECRET);
+const callbackAddress = (request) => new URL("/v1/drive/callback", request.url).href;
+
+const isDriveLinked = async (env, accountId) =>
+  Boolean(await env.DB.prepare("SELECT 1 AS linked FROM drive_links WHERE account_id = ?").bind(accountId).first());
+
+async function unlinkDrive(env, accountId) {
+  const link = await env.DB.prepare("DELETE FROM drive_links WHERE account_id = ? RETURNING permission").bind(accountId).first();
+  await env.DB.prepare("DELETE FROM drive_requests WHERE account_id = ?").bind(accountId).run();
+  // Google forgets the permission too. The link is gone from here even if Google can't be reached.
+  if (link) await askGoogle(env, "/revoke", { token: await decryptPermission(env, accountId, link.permission).catch(() => "") });
+}
+
+const escapeHtml = (text) => String(text).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
+
+function page(status, title, text, button = null) {
+  const link = button ? `<p><a href="${escapeHtml(button.url)}">${escapeHtml(button.text)}</a></p>` : "";
+  return new Response(`<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width">
+<title>Butt Wipe Accounts</title><style>body{font:18px/1.5 system-ui,sans-serif;max-width:32em;margin:15vh auto;padding:0 1em;background:#181425;color:#fff}
+a{display:inline-block;background:#e43b44;color:#fff;padding:.6em 1.2em;border-radius:.4em;text-decoration:none}</style>
+<h1>${escapeHtml(title)}</h1><p>${escapeHtml(text)}</p>${link}</html>`, {
+    status,
+    headers: {
+      "content-type": "text/html; charset=utf-8", "cache-control": "no-store", "referrer-policy": "no-referrer", "x-frame-options": "DENY",
+      "content-security-policy": "default-src 'none'; style-src 'unsafe-inline'; frame-ancestors 'none'; base-uri 'none'",
+    },
+  });
+}
+
+async function importNote(env, account, game) {
+  const note = await env.DB.prepare("SELECT 1 AS imported FROM imports WHERE account_id = ? AND game = ?").bind(account.id, game).first();
+  return {
+    imported: Boolean(note),
+    drive_available: driveReady(env),
+    drive_linked: await isDriveLinked(env, account.id),
+    // The same on each of the player's devices, so they can recognise each other on the same Wi-Fi. A new password changes it.
+    pair_key: await mac(env, "pair", account.id, account.salt, game),
+  };
+}
+
 // Everything one game keeps in an account: /v1/games/<game>/...
 const gameRoutes = {
   async "GET save"(request, env, game) {
@@ -145,6 +221,19 @@ const gameRoutes = {
     const saved = await statement.first();
     if (!saved) throw new ApiError(409, "newer_save");
     return reply(200, { revision: saved.revision });
+  },
+
+  // Whether the player has imported their own copy of the game on any device. Only this note, never the copy.
+  async "GET import"(request, env, game) {
+    const { account } = await requireAccount(request, env);
+    return reply(200, await importNote(env, account, game));
+  },
+
+  async "POST import"(request, env, game) {
+    const { account } = await requireAccount(request, env);
+    await env.DB.prepare("INSERT INTO imports (account_id, game, imported_at) VALUES (?, ?, ?) ON CONFLICT DO NOTHING")
+      .bind(account.id, game, now()).run();
+    return reply(200, await importNote(env, account, game));
   },
 
   // Keeps the best run for each board: the highest score, then the shortest time.
@@ -259,6 +348,87 @@ const routes = {
     return reply(200, { username: account.username, games: results });
   },
 
+  async "GET /v1/drive"(request, env) {
+    const { account } = await requireAccount(request, env);
+    return reply(200, { available: driveReady(env), linked: await isDriveLinked(env, account.id) });
+  },
+
+  // Answers with a page for the game to open in the browser. It works once, for ten minutes.
+  async "POST /v1/drive/link"(request, env) {
+    const { account } = await requireAccount(request, env);
+    if (!driveReady(env)) throw new ApiError(503, "drive_unavailable");
+    await limit(env, "drive-link", account.id, 20, 3600);
+    const state = randomHex(32);
+    await env.DB.batch([
+      env.DB.prepare("DELETE FROM drive_requests WHERE account_id = ? OR expires_at <= ?").bind(account.id, now()),
+      env.DB.prepare("INSERT INTO drive_requests (state_hash, account_id, expires_at) VALUES (?, ?, ?)")
+        .bind(await mac(env, "drive-request", state), account.id, now() + 600),
+    ]);
+    return reply(200, { url: new URL(`/v1/drive/start?state=${state}`, request.url).href });
+  },
+
+  // Names the account first, so nobody links their drive to someone else's account by following a link.
+  async "GET /v1/drive/start"(request, env) {
+    const state = new URL(request.url).searchParams.get("state") ?? "";
+    const asked = await env.DB.prepare(
+      `SELECT username FROM drive_requests JOIN accounts ON accounts.id = drive_requests.account_id WHERE state_hash = ? AND expires_at > ?`,
+    ).bind(await mac(env, "drive-request", state), now()).first();
+    if (!asked) return page(410, "This link has expired", "Go back to the game and choose Link Google Drive again.");
+    const google = new URL(env.GOOGLE_SIGN_IN ?? "https://accounts.google.com/o/oauth2/v2/auth");
+    google.search = new URLSearchParams({
+      client_id: env.GOOGLE_CLIENT_ID, redirect_uri: callbackAddress(request), response_type: "code", scope: DRIVE_SCOPE,
+      access_type: "offline", prompt: "consent", state,
+    });
+    return page(200, `Link Google Drive to ${asked.username}?`,
+      `The account "${asked.username}" will be able to keep a copy of the player's own game import in your Google Drive. The games only see files they made themselves. Only continue if this is your account and you just asked for this in the game.`,
+      { url: google.href, text: "Continue to Google" });
+  },
+
+  async "GET /v1/drive/callback"(request, env) {
+    const answer = new URL(request.url).searchParams;
+    const asked = await env.DB.prepare("DELETE FROM drive_requests WHERE state_hash = ? AND expires_at > ? RETURNING account_id")
+      .bind(await mac(env, "drive-request", answer.get("state") ?? ""), now()).first();
+    if (!asked) return page(410, "This link has expired", "Go back to the game and choose Link Google Drive again.");
+    const again = "Nothing was linked. Go back to the game to try again.";
+    if (!answer.get("code")) return page(400, "Google Drive wasn't linked", again);
+    const granted = await askGoogle(env, "/token", {
+      ...googleClient(env), grant_type: "authorization_code", code: answer.get("code"), redirect_uri: callbackAddress(request),
+    });
+    if (!granted.ok || !granted.refresh_token || !String(granted.scope ?? "").split(" ").includes(DRIVE_SCOPE)) {
+      return page(400, "Google Drive wasn't linked", again);
+    }
+    await env.DB.prepare(
+      `INSERT INTO drive_links (account_id, permission, linked_at) VALUES (?, ?, ?)
+       ON CONFLICT(account_id) DO UPDATE SET permission = excluded.permission, linked_at = excluded.linked_at`,
+    ).bind(asked.account_id, await encryptPermission(env, asked.account_id, granted.refresh_token), now()).run();
+    return page(200, "Google Drive is linked", "You can close this page and go back to the game.");
+  },
+
+  // A pass for the game to use the drive directly. Google ends it after about an hour.
+  async "POST /v1/drive/token"(request, env) {
+    const { account } = await requireAccount(request, env);
+    if (!driveReady(env)) throw new ApiError(503, "drive_unavailable");
+    await limit(env, "drive-token", account.id, 60, 3600);
+    const link = await env.DB.prepare("SELECT permission FROM drive_links WHERE account_id = ?").bind(account.id).first();
+    if (!link) throw new ApiError(409, "drive_not_linked");
+    const pass = await askGoogle(env, "/token", {
+      ...googleClient(env), grant_type: "refresh_token", refresh_token: await decryptPermission(env, account.id, link.permission),
+    });
+    if (pass.error === "invalid_grant") {
+      // The player took the permission back at Google. A link made in the meantime stays.
+      await env.DB.prepare("DELETE FROM drive_links WHERE account_id = ? AND permission = ?").bind(account.id, link.permission).run();
+      throw new ApiError(409, "drive_not_linked");
+    }
+    if (!pass.ok || !pass.access_token) throw new ApiError(502, "drive_offline");
+    return reply(200, { access_token: pass.access_token, expires_in: pass.expires_in });
+  },
+
+  async "POST /v1/drive/unlink"(request, env) {
+    const { account } = await requireAccount(request, env);
+    await unlinkDrive(env, account.id);
+    return reply(204);
+  },
+
   // Versions from before other games joined only know this address.
   "GET /v1/save": (request, env) => gameRoutes["GET save"](request, env, "smb"),
   "PUT /v1/save": (request, env) => gameRoutes["PUT save"](request, env, "smb"),
@@ -271,7 +441,8 @@ const routes = {
       throw new ApiError(401, "wrong_login");
     }
     // The account's data in every game goes with it.
-    await env.DB.batch(["sessions", "game_saves", "scores", "achievements"].map((table) => env.DB.prepare(`DELETE FROM ${table} WHERE account_id = ?`).bind(account.id))
+    await unlinkDrive(env, account.id);
+    await env.DB.batch(["sessions", "game_saves", "scores", "achievements", "imports"].map((table) => env.DB.prepare(`DELETE FROM ${table} WHERE account_id = ?`).bind(account.id))
       .concat(env.DB.prepare("DELETE FROM accounts WHERE id = ?").bind(account.id)));
     return reply(204);
   },

@@ -44,3 +44,20 @@ CREATE TABLE IF NOT EXISTS attempts (
   count INTEGER NOT NULL,
   resets_at INTEGER NOT NULL
 );
+-- A note that the player has imported their own copy of a game. The copy itself is never stored here.
+CREATE TABLE IF NOT EXISTS imports (
+  account_id TEXT NOT NULL REFERENCES accounts(id) ON DELETE CASCADE,
+  game TEXT NOT NULL,
+  imported_at INTEGER NOT NULL,
+  PRIMARY KEY (account_id, game)
+);
+CREATE TABLE IF NOT EXISTS drive_links (
+  account_id TEXT PRIMARY KEY REFERENCES accounts(id) ON DELETE CASCADE,
+  permission TEXT NOT NULL, -- Google's refresh token, encrypted
+  linked_at INTEGER NOT NULL
+);
+CREATE TABLE IF NOT EXISTS drive_requests (
+  state_hash TEXT PRIMARY KEY,
+  account_id TEXT NOT NULL REFERENCES accounts(id) ON DELETE CASCADE,
+  expires_at INTEGER NOT NULL
+);

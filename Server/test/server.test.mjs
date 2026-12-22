@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import worker from "../src/index.js";
 import { makeEnv } from "./local.mjs";
+import { listen as listenAsGoogle, makeGoogle } from "./google.mjs";
 
 const key = (c) => c.repeat(64);
 function client(env = makeEnv(), ip = "1.1.1.1") {
@@ -146,4 +147,96 @@ test("bad requests are refused", async () => {
   assert.equal((await api("POST", "/login", null)).error, "bad_request");
   assert.equal((await api("GET", "/constructor")).error, "not_found");
   assert.equal((await api("PUT", "/save", { base_revision: 0, data: "x" }, "bad")).error, "signed_out");
+});
+
+test("the import note is kept per game, and only the note", async () => {
+  const env = makeEnv(), api = client(env);
+  const made = await api("POST", "/signup", { username: "rose", key: key("a") });
+  const other = await api("POST", "/signup", { username: "other", key: key("a") });
+  assert.equal((await api("GET", "/games/smb/import", null, made.token)).imported, false);
+  const noted = await api("POST", "/games/smb/import", { rom: "x" }, made.token);
+  assert.equal(noted.imported, true);
+  assert.match(noted.pair_key, /^[0-9a-f]{64}$/);
+  const again = await api("POST", "/login", { username: "rose", key: key("a") });
+  assert.deepEqual(await api("GET", "/games/smb/import", null, again.token), noted);
+  assert.equal((await api("GET", "/games/jungle/import", null, made.token)).imported, false);
+  assert.notEqual((await api("GET", "/games/smb/import", null, other.token)).pair_key, noted.pair_key);
+  assert.deepEqual(Object.keys(env.raw.prepare("SELECT * FROM imports").get()), ["account_id", "game", "imported_at"]);
+  const fixed = await api("POST", "/recover", { username: "rose", recovery_code: made.recovery_code, new_key: key("c") });
+  assert.notEqual((await api("GET", "/games/smb/import", null, fixed.token)).pair_key, noted.pair_key);
+  assert.equal((await api("GET", "/games/smb/import")).error, "signed_out");
+});
+
+async function withGoogle(run) {
+  const google = makeGoogle();
+  const server = await listenAsGoogle(0, google);
+  const address = `http://127.0.0.1:${server.address().port}`;
+  const env = makeEnv(":memory:", address), api = client(env);
+  const open = (url) => worker.fetch(new Request(url), env);
+  const agree = async (link) => {
+    const start = await (await open(link)).text();
+    const signIn = start.match(/href="([^"]+)"/)[1].replaceAll("&#38;", "&");
+    return { start, back: (await fetch(signIn, { redirect: "manual" })).headers.get("location") };
+  };
+  try { await run({ google, env, api, open, agree }); } finally { server.close(); }
+}
+
+test("Google Drive is linked once, used from any device, and can be unlinked", () => withGoogle(async ({ google, env, api, open, agree }) => {
+  const { token } = await api("POST", "/signup", { username: "rose", key: key("a") });
+  assert.equal((await api("POST", "/drive/token", null, token)).error, "drive_not_linked");
+  const { url } = await api("POST", "/drive/link", null, token);
+  const { start, back } = await agree(url);
+  assert.match(start, /Link Google Drive to rose\?/);
+  const done = await open(back);
+  assert.equal(done.status, 200);
+  assert.equal((await open(back)).status, 410); // works once
+  assert.equal((await open(url)).status, 410);
+  const [permission] = google.permissions;
+  const row = env.raw.prepare("SELECT * FROM drive_links").get();
+  assert.ok(!JSON.stringify(row).includes(permission) && !(await done.text()).includes(permission));
+
+  const phone = await api("POST", "/login", { username: "rose", key: key("a") });
+  assert.equal((await api("GET", "/games/smb/import", null, phone.token)).drive_linked, true);
+  const pass = await api("POST", "/drive/token", null, phone.token);
+  assert.ok(google.passes.has(pass.access_token));
+  assert.ok(!JSON.stringify(pass).includes(permission));
+
+  // A permission moved to another account's row is useless there.
+  const other = await api("POST", "/signup", { username: "other", key: key("a") });
+  env.raw.prepare("INSERT INTO drive_links SELECT id, ?, 1 FROM accounts WHERE username = 'other'").run(row.permission);
+  assert.equal((await api("POST", "/drive/token", null, other.token)).error, "server_error");
+
+  assert.equal((await api("POST", "/drive/unlink", null, phone.token)).status, 204);
+  assert.equal(google.permissions.size, 0);
+  assert.equal((await api("GET", "/drive", null, token)).linked, false);
+  assert.equal((await api("POST", "/drive/token", null, token)).error, "drive_not_linked");
+}));
+
+test("a permission taken back at Google, a refused one and a wider one all leave nothing linked", () => withGoogle(async ({ google, env, api, open, agree }) => {
+  const { token } = await api("POST", "/signup", { username: "rose", key: key("a") });
+  const link = async () => agree((await api("POST", "/drive/link", null, token)).url);
+  await open((await link()).back);
+  google.permissions.clear();
+  assert.equal((await api("POST", "/drive/token", null, token)).error, "drive_not_linked");
+  assert.equal((await api("GET", "/drive", null, token)).linked, false);
+  const { back } = await link();
+  assert.equal((await open(back.replace(/code=[^&]+/, "error=access_denied"))).status, 400);
+  google.scope = "openid";
+  assert.equal((await open((await link()).back)).status, 400);
+  assert.equal((await api("GET", "/drive", null, token)).linked, false);
+  google.permissions.clear();
+  google.scope = "https://www.googleapis.com/auth/drive.file";
+  await open((await link()).back);
+  google.permissions.add("someone else's");
+  assert.equal((await api("POST", "/delete-account", { key: key("a") }, token)).status, 204);
+  assert.deepEqual([...google.permissions], ["someone else's"]);
+  for (const table of ["imports", "drive_links", "drive_requests"]) assert.equal(env.raw.prepare(`SELECT count(*) n FROM ${table}`).get().n, 0);
+}));
+
+test("without a Google project, linking says so", async () => {
+  const env = makeEnv(), api = client(env);
+  delete env.GOOGLE_CLIENT_SECRET;
+  const { token } = await api("POST", "/signup", { username: "rose", key: key("a") });
+  assert.equal((await api("GET", "/drive", null, token)).available, false);
+  assert.equal((await api("POST", "/drive/link", null, token)).error, "drive_unavailable");
 });

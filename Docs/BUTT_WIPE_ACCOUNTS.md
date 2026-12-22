@@ -52,9 +52,15 @@ Everything is JSON. Errors look like `{"error": "wrong_login"}`.
 | `PUT /games/<game>/save` | `base_revision`, `data` | the new `revision` |
 | `POST /games/<game>/scores` | `board`, `score`, `time_ms` | `best`: whether it beat the player's own best |
 | `GET /games/<game>/scores?board=<board>` | | `scores`: the ten best, each with `username`, `score`, `time_ms` |
+| `GET /games/<game>/import` | | `imported`, `drive_available`, `drive_linked`, `pair_key` |
+| `POST /games/<game>/import` | | the same, after noting that the player has imported |
+| `GET /drive` | | `available`, `linked` |
+| `POST /drive/link` | | `url`, a page to open in the browser. It works once, for ten minutes |
+| `POST /drive/token` | | `access_token` for Google Drive, `expires_in` seconds |
+| `POST /drive/unlink` | | nothing |
 | `POST /games/<game>/achievements` | `ids`, up to 100 numbers from 0 to 999 | `ids`: everything unlocked. Send an empty list to only ask |
 
-Errors: `bad_username`, `username_taken`, `wrong_login`, `wrong_recovery`, `signed_out`, `newer_save`, `too_large`, `too_many_attempts` (with `retry_after` seconds), `bad_request`, `not_found`, `server_error`. A game adds `offline` when there is no answer.
+Errors: `bad_username`, `username_taken`, `wrong_login`, `wrong_recovery`, `signed_out`, `newer_save`, `too_large`, `drive_unavailable`, `drive_not_linked`, `drive_offline`, `too_many_attempts` (with `retry_after` seconds), `bad_request`, `not_found`, `server_error`. A game adds `offline` when there is no answer.
 
 ## Saves
 
@@ -63,6 +69,23 @@ Errors: `bad_username`, `username_taken`, `wrong_login`, `wrong_recovery`, `sign
 - When both the device and the account have new progress, ask the player which one to keep. Never choose for them.
 - Before replacing progress on the device, keep a backup of it. Only do it on the title screen, never during a level.
 - Check names inside a downloaded save before writing files, so nothing can land outside the save folder.
+
+## Bringing the import to another device
+
+For games where players import their own copy of the original. **Never send game files to the account server.** It only keeps a note that the player has imported. The files travel in one of two ways, and if neither works, the game asks for the player's own copy again.
+
+**Google Drive.** The player links it once, for all games. After that, signing in on a new device is enough.
+- To link: call `POST /drive/link`, open the `url` in the browser, and ask `GET /drive` every few seconds until it is linked.
+- To use it: call `POST /drive/token`, then talk to Google directly with the `access_token`. Never store that token or put it in a log.
+- Upload with `appProperties` set to `{"game": "<game>"}`, and find it again with `appProperties has { key='game' and value='<game>' } and trashed=false`. Players may rename or move the file.
+- Check a download like any other import before using it. It may be damaged, or replaced by the player.
+- The server keeps Google's permission encrypted, and it only covers files that the games made themselves (`drive.file`). Always offer Unlink Google Drive.
+
+**The same Wi-Fi.** `NearbyCopy.gd` here is ready to copy. The device with the import opens Other Devices, Send Over Wi-Fi, and the new one chooses Same Wi-Fi.
+- `pair_key` is the same on every device of the account and different for each game. A new password changes it. Keep it with the sign-in, never in a log.
+- Every message is encrypted and signed with it, so other people on the network can't read, fake or ask for anything.
+- Only listen while that screen is open. Otherwise firewalls and phones ask the player questions at odd moments.
+- Copy over UDP port 25566. Both sides ask every address of their own network, which works on phones too.
 
 ## Leaderboards and achievements
 

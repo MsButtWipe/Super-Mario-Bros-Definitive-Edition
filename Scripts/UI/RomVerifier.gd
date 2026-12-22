@@ -10,6 +10,11 @@ var args: PackedStringArray
 var rom_arg: String = ""
 @onready var file_dialog = $FileDialog
 
+var other_devices := Button.new()
+var import_menu := ImportMenu.new()
+var account_menu := AccountMenu.new()
+var verified_already := false
+
 func _ready() -> void:
 	args = OS.get_cmdline_args()
 	Global.get_node("GameHUD").hide()
@@ -37,11 +42,62 @@ func _ready() -> void:
 	get_window().files_dropped.connect(on_file_dropped)
 	file_dialog.canceled.connect(file_prompt_closed)
 	%SelectRom.pressed.connect(file_prompt_open)
+	setup_other_devices()
 	await get_tree().physics_frame
 
 	# Window setup
 	DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_WINDOWED)
 	DisplayServer.window_set_flag(DisplayServer.WINDOW_FLAG_BORDERLESS, false)
+
+## A second button, for players who already imported on another device.
+func setup_other_devices() -> void:
+	other_devices.text = tr("IMPORT_TITLE") + "..."
+	for side in [SIDE_LEFT, SIDE_TOP, SIDE_RIGHT, SIDE_BOTTOM]:
+		other_devices.set_anchor(side, %SelectRom.get_anchor(side), true)
+		other_devices.set_offset(side, %SelectRom.get_offset(side))
+	other_devices.offset_top += 26
+	other_devices.offset_bottom += 26
+	%DefaultText.add_child(other_devices)
+	# With two buttons, the accept button presses whichever is selected.
+	%SelectRom.shortcut = null
+	for button: Button in [%SelectRom, other_devices]:
+		button.add_theme_stylebox_override("focus", button.get_theme_stylebox("hover"))
+		button.mouse_entered.connect(button.grab_focus)
+	%SelectRom.grab_focus()
+	var layer := CanvasLayer.new()
+	add_child(layer)
+	for menu: FormMenu in [import_menu, account_menu]:
+		menu.set_anchors_preset(Control.PRESET_FULL_RECT)
+		layer.add_child(menu)
+	account_menu.only_sign_in = true
+	other_devices.pressed.connect(open_other_devices)
+	import_menu.account_chosen.connect(account_menu.open)
+	account_menu.closed.connect(import_menu.open)
+	import_menu.closed.connect(back_to_buttons)
+	import_menu.received.connect(copy_received)
+
+func open_other_devices() -> void:
+	set_buttons(false)
+	import_menu.open()
+
+func set_buttons(enabled: bool) -> void:
+	for button: Button in [%SelectRom, other_devices]:
+		button.disabled = not enabled
+		button.focus_mode = Control.FOCUS_ALL if enabled else Control.FOCUS_NONE
+
+func back_to_buttons() -> void:
+	# The press that closed the menu shouldn't also press a button, and the import may just have arrived.
+	await get_tree().process_frame
+	if not verified_already:
+		set_buttons(true)
+		other_devices.grab_focus()
+
+func copy_received(bytes: PackedByteArray, from_drive: bool) -> void:
+	if store_copy(bytes):
+		Global.rom_path = Global.ROM_PATH
+		verified(not from_drive)
+	else:
+		error()
 
 func find_local_rom(folder: String) -> String:
 	var dir := DirAccess.open(folder)
@@ -53,8 +109,10 @@ func find_local_rom(folder: String) -> String:
 	return ""
   
 func on_file_dropped(files: PackedStringArray) -> void:
+	if import_menu.visible or account_menu.visible or verified_already:
+		return
 	for file in files:
-		if handle_rom(file):
+		if handle_rom(file, true):
 			return
 	error()
 	
@@ -65,7 +123,10 @@ func file_prompt_open() -> void:
 func file_prompt_closed() -> void:
 	%SelectRom.disabled = false
 
-func handle_rom(path: String) -> bool:
+func file_chosen(path: String) -> void:
+	handle_rom(path, true)
+
+func handle_rom(path: String, by_player := false) -> bool:
 	file_prompt_closed()
 	if path.get_extension() in ["zip", "7z", "rar", "tar", "gz", "gzip", "bz2"]:
 		zip_error()
@@ -77,24 +138,33 @@ func handle_rom(path: String) -> bool:
 		return false
 	Global.rom_path = path
 	copy_rom(path)
-	verified()
+	verified(by_player)
 	return true
 
 func copy_rom(file_path: String) -> void:
 	# Read and written by hand, because files picked on Android are not plain paths.
-	var bytes := FileAccess.get_file_as_bytes(file_path)
+	store_copy(FileAccess.get_file_as_bytes(file_path))
+
+func store_copy(bytes: PackedByteArray) -> bool:
 	var copy := FileAccess.open(Global.ROM_PATH, FileAccess.WRITE)
-	if copy:
-		copy.store_buffer(bytes)
-		copy.close()
+	if not copy:
+		return false
+	var stored := copy.store_buffer(bytes)
+	copy.close()
+	return stored
 
 static func get_hash(file_path: String) -> String:
 	var file := FileAccess.open(file_path, FileAccess.READ)
 	if not file:
 		return ""
-	var file_bytes := file.get_buffer(40976)
-	var data := file_bytes.slice(16)
+	return hash_of(file.get_buffer(40976))
+
+static func hash_of(bytes: PackedByteArray) -> String:
+	var data := bytes.slice(16, 40976)
 	return Marshalls.raw_to_base64(data).sha256_text()
+
+static func is_valid_copy(bytes: PackedByteArray) -> bool:
+	return hash_of(bytes) in VALID_HASHES
 
 static func is_valid_rom(rom_path := "") -> bool:
 	return get_hash(rom_path) in VALID_HASHES
@@ -118,17 +188,33 @@ func extension_error() -> void:
 	%ZipError.hide()
 	$ErrorSFX.play()
 
-func verified() -> void:
+func verified(offer := false) -> void:
+	verified_already = true
 	$BGM.queue_free()
 	%DefaultText.queue_free()
 	%SuccessMSG.show()
 	$SuccessSFX.play()
 	await get_tree().create_timer(3, false).timeout
-	
+	if offer:
+		await offer_other_devices()
+
 	var target_scene := "res://Scenes/Levels/TitleScreen.tscn"
 	if not Global.rom_assets_exist:
 		target_scene = "res://Scenes/Levels/RomResourceGenerator.tscn"
 	Global.transition_to_scene(target_scene)
+
+## Asks once whether the player's other devices should be able to get this copy too.
+func offer_other_devices() -> void:
+	if AccountManager.is_signed_in():
+		await ImportTransfer.refresh()
+		if ImportTransfer.is_linked() or not ImportTransfer.can_link():
+			return
+	elif not AccountManager.is_available():
+		return
+	%SuccessMSG.hide()
+	import_menu.offering = true
+	import_menu.open()
+	await import_menu.closed
 
 func _exit_tree() -> void:
 	Global.get_node("GameHUD").show()

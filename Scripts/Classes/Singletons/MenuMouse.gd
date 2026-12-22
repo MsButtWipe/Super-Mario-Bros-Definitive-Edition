@@ -12,7 +12,7 @@ const CAROUSELS := ["CampaignSelect", "CharacterSelect"]
 ## Screens where a click anywhere continues.
 const CLICK_THROUGH := ["Credits", "Disclaimer"]
 ## Menus that take clicks on their entries themselves.
-const PANELS := ["AccountMenu", "MultiplayerMenu", "GameBananaMenu", "OnlineMenu", "OnlineChatBox", "UpdateMenu"]
+const PANELS := ["AccountMenu", "MultiplayerMenu", "GameBananaMenu", "OnlineMenu", "OnlineChatBox", "UpdateMenu", "ImportMenu"]
 const OTHERS := ["SettingsMenu", "AchievementMenu"]
 const SIDEWAYS := ["CampaignSelect", "CharacterSelect", "SaveDeletionWarning", "MarathonSelect", "BooSelect",
 	"QuestSelect", "WorldSelect", "LevelSelect", "CustomWorldSelect", "CustomLevelSelect"]

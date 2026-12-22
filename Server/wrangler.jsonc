@@ -13,5 +13,7 @@
     { "tag": "v1", "new_sqlite_classes": ["Room"] },
     { "tag": "v2", "deleted_classes": ["Room"] }
   ]
-  // Secret, set with "wrangler secret put PEPPER": a long random string mixed into every stored hash.
+  // Secrets, set with "wrangler secret put <name>":
+  // PEPPER: a long random string mixed into every stored hash. It also encrypts the Google Drive permissions.
+  // GOOGLE_CLIENT_SECRET: from the Google Cloud project that the games use for Google Drive.
 }

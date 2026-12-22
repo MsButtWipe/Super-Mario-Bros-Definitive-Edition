@@ -7,6 +7,7 @@ A fan-made edition of [Super Mario Bros. Remastered](https://github.com/JHDev200
 ## What it adds to Remastered
 
 - Three save slots, and optional accounts that sync each one
+- Your import on your other devices, through your own Google Drive or the same Wi-Fi
 - Local multiplayer: taking turns, co-op and VS
 - Online play by hosting a game and sharing a code
 - GameBanana inside the game: characters, resource packs, levels, level packs, music and more

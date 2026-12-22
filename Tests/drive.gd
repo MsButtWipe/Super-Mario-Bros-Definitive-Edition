@@ -11,6 +11,7 @@ func _ready() -> void:
 	# Otherwise the next scene change would free this node.
 	get_tree().current_scene = null
 	process_mode = Node.PROCESS_MODE_ALWAYS
+	ImportTransfer.browser = PretendBrowser.agree
 	run()
 
 func run() -> void:
@@ -63,6 +64,12 @@ func run() -> void:
 				"music":
 					var tune: AudioStreamPlayer = Global.current_level.get_node("BGM") if is_instance_valid(Global.current_level) else get_tree().current_scene.get_node("BGM")
 					print("MUSIC %s: %.1f s, playing=%s" % [parts[1], tune.get_playback_position(), tune.playing])
+				"without_import":
+					# As on a new device. Only ever run this with its own save folder.
+					DirAccess.remove_absolute(Global.ROM_PATH)
+					Global.check_for_rom()
+					DirAccess.remove_absolute(Global.ROM_PATH)
+					Global.rom_path = ""
 				"say": print("STEP %s at %d" % [parts[1], Time.get_ticks_msec()])
 				"cursor": print("CURSOR %s: mode=%d steering=%s" % [parts[1], Input.mouse_mode, MousePlay.steering])
 				"savecursor":

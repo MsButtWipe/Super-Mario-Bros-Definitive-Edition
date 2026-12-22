@@ -320,5 +320,5 @@ folder_creation_enabled = false
 favorites_enabled = false
 recent_list_enabled = false
 
-[connection signal="file_selected" from="FileDialog" to="." method="handle_rom"]
+[connection signal="file_selected" from="FileDialog" to="." method="file_chosen"]
 [connection signal="files_selected" from="FileDialog" to="." method="on_file_dropped"]

@@ -3,6 +3,8 @@ extends FormMenu
 ## Everything behind the title screen's Account button: signing up, logging in, setting a new
 ## password, and choosing between two different saves. Works with keyboard, controller, mouse and touch.
 
+signal devices_chosen
+
 const NAME_LENGTH := 16
 const PASSWORD_MIN := 8
 const PASSWORD_LENGTH := 64
@@ -10,6 +12,8 @@ const CODE_LENGTH := 40
 
 var recovery_code := ""
 var confirming := false
+## On the screen that asks for the import, this menu is only there to sign in.
+var only_sign_in := false
 
 func _ready() -> void:
 	super()
@@ -18,7 +22,7 @@ func _ready() -> void:
 
 func open() -> void:
 	super()
-	if AccountManager.is_signed_in() and AccountManager.conflict.is_empty():
+	if AccountManager.is_signed_in() and AccountManager.conflict.is_empty() and not only_sign_in:
 		AccountManager.sync()
 
 func close() -> void:
@@ -90,6 +94,7 @@ func build_page() -> void:
 			title.text = AccountManager.username().to_upper()
 			add_row("slot", next_slot)
 			add_row("MENU_ACCOUNT_SYNC", AccountManager.sync)
+			add_row("IMPORT_TITLE", choose_devices)
 			add_row("MENU_ACCOUNT_LOG_OUT", log_out)
 			add_row("MENU_ACCOUNT_DELETE", go_to.bind("delete"))
 			add_row("MENU_ACCOUNT_BACK", close)
@@ -220,9 +225,11 @@ func submit() -> void:
 	if answer.has("recovery_code"):
 		recovery_code = answer.recovery_code
 		go_to("code")
+	elif only_sign_in and AccountManager.is_signed_in():
+		close()
 	else:
 		go_to(home_page())
-	if AccountManager.is_signed_in():
+	if AccountManager.is_signed_in() and not only_sign_in:
 		AccountManager.sync()
 
 func copy_code() -> void:
@@ -232,7 +239,16 @@ func copy_code() -> void:
 
 func leave_code() -> void:
 	recovery_code = ""
+	if only_sign_in:
+		close()
+		return
 	go_to(home_page())
+
+func choose_devices() -> void:
+	if AccountManager.busy:
+		return
+	hide()
+	devices_chosen.emit()
 
 func log_out() -> void:
 	if AccountManager.busy:

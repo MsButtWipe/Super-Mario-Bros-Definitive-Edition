@@ -15,6 +15,7 @@ var has_achievements_to_unlock := false
 
 var account_button := AccountButton.new()
 var account_menu := AccountMenu.new()
+var import_menu := ImportMenu.new()
 var gamebanana_menu := GameBananaMenu.new()
 var update_menu := UpdateMenu.new()
 var update_entry: Label = null
@@ -110,6 +111,10 @@ func setup_account() -> void:
 	account_menu.set_anchors_preset(Control.PRESET_FULL_RECT)
 	$CanvasLayer.add_child(account_menu)
 	account_menu.closed.connect(%Extras.open)
+	import_menu.set_anchors_preset(Control.PRESET_FULL_RECT)
+	$CanvasLayer.add_child(import_menu)
+	account_menu.devices_chosen.connect(import_menu.open)
+	import_menu.closed.connect(account_menu.open)
 	var entry: Label = %Extras.options[0].duplicate()
 	entry.name = "GameBanana"
 	entry.text = "GameBanana"
@@ -125,6 +130,7 @@ func setup_account() -> void:
 	AccountManager.changed.connect(show_notices)
 	show_notices()
 	AccountManager.sync()
+	ImportTransfer.keep_up()
 
 func setup_updates() -> void:
 	update_entry = %Extras.options[0].duplicate()
