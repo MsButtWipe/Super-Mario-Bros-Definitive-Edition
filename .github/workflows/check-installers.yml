@@ -22,11 +22,14 @@ jobs:
           sudo apt-get install -y desktop-file-utils > /dev/null && desktop-file-validate "$HOME/.local/share/applications/smb-definitive-edition.desktop"
           timeout 60 "$D/Super Mario Bros Definitive Edition.x86_64" --headless --quit-after 300 2>&1 | tee log.txt
           ! grep "SCRIPT ERROR" log.txt
-      - name: Update a portable copy, and start it again
+      - name: Update a portable copy, and see it start again in a window
         run: |
-          sleep 3 & sh game.run --portable --dir "$PWD/port able" --relaunch $! > again.txt 2>&1 & G=$!
-          sleep 20; cat again.txt; pgrep -f "port able/Super Mario" || grep -i "display\|x11\|wayland" again.txt
-          pkill -f "port able/Super Mario" || true
+          sudo apt-get install -y xvfb libgl1-mesa-dri libglx-mesa0 > /dev/null
+          Xvfb :9 -screen 0 1280x1024x24 & export DISPLAY=:9
+          sleep 6 & sh game.run --portable --dir "$PWD/port able" --relaunch $! > again.txt 2>&1 &
+          for i in $(seq 40); do sleep 1; pgrep -f "port able/Super Mario Bros Definitive Edition.x86_64" && break; done
+          sleep 8; cat again.txt; pgrep -f "port able/Super Mario Bros Definitive Edition.x86_64"
+          pkill -f "port able/Super Mario"
       - name: Uninstall it
         run: |
           sh "$HOME/.local/share/smb-definitive-edition/uninstall.sh"
