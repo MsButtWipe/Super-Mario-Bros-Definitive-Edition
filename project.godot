@@ -27,7 +27,7 @@ boot_splash/use_filter=false
 config/icon="res://icon.png"
 config/quit_on_go_back=false
 use_discord=true
-account_server=""
+account_server="https://msbuttwipe.pages.dev"
 
 [audio]
 
@@ -48,6 +48,7 @@ GameBanana="*res://Scripts/Classes/Singletons/GameBananaManager.gd"
 SpeedrunHandler="*res://Scripts/Classes/Singletons/SpeedrunHandler.gd"
 AccountManager="*res://Scripts/Classes/Singletons/AccountManager.gd"
 TouchControls="*res://Scripts/Classes/Singletons/TouchControls.gd"
+MenuMouse="*res://Scripts/Classes/Singletons/MenuMouse.gd"
 
 [debug]
 

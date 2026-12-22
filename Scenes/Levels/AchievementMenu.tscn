@@ -109,7 +109,7 @@ script/source = "extends AchievementProgressCalculator
 func get_progress() -> int:
 	var p_amount := 0
 	var save = JSON.parse_string(FileAccess.open(SaveManager.save_path(\"SMBANN\"), FileAccess.READ).get_as_text())
-	for i in save[\"Ranks\"]:
+	for i in save.get(\"Ranks\", \"\"):
 		if i == \"P\":
 			p_amount += 1
 	print(p_amount)

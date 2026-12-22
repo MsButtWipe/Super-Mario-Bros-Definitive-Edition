@@ -5,8 +5,8 @@
   "compatibility_date": "2026-10-01",
   "observability": { "enabled": true, "traces": { "enabled": true } },
   "d1_databases": [
-    // Filled in when the database is created on Cloudflare.
-    { "binding": "DB", "database_name": "smb-definitive-accounts", "database_id": "" }
+
+    { "binding": "DB", "database_name": "smb-definitive-accounts", "database_id": "bac7d35e-e28b-4c61-aa93-66fc5a31bb50" }
   ]
   // Secret, set with "wrangler secret put PEPPER": a long random string mixed into every stored hash.
 }

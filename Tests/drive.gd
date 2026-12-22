@@ -44,6 +44,18 @@ func run() -> void:
 					key.pressed = true
 					Input.parse_input_event(key)
 					await get_tree().create_timer(0.2).timeout
+				"rclick", "wheel":
+					var wheel := InputEventMouseButton.new()
+					wheel.button_index = MOUSE_BUTTON_RIGHT if parts[0] == "rclick" else MOUSE_BUTTON_WHEEL_DOWN if parts[1] == "down" else MOUSE_BUTTON_WHEEL_UP
+					wheel.pressed = true
+					get_viewport().push_input(wheel, true)
+					await get_tree().create_timer(0.4).timeout
+				"point":
+					var target := parts[1].split_floats(",")
+					var hover := InputEventMouseMotion.new()
+					hover.position = Vector2(target[0], target[1])
+					get_viewport().push_input(hover, true)
+					await get_tree().create_timer(0.2).timeout
 				"click":
 					# In the game's own pixels, such as click:30,10
 					var point := parts[1].split_floats(",")

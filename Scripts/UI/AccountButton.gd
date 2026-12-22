@@ -1,6 +1,6 @@
 class_name AccountButton
 extends Label
-## The Extras menu's last entry. Shows "Account", or the account's name.
+## The Extras menu's last entry. Gets a "!" when the account needs a decision.
 
 signal pressed
 
@@ -14,7 +14,7 @@ func _ready() -> void:
 	refresh()
 
 func refresh() -> void:
-	text = AccountManager.username() if AccountManager.is_signed_in() else tr("MENU_ACCOUNT")
+	text = tr("MENU_ACCOUNT")
 	if not AccountManager.conflict.is_empty():
 		text += " !"
 

@@ -1,0 +1,242 @@
+extends Node
+## Mouse and finger control for the menus. Pointing at an entry selects it and clicking presses it,
+## by sending the same actions as a keyboard or controller, so each menu keeps its own rules.
+## Right click goes back and the wheel moves through a menu.
+
+## Menus whose entries are laid out so that pointing can select them, by script name.
+const LISTS := ["TitleScreenOptions", "StoryPause", "SaveSlotSelect", "SpeedrunTypeSelect", "GhostSelect",
+	"QuestSelect", "SaveDeletionWarning", "MarathonSelect", "BooSelect", "BooRaceMenu", "WorldSelect",
+	"LevelSelect", "CustomWorldSelect", "CustomLevelSelect", "SettingsCategory"]
+## Menus that show one choice in the middle and its neighbours at the sides.
+const CAROUSELS := ["CampaignSelect", "CharacterSelect"]
+## Screens where a click anywhere continues.
+const CLICK_THROUGH := ["Credits", "Disclaimer"]
+const OTHERS := ["SettingsMenu", "AchievementMenu", "AccountMenu"]
+const SIDEWAYS := ["CampaignSelect", "CharacterSelect", "SaveDeletionWarning", "MarathonSelect", "BooSelect",
+	"QuestSelect", "WorldSelect", "LevelSelect", "CustomWorldSelect", "CustomLevelSelect"]
+
+var menus: Dictionary[Node, String] = {}
+var dragged_slider: Control = null
+
+func _ready() -> void:
+	process_mode = Node.PROCESS_MODE_ALWAYS
+	get_tree().node_added.connect(node_added)
+	get_tree().node_removed.connect(func(node: Node): menus.erase(node))
+
+func node_added(node: Node) -> void:
+	var script: Script = node.get_script()
+	if script != null:
+		var kind := script.resource_path.get_file().get_basename()
+		# The settings menu's input map helper has a script with the same name.
+		if kind == "SettingsMenu" and not node is Control:
+			return
+		if kind in LISTS or kind in CAROUSELS or kind in CLICK_THROUGH or kind in OTHERS:
+			menus[node] = kind
+
+func _input(event: InputEvent) -> void:
+	if event is InputEventMouseMotion:
+		if dragged_slider != null:
+			set_slider(dragged_slider, event.position)
+		else:
+			point_at(event.position)
+	elif event is InputEventMouseButton:
+		if not event.pressed:
+			dragged_slider = null
+			return
+		if TouchControls.visible and TouchControls.control_at(event.position) != "":
+			return
+		match event.button_index:
+			MOUSE_BUTTON_LEFT: click(event.position)
+			MOUSE_BUTTON_RIGHT: go_back()
+			MOUSE_BUTTON_WHEEL_UP: scroll(-1)
+			MOUSE_BUTTON_WHEEL_DOWN: scroll(1)
+
+func send(action: String) -> void:
+	for pressed in [true, false]:
+		var event := InputEventAction.new()
+		event.action = action
+		event.pressed = pressed
+		event.strength = float(pressed)
+		Input.parse_input_event(event)
+
+func is_open(menu: Node) -> bool:
+	if SelectableInputOption.rebinding_input or not menu.is_inside_tree():
+		return false
+	if menu is CanvasItem and not menu.is_visible_in_tree():
+		return false
+	if menus[menu] == "SettingsCategory" and not menu.can_input:
+		return false
+	return menu.get("active") != false
+
+func open_menus(kinds: Array) -> Array[Node]:
+	var found: Array[Node] = []
+	for menu in menus:
+		if menus[menu] in kinds and is_open(menu):
+			found.append(menu)
+	return found
+
+# --- Finding what is under the mouse ---
+
+func area_of(item: CanvasItem) -> Rect2:
+	if item is Control:
+		return item.get_global_transform_with_canvas() * Rect2(Vector2.ZERO, item.size)
+	return Rect2(item.get_global_transform_with_canvas().origin - Vector2(12, 24), Vector2(24, 32))
+
+func is_under(item: CanvasItem, point: Vector2) -> bool:
+	if not is_instance_valid(item) or not item.is_visible_in_tree() or not area_of(item).has_point(point):
+		return false
+	# Entries scrolled out of view can't be pointed at.
+	var parent := item.get_parent()
+	while parent is Control:
+		if parent is ScrollContainer and not area_of(parent).has_point(point):
+			return false
+		parent = parent.get_parent()
+	return true
+
+func items_of(menu: Node) -> Array:
+	match menus[menu]:
+		"TitleScreenOptions", "StoryPause", "SettingsCategory": return menu.options
+		"SaveSlotSelect": return menu.rows
+		"SpeedrunTypeSelect": return [menu.get_node("Panel/VBoxContainer/Warpless"), menu.get_node("Panel/VBoxContainer/Any")]
+		"GhostSelect": return [menu.get_node("%NoGhost"), menu.get_node("%Ghost")]
+		"QuestSelect": return [menu.get_node("%FirstQuest"), menu.get_node("%SecondQuest")]
+		"SaveDeletionWarning": return menu.choices
+		"MarathonSelect": return menu.get_node("PanelContainer/VBoxContainer/HBoxContainer").get_children()
+		"BooSelect": return menu.boos
+		"BooRaceMenu": return menu.get_node("%LevelLabels").get_children()
+	return menu.get_node("%SlotContainer").get_children()
+
+func item_at(menu: Node, point: Vector2) -> int:
+	var items := items_of(menu)
+	for i in items.size():
+		if is_under(items[i], point):
+			return i
+		if menus[menu] == "SaveSlotSelect" and i < menu.details.size() and is_under(menu.details[i], point):
+			return i
+	return -1
+
+# --- Selecting ---
+
+func point_at(point: Vector2) -> void:
+	for menu in open_menus(LISTS):
+		var index := item_at(menu, point)
+		if index >= 0:
+			select(menu, index)
+
+func select(menu: Node, index: int) -> void:
+	var item: Control = items_of(menu)[index]
+	match menus[menu]:
+		"BooRaceMenu", "WorldSelect", "LevelSelect", "CustomWorldSelect", "CustomLevelSelect", "QuestSelect":
+			# These follow the focus.
+			if not item.has_focus():
+				item.grab_focus()
+		"MarathonSelect":
+			menu.selected = index
+		"BooSelect":
+			if menu.selected_boo != index:
+				menu.selected_boo = index
+				menu.boo_changed.emit()
+		_:
+			if menu.selected_index == index:
+				return
+			menu.selected_index = index
+			if menus[menu] == "SaveSlotSelect":
+				menu.confirming = false
+				menu.refresh()
+			elif menus[menu] == "SettingsCategory":
+				item.grab_focus()
+			if Settings.file.audio.extra_sfx == 1:
+				AudioManager.play_global_sfx("menu_move")
+
+# --- Clicking ---
+
+func click(point: Vector2) -> void:
+	if not open_menus(["AccountMenu"]).is_empty():
+		return
+	for menu in open_menus(LISTS):
+		var index := item_at(menu, point)
+		if index >= 0:
+			select(menu, index)
+			if menus[menu] == "SettingsCategory":
+				click_setting(menu.options[index], point)
+			else:
+				send("ui_accept")
+			return
+	for menu in open_menus(["SettingsMenu"]):
+		if menu.get_node("CanvasLayer").visible:
+			send("ui_accept")
+			return
+		var header: Control = menu.get_node("%Category").get_parent()
+		if is_under(header, point):
+			menu.current_container.selected_index = -1
+			menu.category_select_active = true
+			send_sideways(point.x < area_of(menu.get_node("%Category")).get_center().x)
+			return
+	for menu in open_menus(CAROUSELS):
+		click_carousel(menu, point)
+		return
+	if not open_menus(CLICK_THROUGH).is_empty():
+		send("ui_accept")
+
+func send_sideways(left: bool) -> void:
+	send("ui_left" if left else "ui_right")
+
+func click_carousel(menu: Node, point: Vector2) -> void:
+	var is_campaign: bool = menus[menu] == "CampaignSelect"
+	var panel: Control = menu.get_node("PanelContainer" if is_campaign else "Panel")
+	if not is_under(panel, point):
+		return
+	var middle := area_of(menu.get_node("%Middle" if is_campaign else "%Selected"))
+	if point.x < middle.position.x or point.x > middle.end.x:
+		send_sideways(point.x < middle.position.x)
+	else:
+		send("ui_accept")
+
+func click_setting(option: Control, point: Vector2) -> void:
+	if option is ResourcePackContainer:
+		send("ui_right" if is_under(option.get_node("Edit/EditLabel"), point) else "ui_accept")
+	elif option is SelectableInputOption:
+		option.current_binding_idx = int(point.x > area_of(option.get_node("Value")).get_center().x)
+		send("ui_accept")
+	elif option.has_signal("button_pressed"):
+		send("ui_accept")
+	elif option.has_node("SFX"):
+		dragged_slider = option
+		set_slider(option, point)
+	elif option.has_node("%LeftArrow"):
+		var left := area_of(option.get_node("%LeftArrow"))
+		var right := area_of(option.get_node("%RightArrow"))
+		if option.has_signal("deleted") and point.x > left.end.x and point.x < right.position.x:
+			send("ui_accept")
+		elif point.x >= left.position.x:
+			send_sideways(point.x < left.end.x + 2)
+
+func set_slider(option: Control, point: Vector2) -> void:
+	# The value is drawn as 15 characters: an arrow, an end, eleven steps, an end and an arrow.
+	var bar := area_of(option.get_node("Value"))
+	if point.x < bar.position.x and dragged_slider != option:
+		return
+	var step := clampi(int((point.x - bar.position.x) / (bar.size.x / 15)) - 2, 0, 10)
+	if step != option.selected_index:
+		option.selected_index = step
+		option.sfx.play()
+		option.value_changed.emit(step)
+
+# --- Going back and scrolling ---
+
+func go_back() -> void:
+	for menu in open_menus(LISTS + CAROUSELS + OTHERS):
+		# Going back from the first title menu quits the game, which a stray right click shouldn't do.
+		if not (menu is TitleScreenOptions and menu.name == "Options1"):
+			send("ui_back")
+			return
+
+func scroll(direction: int) -> void:
+	if not open_menus(["AccountMenu"]).is_empty():
+		return
+	for menu in open_menus(LISTS + CAROUSELS + ["AchievementMenu"]):
+		if menus[menu] in SIDEWAYS:
+			send_sideways(direction < 0)
+		else:
+			send("ui_up" if direction < 0 else "ui_down")
+		return

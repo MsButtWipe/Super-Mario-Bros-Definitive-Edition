@@ -202,6 +202,8 @@ func write_save(campaign: String = Global.current_campaign, force := false) -> v
 	progress_saved.emit()
 
 func apply_save(json := {}) -> void:
+	# Saves from another version can lack some entries.
+	json = SAVE_TEMPLATE.duplicate(true).merged(json, true)
 	
 	Global.world_num = json.get_or_add("World", 1)
 	if Global.world_num < 1:
