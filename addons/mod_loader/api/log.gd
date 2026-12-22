@@ -549,10 +549,14 @@ static func _rotate_log_file() -> void:
 				dir.copy(MOD_LOG_PATH, backup_name)
 			_clear_old_log_backups()
 
+	# Godot only creates the logs folder on desktop, so on phones it is missing the first time
+	DirAccess.make_dir_recursive_absolute(MOD_LOG_PATH.get_base_dir())
+
 	# only File.WRITE creates a new file, File.READ_WRITE throws an error
 	var log_file := FileAccess.open(MOD_LOG_PATH, FileAccess.WRITE)
 	if log_file == null:
 		assert(false, "Could not open log file, error code: %s" % error)
+		return
 	log_file.store_string('%s Created log' % _get_date_string())
 	log_file.close()
 
