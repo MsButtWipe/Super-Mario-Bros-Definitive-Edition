@@ -34,10 +34,6 @@ func generate_resource_pack() -> void:
 	var pack_dict: Dictionary = JSON.parse_string(pack_json)
 	pack_dict.set("version", Global.ROM_ASSETS_VERSION)
 	
-	var pack_file := FileAccess.open(Global.ROM_ASSETS_PATH + "/pack_info.json", FileAccess.WRITE)
-	pack_file.store_line(JSON.stringify(pack_dict))
-	pack_file.close()
-	
 	var list_json: String = FileAccess.get_file_as_string(SPRITE_LIST_PATH)
 	var list_dict: Dictionary = JSON.parse_string(list_json)
 	
@@ -75,6 +71,10 @@ func generate_resource_pack() -> void:
 		## boot if the resource pack loading is borked
 		OS.move_to_trash(Global.ROM_ASSETS_PATH)
 	else:
+		# Written last, so an interrupted extraction is started again on the next launch.
+		var pack_file := FileAccess.open(Global.ROM_ASSETS_PATH + "/pack_info.json", FileAccess.WRITE)
+		pack_file.store_line(JSON.stringify(pack_dict))
+		pack_file.close()
 		done()
 
 func paste_sprite(sprite_image: Image, json_dict: Dictionary):

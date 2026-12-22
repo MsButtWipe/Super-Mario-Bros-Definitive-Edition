@@ -1,6 +1,12 @@
 extends Node
 
-var SAVE_DIR: String = Global.config_path.path_join("saves/CAMPAIGN.sav")
+const SLOT_COUNT := 3
+
+## Emitted after the active save slot changed and its progress was loaded.
+signal slot_changed
+
+## The save slot in use, from 1 to SLOT_COUNT. Each slot holds the progress for every campaign and mode.
+var current_slot := 1
 
 var visited_levels := "1000000000000000000000000000000010000000000000000000"
 
@@ -49,20 +55,100 @@ const SAVE_TEMPLATE := {
 
 
 func _ready() -> void:
+	current_slot = clampi(int(Settings.file.game.get("save_slot", 1)), 1, SLOT_COUNT)
+	move_old_saves_to_slot()
 	verify_saves()
 	load_achievements()
 
+## Path of something that belongs to a save slot. Uses the active slot unless one is given.
+func slot_path(file := "", slot := current_slot) -> String:
+	return Global.config_path.path_join("saves/slot_%d" % slot).path_join(file)
+
+func save_path(campaign: String, slot := current_slot) -> String:
+	return slot_path(campaign + ".sav", slot)
+
+func recordings_path(campaign: String, slot := current_slot) -> String:
+	return slot_path("marathon_recordings/" + campaign, slot)
+
+## Remastered kept a single set of saves. If those files are here, they become slot 1.
+func move_old_saves_to_slot() -> void:
+	if DirAccess.dir_exists_absolute(slot_path("", 1)):
+		return
+	DirAccess.make_dir_recursive_absolute(slot_path("", 1))
+	var old_dir: String = Global.config_path.path_join("saves")
+	for file in DirAccess.get_files_at(old_dir):
+		if file.ends_with(".sav"):
+			DirAccess.rename_absolute(old_dir.path_join(file), slot_path(file, 1))
+	var old_achievements: String = Global.config_path.path_join("achievements.sav")
+	if FileAccess.file_exists(old_achievements):
+		DirAccess.rename_absolute(old_achievements, slot_path("achievements.sav", 1))
+	var old_recordings: String = Global.config_path.path_join("marathon_recordings")
+	if DirAccess.dir_exists_absolute(old_recordings):
+		DirAccess.rename_absolute(old_recordings, slot_path("marathon_recordings", 1))
+
+func select_slot(slot: int) -> void:
+	current_slot = clampi(slot, 1, SLOT_COUNT)
+	Settings.file.game.save_slot = current_slot
+	Settings.save_settings()
+	reload_slot()
+
+## Loads everything held in memory again from the active slot.
+func reload_slot() -> void:
+	DiscoLevel.level_ranks = "Z".repeat(DiscoLevel.level_ranks.length())
+	SpeedrunHandler.best_time_campaign = ""
+	verify_saves()
+	load_achievements()
+	apply_save(load_save(Global.current_campaign))
+	slot_changed.emit()
+
+func slot_is_empty(slot: int) -> bool:
+	for campaign in Global.CAMPAIGNS:
+		var path := save_path(campaign, slot)
+		if FileAccess.file_exists(path):
+			var save := JSONParser.parse_to_dict(path)
+			for key in SAVE_TEMPLATE:
+				# LevelsVisited is skipped, because a fresh save can start with either of two values.
+				if key != "LevelsVisited" and save.get(key, SAVE_TEMPLATE[key]) != SAVE_TEMPLATE[key]:
+					return false
+			if str(save.get("Ranks", "")).replace("Z", "") != "":
+				return false
+	return slot_achievements(slot).count("1") == 0
+
+func slot_achievements(slot: int) -> String:
+	var path := slot_path("achievements.sav", slot)
+	if FileAccess.file_exists(path):
+		return FileAccess.get_file_as_string(path)
+	return ""
+
+func erase_slot(slot: int) -> void:
+	delete_folder(slot_path("", slot))
+	DirAccess.make_dir_recursive_absolute(slot_path("", slot))
+	if slot == current_slot:
+		Global.clear_saved_values()
+		reload_slot()
+
+func delete_folder(path: String) -> void:
+	for folder in DirAccess.get_directories_at(path):
+		delete_folder(path.path_join(folder))
+	for file in DirAccess.get_files_at(path):
+		DirAccess.remove_absolute(path.path_join(file))
+	DirAccess.remove_absolute(path)
+
+func write_save_to_file(json: Dictionary, path: String) -> void:
+	JSONParser.save_to_file(json, path)
+
 func load_save(campaign := "SMB1") -> Dictionary:
-	var save_path := SAVE_DIR.replace("CAMPAIGN", campaign)
-	if FileAccess.file_exists(save_path) == false:
-		write_save(campaign)
-	current_file = JSONParser.parse_to_dict(save_path)
+	var path := save_path(campaign)
+	if FileAccess.file_exists(path) == false:
+		JSONParser.save_to_file(SAVE_TEMPLATE, path)
+	current_file = JSONParser.parse_to_dict(path)
 	return current_file
 
 func verify_saves() -> void:
+	DirAccess.make_dir_recursive_absolute(slot_path())
 	for campaign in Global.CAMPAIGNS:
-		if FileAccess.file_exists(SAVE_DIR.replace("CAMPAIGN", campaign)) == false:
-			write_save(campaign, true)
+		if FileAccess.file_exists(save_path(campaign)) == false:
+			JSONParser.save_to_file(SAVE_TEMPLATE, save_path(campaign))
 
 func write_save(campaign: String = Global.current_campaign, force := false) -> void:
 	if Global.debugged_in and not force:
@@ -71,7 +157,7 @@ func write_save(campaign: String = Global.current_campaign, force := false) -> v
 	var save_json = {}
 	if Global.in_custom_campaign():
 		campaign = Global.current_custom_campaign
-	var path = Global.config_path.path_join("saves/" + campaign + ".sav")
+	var path = save_path(campaign)
 	if FileAccess.file_exists(path):
 		save_json = JSONParser.parse_to_dict(path)
 	else:
@@ -121,8 +207,8 @@ func apply_save(json := {}) -> void:
 	Global.coins = json["Coins"]
 	Global.score = json["Score"]
 	
-	ChallengeModeHandler.red_coins_collected = json["RedCoins"]
-	ChallengeModeHandler.top_challenge_scores = json["ChallengeScores"]
+	ChallengeModeHandler.red_coins_collected = json["RedCoins"].duplicate(true)
+	ChallengeModeHandler.top_challenge_scores = json["ChallengeScores"].duplicate(true)
 	BooRaceHandler.cleared_boo_levels = json["ClearedBooLevels"]
 	Global.player_power_states = json["PowerStates"]
 	Global.game_beaten = json["GameWin"]
@@ -148,8 +234,7 @@ func clear_save() -> void:
 	visited_levels[0][0] = "1"
 	var save = SAVE_TEMPLATE.duplicate(true)
 	apply_save(save)
-	var save_path = Global.config_path.path_join("saves" + Global.current_campaign + ".sav")
-	DirAccess.remove_absolute(save_path)
+	DirAccess.remove_absolute(save_path(Global.current_campaign))
 	write_save(Global.current_campaign)
 
 func clear_array(arr := []) -> void:
@@ -190,8 +275,9 @@ func get_level_idx(world_num := 1, level_num := 1) -> int:
 		return -1
 
 func load_achievements() -> void:
-	var path = Global.config_path.path_join("achievements.sav")
+	var path = slot_path("achievements.sav")
 	if FileAccess.file_exists(path) == false:
+		Global.achievements = "0".repeat(Global.achievements.length())
 		write_achievements()
 	var file = FileAccess.open(path, FileAccess.READ)
 	var idx := 0
@@ -202,5 +288,5 @@ func load_achievements() -> void:
 	file.close()
 
 func write_achievements() -> void:
-	var path = Global.config_path.path_join("achievements.sav")
+	var path = slot_path("achievements.sav")
 	JSONParser.save_to_file(Global.achievements, path)

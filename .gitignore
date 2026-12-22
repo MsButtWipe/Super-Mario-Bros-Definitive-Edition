@@ -13,3 +13,7 @@ Exports/
 Assets/LevelGuides
 addons/discord-rpc-gd/bin/windows/~discord_game_sdk_binding_debug.dll
 godotgif/bin/~godotgif.windows.template_debug.x86_64.dll
+
+# Personal builds only: the ROM must never be committed or shared
+/BundledRom/
+*.nes

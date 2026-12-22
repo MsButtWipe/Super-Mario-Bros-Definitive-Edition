@@ -26,6 +26,7 @@ var file := {
 	},
 	"game": {
 		"campaign": "SMB1",
+		"save_slot": 1,
 		"lang": "en",
 	},
 	"editor": {

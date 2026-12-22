@@ -15,9 +15,10 @@ warnings/check_angle_interpolation_type_conflicting=false
 
 [application]
 
-config/name="SMB1R"
+config/name="Super Mario Bros. Definitive Edition"
 run/main_scene="uid://bn66tnn8nlpi7"
 config/use_custom_user_dir=true
+config/custom_user_dir_name="SMBDefinitiveEdition"
 config/features=PackedStringArray("4.6", "Forward Plus")
 boot_splash/bg_color=Color(0, 0, 0, 1)
 boot_splash/show_image=false

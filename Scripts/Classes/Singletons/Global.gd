@@ -35,6 +35,13 @@ const BASE64_CHARSET := "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz012
 
 const VERSION_CHECK_URL := "https://cdn.jsdelivr.net/gh/JHDev2006/Super-Mario-Bros.-Remastered-Public@main/version.txt"
 const SNAPSHOT_CHECK_URL := "https://cdn.jsdelivr.net/gh/JHDev2006/Super-Mario-Bros.-Remastered-Public@refs/heads/1.1/snapshot_version.txt"
+## Version of Definitive Edition itself. version.txt stays on the Remastered version it is based on,
+## because saved levels record it.
+const EDITION_VERSION := "1.0.0"
+
+## The file a personal build can carry, so the player is not asked for a ROM. Never commit it.
+const BUNDLED_ROM_PATH := "res://BundledRom/baserom.nes"
+
 @onready var screen_shaker: Node = $ScreenShaker
 
 var entity_gravity := 10.0
@@ -222,7 +229,6 @@ func _ready() -> void:
 		current_snapshot = get_snapshot_version()
 	current_version = get_version_number()
 	if OS.is_debug_build(): debug_mode = false
-	get_server_version()
 	setup_config_dirs()
 	check_for_rom()
 	load_default_translations()
@@ -241,7 +247,6 @@ func setup_config_dirs() -> void:
 		"custom_levels",
 		"custom_levels/autosaves",
 		"logs",
-		"marathon_recordings",
 		"resource_packs",
 		"saves",
 		"screenshots",
@@ -282,6 +287,11 @@ func get_config_path() -> String:
 func check_for_rom() -> void:
 	rom_path = ""
 	rom_assets_exist = false
+	if FileAccess.file_exists(ROM_PATH) == false and ROMVerifier.is_valid_rom(BUNDLED_ROM_PATH):
+		var bundled_rom := FileAccess.open(ROM_PATH, FileAccess.WRITE)
+		if bundled_rom:
+			bundled_rom.store_buffer(FileAccess.get_file_as_bytes(BUNDLED_ROM_PATH))
+			bundled_rom.close()
 	if FileAccess.file_exists(ROM_PATH) == false:
 		return
 	var path = ROM_PATH 
@@ -289,8 +299,9 @@ func check_for_rom() -> void:
 		if ROMVerifier.is_valid_rom(path):
 			rom_path = path
 	if DirAccess.dir_exists_absolute(ROM_ASSETS_PATH):
-		var pack_json: String = FileAccess.get_file_as_string(ROM_ASSETS_PATH + "/pack_info.json")
-		var pack_dict: Dictionary = JSON.parse_string(pack_json)
+		var pack_dict := {}
+		if FileAccess.file_exists(ROM_ASSETS_PATH + "/pack_info.json"):
+			pack_dict = JSONParser.parse_to_dict(ROM_ASSETS_PATH + "/pack_info.json")
 		if pack_dict.get("version", -1) >= ROM_ASSETS_VERSION:
 			rom_assets_exist = true 
 		else:

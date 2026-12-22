@@ -1,5 +1,6 @@
 [gd_scene format=4 uid="uid://dnlgawye840rs"]
 
+[ext_resource type="Script" path="res://Scripts/UI/SaveSlotSelect.gd" id="save_slots"]
 [ext_resource type="Script" uid="uid://bqetotvkgfpta" path="res://Scripts/Parts/TitleScreen.gd" id="1_1wpe0"]
 [ext_resource type="Texture2D" uid="uid://d01emqx4qafd7" path="res://Assets/Sprites/UI/TitleSMB1.png" id="2_1j3pg"]
 [ext_resource type="PackedScene" uid="uid://ct5rrpa7uehkk" path="res://Scenes/Parts/Tiles.tscn" id="3_4kc87"]
@@ -40,7 +41,7 @@
 script/source = "extends Label
 
 func _ready() -> void:
-	text = \"V\" + Global.version_number
+	text = \"V\" + Global.EDITION_VERSION
 	if Global.is_snapshot:
 		text += \"\\n\" + Global.current_snapshot
 "
@@ -359,6 +360,7 @@ grow_vertical = 2
 color = Color(0, 0, 0, 1)
 
 [node name="VersionNotif" type="Label" parent="CanvasLayer2/VBoxContainer" unique_id=1055971179]
+visible = false
 unique_name_in_owner = true
 modulate = Color(0.32915837, 0.3291584, 0.3291584, 1)
 layout_mode = 2
@@ -1085,6 +1087,14 @@ offset_bottom = 32.0
 grow_horizontal = 2
 grow_vertical = 2
 
+[node name="SaveSlotSelect" type="Control" parent="CanvasLayer"]
+visible = false
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+script = ExtResource("save_slots")
+
 [node name="SaveDeletionWarning" parent="CanvasLayer" unique_id=1803265463 instance=ExtResource("15_s06mt")]
 unique_name_in_owner = true
 visible = false
@@ -1719,7 +1729,9 @@ metadata/_custom_type_script = "uid://cbal8ms2oe1ik"
 
 [connection signal="closed" from="CanvasLayer/Options1" to="CanvasLayer/Options1" method="show"]
 [connection signal="closed" from="CanvasLayer/Options1" to="CanvasLayer/QuitDialog" method="start"]
-[connection signal="option_1_selected" from="CanvasLayer/Options1" to="CanvasLayer/CampaignSelect" method="open"]
+[connection signal="option_1_selected" from="CanvasLayer/Options1" to="CanvasLayer/SaveSlotSelect" method="open"]
+[connection signal="selected" from="CanvasLayer/SaveSlotSelect" to="." method="save_slot_selected"]
+[connection signal="cancelled" from="CanvasLayer/SaveSlotSelect" to="CanvasLayer/Options1" method="open"]
 [connection signal="option_2_selected" from="CanvasLayer/Options1" to="." method="open_options"]
 [connection signal="option_3_selected" from="CanvasLayer/Options1" to="CanvasLayer/Options1" method="close"]
 [connection signal="option_3_selected" from="CanvasLayer/Options1" to="CanvasLayer/Extras" method="open"]
@@ -1817,7 +1829,7 @@ metadata/_custom_type_script = "uid://cbal8ms2oe1ik"
 [connection signal="cancelled" from="CanvasLayer/MarathonMode/HasRan/CharacterSelect" to="CanvasLayer/MarathonMode/HasRan/GhostSelect" method="open"]
 [connection signal="selected" from="CanvasLayer/MarathonMode/HasRan/CharacterSelect" to="." method="start_level_run"]
 [connection signal="achievements_deleted" from="CanvasLayer/SettingsMenu/PanelContainer/MarginContainer/VBoxContainer/Data/DataDeletion" to="." method="setup_stars"]
-[connection signal="cancelled" from="CanvasLayer/CampaignSelect" to="CanvasLayer/Options1" method="open"]
+[connection signal="cancelled" from="CanvasLayer/CampaignSelect" to="CanvasLayer/SaveSlotSelect" method="open"]
 [connection signal="custom_selected" from="CanvasLayer/CampaignSelect" to="." method="open_custom_campaign"]
 [connection signal="custom_selected" from="CanvasLayer/CampaignSelect" to="CanvasLayer/Options1" method="close"]
 [connection signal="selected" from="CanvasLayer/CampaignSelect" to="." method="campaign_selected"]

@@ -73,6 +73,11 @@ func _process(_delta: float) -> void:
 	if $BGM.is_playing() == false and Settings.file.audio.menu_bgm == 1 and has_achievements_to_unlock == false:
 		$BGM.play()
 
+func save_slot_selected() -> void:
+	setup_stars()
+	await update_title()
+	%CampaignSelect.open()
+
 func campaign_selected() -> void:
 	$CanvasLayer/Options1.close()
 	if last_campaign != Global.current_campaign:
