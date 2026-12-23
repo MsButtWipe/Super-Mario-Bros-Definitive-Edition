@@ -93,6 +93,7 @@ func setup_multiplayer() -> void:
 	multiplayer_menu.closed.connect(multiplayer_closed)
 	multiplayer_menu.ready_to_play.connect(play_together)
 	multiplayer_menu.online_chosen.connect(choose_for_room)
+	multiplayer_menu.wifi_chosen.connect(choose_for_room.bind(true))
 	$CharacterSelect.selected.connect(start_level)
 	$LSSCharacterSelect.selected.connect(start_level)
 	$CharacterSelect.cancelled.connect(LocalMultiplayer.stop)
@@ -160,8 +161,9 @@ func play_together() -> void:
 	else:
 		%LSSLevelInfo.play_level()
 
-func choose_for_room() -> void:
+func choose_for_room(over_wifi := false) -> void:
 	choosing_for_room = true
+	TitleScreen.room_over_wifi = over_wifi
 	play_together()
 
 ## The level is loaded. Goes to the room with it, if that's what it is for.

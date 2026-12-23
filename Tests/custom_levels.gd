@@ -261,7 +261,7 @@ func online() -> void:
 	await open_level()
 	button().get_node("Button").pressed.emit()
 	await wait(0.1)
-	scene().multiplayer_menu.activate_row(1)
+	scene().multiplayer_menu.activate_row(2)
 	await until(at_title)
 	await wait(0.4)
 	check("Online leads to the online menu", at_title() and scene().online_menu.visible and OnlinePlay.name_of_level(OnlinePlay.chosen_level) == "My Level")

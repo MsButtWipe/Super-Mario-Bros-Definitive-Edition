@@ -1,10 +1,11 @@
 class_name MultiplayerMenu
 extends Control
-## Asks for Local or Online and how to play together, then who holds which keyboard side or controller.
+## Asks for Local, Wi-Fi or Online and how to play together, then who holds which keyboard side or controller.
 
 signal closed
 signal ready_to_play
 signal online_chosen
+signal wifi_chosen
 
 const FONT := preload("res://Resources/ThemedResources/FontMain.tres")
 const PANEL := preload("res://Resources/UI/Panel.tres")
@@ -15,8 +16,9 @@ const MODES := {
 	"MENU_MULTIPLAYER_VS": LocalMultiplayer.Mode.VS,
 }
 
-const PLACES := ["MENU_MULTIPLAYER_LOCAL", "MENU_MULTIPLAYER_ONLINE"]
+const PLACES := ["MENU_MULTIPLAYER_LOCAL", "MENU_MULTIPLAYER_WIFI", "MENU_MULTIPLAYER_ONLINE"]
 const LOCAL := 0
+const WIFI := 1
 
 var choosing_place := false
 var joining := false
@@ -243,7 +245,7 @@ func activate_row(index: int) -> void:
 			show_modes()
 		else:
 			hide()
-			online_chosen.emit()
+			(wifi_chosen if index == WIFI else online_chosen).emit()
 	elif not joining:
 		show_joining()
 	elif can_select(index):

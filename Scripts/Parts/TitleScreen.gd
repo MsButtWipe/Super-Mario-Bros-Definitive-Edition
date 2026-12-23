@@ -7,6 +7,8 @@ var active := true
 static var title_first_load = true
 ## Opens the online menu right away, after a custom level was chosen for it.
 static var open_room := false
+## Whether that's the one for Wi-Fi.
+static var room_over_wifi := false
 
 @onready var cursor = %Cursor
 
@@ -80,6 +82,7 @@ func _ready() -> void:
 		OnlinePlay.back_in_lobby()
 	if OnlinePlay.in_room() or open_room:
 		open_room = false
+		online_menu.over_wifi = room_over_wifi
 		%Options1.active = false
 		open_lobby()
 
@@ -109,7 +112,8 @@ func setup_multiplayer() -> void:
 	multiplayer_menu.ready_to_play.connect(open_multiplayer_story)
 	online_menu.set_anchors_preset(Control.PRESET_FULL_RECT)
 	$CanvasLayer.add_child(online_menu)
-	multiplayer_menu.online_chosen.connect(open_lobby)
+	multiplayer_menu.online_chosen.connect(choose_online.bind(false))
+	multiplayer_menu.wifi_chosen.connect(choose_online.bind(true))
 	online_menu.closed.connect(lobby_closed)
 	online_menu.ready_to_play.connect(open_online_story)
 	online_menu.save_wanted.connect(pick_save)
@@ -157,6 +161,10 @@ func open_multiplayer() -> void:
 		open_lobby()
 	else:
 		multiplayer_menu.open()
+
+func choose_online(over_wifi: bool) -> void:
+	online_menu.over_wifi = over_wifi
+	open_lobby()
 
 func open_lobby() -> void:
 	# The room lets everyone choose a character, also their own ones.

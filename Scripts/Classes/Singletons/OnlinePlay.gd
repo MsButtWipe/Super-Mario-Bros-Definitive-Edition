@@ -1,6 +1,7 @@
 extends Node
 ## Playing online, like Super Mario World Definitive Edition: one player hosts the game on their own device and
-## the others join with a code made from that device's address (see HostCode). Everyone plays their own copy of the game, sees the others who
+## the others join with a code made from that device's address (see HostCode), or find the game on their Wi-Fi (see
+## WifiGames). Everyone plays their own copy of the game, sees the others who
 ## are in the same level, and can chat.
 ## The host picks the save that everyone plays, and can let the others pick too. Everyone else plays along
 ## from the same place, without touching their own saves.
@@ -17,6 +18,7 @@ signal game_picked
 
 ## The same as Super Mario World Definitive Edition, so one router setting covers both.
 const DEFAULT_PORT := 25565
+const PORTS_TO_TRY := 4
 const MAX_PLAYERS := 8
 const GAME := "smb"
 const HOST_ID := 1
@@ -46,6 +48,8 @@ var connected := false
 var hosting := false
 var address := ""
 var port := DEFAULT_PORT
+## The first port to try over Wi-Fi. Another one is only for tests.
+var wifi_port := DEFAULT_PORT
 ## The address this network has on the internet, or "" if the router doesn't tell.
 var internet_address := ""
 var asking_router := false
@@ -79,6 +83,9 @@ var peer: ENetMultiplayerPeer = null
 ## What the host knows about each connection: {id, since, second, count}. The id is 0 until it said hello.
 var guests: Dictionary[int, Dictionary] = {}
 var refusal := ""
+## Whether this room is for the people on this Wi-Fi, so that nobody needs a code.
+var over_wifi := false
+var wifi := WifiGames.new()
 ## A game we just stopped hosting, until the others have left it.
 var closing: ENetMultiplayerPeer = null
 var closing_until := 0
@@ -89,6 +96,7 @@ var send_wait := 0.0
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	add_child(chat)
+	add_child(wifi)
 	changed.connect(TouchControls.pad.queue_redraw)
 	if InputMap.has_action(CHAT_ACTION):
 		return
@@ -118,7 +126,7 @@ func _notification(what: int) -> void:
 
 # --- Hosting and joining. Each returns "" on success, or an error code. ---
 
-func host(player_name: String, new_port := DEFAULT_PORT) -> String:
+func host(player_name: String, new_port := DEFAULT_PORT, for_wifi := false) -> String:
 	leave()
 	finish_goodbye(true)
 	var server := ENetMultiplayerPeer.new()
@@ -136,11 +144,24 @@ func host(player_name: String, new_port := DEFAULT_PORT) -> String:
 	others_pick = bool(Settings.file.game.get("online_others_pick", false))
 	my_id = HOST_ID
 	my_name = cleaned(player_name, NAME_LENGTH, "Host")
-	ask_router()
+	over_wifi = for_wifi
+	if not over_wifi:
+		ask_router()
 	changed.emit()
 	return ""
 
-func join(new_address: String, new_port: int, player_name: String) -> String:
+## Hosts for the people on this Wi-Fi, who find the game by themselves.
+func host_over_wifi(player_name: String) -> String:
+	var error := ""
+	# Another game on this device, such as a server for something else, can be using a port already.
+	for i in PORTS_TO_TRY:
+		error = await host(player_name, wifi_port + i, true)
+		if error == "":
+			wifi.answer(func(): return {"name": my_name, "port": port, "n": players.size() + 1})
+			break
+	return error
+
+func join(new_address: String, new_port: int, player_name: String, on_wifi := false) -> String:
 	leave()
 	address = new_address.strip_edges()
 	port = new_port
@@ -150,6 +171,7 @@ func join(new_address: String, new_port: int, player_name: String) -> String:
 	var error := await connect_to_host()
 	if error == "":
 		connected = true
+		over_wifi = on_wifi
 		changed.emit()
 	return error
 
@@ -158,6 +180,8 @@ func leave() -> void:
 	connected = false
 	hosting = false
 	rejoining = false
+	over_wifi = false
+	wifi.stop()
 	close_connection()
 	chat.clear()
 	changed.emit()

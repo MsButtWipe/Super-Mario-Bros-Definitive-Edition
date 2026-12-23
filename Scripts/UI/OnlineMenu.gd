@@ -1,6 +1,7 @@
 class_name OnlineMenu
 extends FormMenu
-## Hosting an online game or joining one with its code, and seeing who is in it.
+## Hosting an online game or joining one with its code, and seeing who is in it. Over Wi-Fi, the games to join
+## are in a list instead.
 
 ## To choose between a new game and going on with the save.
 signal ready_to_play
@@ -10,18 +11,42 @@ signal level_wanted
 
 ## What the rows of the room depend on, as they were built.
 var room_built := []
+## Whether this is about Wi-Fi, not about the internet.
+var over_wifi := false
+var finder := WifiGames.new()
 
 func _ready() -> void:
 	super()
+	add_child(finder)
+	finder.changed.connect(games_changed)
 	OnlinePlay.changed.connect(room_changed)
 	OnlinePlay.game_picked.connect(func():
 		if visible and page == "room" and not waiting and editing == "":
 			join_in())
 
 func home_page() -> String:
-	return "room" if OnlinePlay.in_room() else "start"
+	return "room" if OnlinePlay.in_room() else "wifi" if over_wifi else "start"
+
+## Looks for games as long as the list is on the screen.
+func _process(delta: float) -> void:
+	var is_list := visible and page == "wifi"
+	if is_list != finder.is_looking():
+		if is_list:
+			finder.look()
+		else:
+			finder.stop()
+	super(delta)
+
+func games_changed() -> void:
+	if visible and page == "wifi" and not waiting and editing == "":
+		var selected: String = rows[selected_index].text
+		build()
+		selected_index = maxi(0, row_index(selected))
+		refresh()
 
 func open() -> void:
+	if OnlinePlay.in_room():
+		over_wifi = OnlinePlay.over_wifi
 	for field in ["name", "address", "port"]:
 		if values.get(field, "") == "":
 			values[field] = str(Settings.file.game.get("online_" + field, ""))
@@ -37,7 +62,7 @@ func room_changed() -> void:
 		return
 	if (page == "room") != OnlinePlay.in_room():
 		go_to(home_page())
-		if page == "start":
+		if page != "room":
 			show_error("lost")
 	elif page == "room" and editing == "" and room_built != room_needs():
 		var selected: String = rows[selected_index].text
@@ -54,8 +79,14 @@ func row_index(text: String) -> int:
 	return rows.find_custom(func(row): return row.text == text)
 
 func build_page() -> void:
-	title.text = tr("MENU_MULTIPLAYER_ONLINE")
+	title.text = tr("MENU_MULTIPLAYER_WIFI" if over_wifi else "MENU_MULTIPLAYER_ONLINE")
 	match page:
+		"wifi":
+			add_field("name", "MENU_ONLINE_NAME")
+			add_row("MENU_ONLINE_HOST", host_over_wifi)
+			for id in finder.games:
+				add_row(id, join_over_wifi.bind(id))
+			selected_index = 0 if values.get("name", "") == "" else 1
 		"start":
 			add_field("name", "MENU_ONLINE_NAME")
 			add_row("MENU_ONLINE_HOST", go_to.bind("host"))
@@ -72,7 +103,8 @@ func build_page() -> void:
 			add_row("MENU_ONLINE_JOIN", join_game)
 			selected_index = 0 if values.get("address", "") == "" else 1
 		"room":
-			title.text = tr("MENU_ONLINE_HOSTING" if OnlinePlay.hosting else "MENU_MULTIPLAYER_ONLINE")
+			if OnlinePlay.hosting:
+				title.text = tr("MENU_ONLINE_HOSTING")
 			room_built = room_needs()
 			if OnlinePlay.can_join_in():
 				add_row("MENU_ONLINE_JOIN_IN", join_in)
@@ -86,7 +118,8 @@ func build_page() -> void:
 			if OnlinePlay.hosting:
 				add_row("MENU_ONLINE_OTHERS_PICK", change_others_pick)
 			if OnlinePlay.hosting:
-				add_row("MENU_ONLINE_INTERNET", copy_code.bind(true))
+				if not OnlinePlay.over_wifi:
+					add_row("MENU_ONLINE_INTERNET", copy_code.bind(true))
 				add_row("MENU_ONLINE_AT_HOME", copy_code.bind(false))
 				if needs_internet_address():
 					add_field("internet", "MENU_ONLINE_INTERNET_IP")
@@ -98,6 +131,9 @@ func build_page() -> void:
 
 func row_text(row: Dictionary) -> String:
 	var code := ""
+	if finder.games.has(row.text):
+		var found: Dictionary = finder.games[row.text].game
+		return "%s: %s %d/%d" % [tr("MENU_WIFI_JOIN"), found.name, found.players, OnlinePlay.MAX_PLAYERS]
 	match row.text:
 		"MENU_ONLINE_INTERNET": code = "..." if OnlinePlay.asking_router else OnlinePlay.internet_code()
 		"MENU_ONLINE_AT_HOME": code = OnlinePlay.network_code()
@@ -120,6 +156,10 @@ func row_text(row: Dictionary) -> String:
 func page_note() -> String:
 	match page:
 		"start": return tr("MENU_ONLINE_NOTE")
+		"wifi":
+			if WifiGames.places_to_ask().is_empty():
+				return tr("MENU_ONLINE_ERROR_NO_NETWORK")
+			return tr("MENU_WIFI_LOOKING" if finder.games.is_empty() else "MENU_WIFI_FOUND")
 		"host": return tr("MENU_ONLINE_HOST_NOTE").replace("{PORT}", values.get("port", ""))
 		"join": return tr("MENU_ONLINE_JOIN_NOTE")
 		"room": return tr("MENU_ONLINE_REJOINING") if OnlinePlay.rejoining else room_note()
@@ -133,7 +173,7 @@ func room_note() -> String:
 		names.append(player.name + ("" if world == "" else " " + world))
 	var text := "%s (%d/%d): %s" % [tr("MENU_ONLINE_PLAYERS"), names.size(), OnlinePlay.MAX_PLAYERS, ", ".join(names)]
 	if OnlinePlay.hosting and names.size() == 1:
-		text = tr("MENU_ONLINE_CODES_NOTE")
+		text = tr("MENU_WIFI_HOST_NOTE" if OnlinePlay.over_wifi else "MENU_ONLINE_CODES_NOTE")
 	elif not OnlinePlay.may_pick() and not OnlinePlay.can_join_in():
 		text = tr("MENU_ONLINE_WAITING") + "\n" + text
 	return text
@@ -147,6 +187,8 @@ func length_of(field: String) -> int:
 
 func error_text(error: String) -> String:
 	var key := "MENU_ONLINE_ERROR_" + error.to_upper()
+	if over_wifi and error == "offline":
+		key = "MENU_WIFI_ERROR"
 	return tr(key) if tr(key) != key else super(error)
 
 func remember() -> void:
@@ -185,6 +227,17 @@ func join_game() -> void:
 			return
 	await enter(OnlinePlay.join.bind(place.address, place.port, values.name))
 
+func host_over_wifi() -> void:
+	remember()
+	await enter(OnlinePlay.host_over_wifi.bind(values.name))
+
+func join_over_wifi(id: String) -> void:
+	remember()
+	# It can have stopped in this very moment.
+	if finder.games.has(id):
+		var found: Dictionary = finder.games[id].game
+		await enter(OnlinePlay.join.bind(found.address, found.port, values.name, true))
+
 func enter(action: Callable) -> void:
 	if waiting:
 		return
@@ -203,7 +256,7 @@ func enter(action: Callable) -> void:
 
 ## The router didn't tell, so the host can type it.
 func needs_internet_address() -> bool:
-	return OnlinePlay.hosting and not OnlinePlay.asking_router and (OnlinePlay.internet_address == "" or values.get("internet", "") != "")
+	return OnlinePlay.hosting and not OnlinePlay.over_wifi and not OnlinePlay.asking_router and (OnlinePlay.internet_address == "" or values.get("internet", "") != "")
 
 func copy_code(internet: bool) -> void:
 	if internet and OnlinePlay.asking_router:
