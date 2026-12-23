@@ -81,6 +81,17 @@ func run() -> void:
 							touch.pressed = step == 0
 						Input.parse_input_event(touch)
 						await get_tree().create_timer(0.03).timeout
+				"tap", "fling":
+					# tap:200,100 or fling:200,180,60 (from 180 up to 60), as real touches
+					var spots := parts[1].split_floats(",")
+					for step in ([0, 6] if parts[0] == "tap" else range(7)):
+						var touch: InputEvent = InputEventScreenDrag.new() if step in range(1, 6) else InputEventScreenTouch.new()
+						var height := spots[1] if parts[0] == "tap" else lerpf(spots[1], spots[2], minf(step / 5.0, 1.0))
+						touch.position = get_viewport().get_final_transform() * Vector2(spots[0], height)
+						if touch is InputEventScreenTouch:
+							touch.pressed = step == 0
+						Input.parse_input_event(touch)
+						await get_tree().create_timer(0.03).timeout
 				"iphone":
 					# As on an iPhone: no Back gesture, and a notch on the left
 					TouchControls.system_back = false

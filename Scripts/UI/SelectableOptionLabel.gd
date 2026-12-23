@@ -5,6 +5,8 @@ var selected := false
 var selected_index := 0
 @export var values: Array[String] = []
 @export var add_colon := true
+## For fingers, which can tap them without choosing the option first.
+var always_show_arrows := false
 
 signal value_changed(new_index: int)
 
@@ -13,7 +15,7 @@ func _process(_delta: float) -> void:
 		handle_inputs()
 	$Title/Cursor.visible = (selected)
 	$Title.text = tr(title) + (":" if add_colon else "")
-	$Value.text = ("◄" if selected_index > 0 and selected else " ") + tr(str(values[selected_index])) + ("►" if selected_index < values.size() - 1 and selected else " ")
+	$Value.text = ("◄" if selected_index > 0 and (selected or always_show_arrows) else " ") + tr(str(values[selected_index])) + ("►" if selected_index < values.size() - 1 and (selected or always_show_arrows) else " ")
 
 func set_selected(active := false) -> void:
 	selected = active

@@ -93,5 +93,5 @@ func update_visuals() -> void:
 		idx += 1
 
 func _process(_delta: float) -> void:
-	if (Global.multibind_action_just_pressed("ui_accept") || Input.is_action_just_pressed("mb_left")) and visible:
+	if (Global.multibind_action_just_pressed("ui_accept") || LevelsTouch.clicked()) and visible:
 		selected.emit(self)

@@ -110,7 +110,7 @@ func update_visibility() -> void:
 		if in_level():
 			wanted = wanted and not menu_open and (options.show != 0 or needs_back())
 		# Nothing else on the screen works in the settings.
-		if options.show != 2 and not MenuMouse.in_settings():
+		if options.show != 2 and not MenuMouse.only_dpad():
 			wanted = wanted and not controller
 	if not wanted and visible:
 		release_all()
@@ -232,12 +232,12 @@ func shown_controls() -> Array:
 	if in_level() and not preview:
 		return [DPAD] + shown_buttons() if options.show != 0 else ["pause"] + chat
 	var back := chat if first_menu else [BACK] + chat
-	if MenuMouse.in_settings() and not preview:
+	if MenuMouse.only_dpad() and not preview:
 		return [DPAD, "A"] + back
 	if menu_open or (options.show == 0 and not preview) or (options.menus == 0 and not preview):
 		return back
 	# Everything else can be tapped, so only what is long to go through gets a D-pad.
-	if preview or Global.current_game_mode == Global.GameMode.LEVEL_EDITOR:
+	if preview or (Global.current_game_mode == Global.GameMode.LEVEL_EDITOR and not MenuMouse.in_levels()):
 		return [DPAD] + shown_buttons().filter(func(control): return control != "chat") + back
 	if MenuMouse.needs_dpad():
 		return [DPAD, "A"] + back
@@ -309,7 +309,7 @@ func _input(event: InputEvent) -> void:
 		get_viewport().set_input_as_handled()
 		pad.queue_redraw()
 	# A finger beside the buttons doesn't scroll the settings either.
-	if (event is InputEventScreenTouch or event is InputEventScreenDrag) and MenuMouse.in_settings():
+	if (event is InputEventScreenTouch or event is InputEventScreenDrag) and MenuMouse.only_dpad():
 		get_viewport().set_input_as_handled()
 
 func press_control(finger: int, control: String, point: Vector2) -> void:

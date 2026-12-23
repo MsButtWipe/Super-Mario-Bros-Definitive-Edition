@@ -9,7 +9,7 @@ func _ready() -> void:
 		mouse_filter = Control.MOUSE_FILTER_IGNORE
 
 func _process(_delta: float) -> void:
-	if Global.multibind_action_just_pressed("ui_accept") || (Input.is_action_just_pressed("mb_left") and accept_mouse_clicks):
+	if Global.multibind_action_just_pressed("ui_accept") || (LevelsTouch.clicked() and accept_mouse_clicks):
 		pressed.emit()
 
 func toggle_process(enabled := false) -> void:

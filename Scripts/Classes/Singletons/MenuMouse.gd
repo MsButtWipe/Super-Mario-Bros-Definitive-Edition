@@ -62,8 +62,8 @@ func _input(event: InputEvent) -> void:
 		return
 	if options.menus == 0 and not is_touch:
 		return
-	# On a touch screen, only the D-pad and its buttons go through the settings.
-	if is_touch and TouchControls.enabled and in_settings():
+	# On a touch screen, only the D-pad and its buttons go through the settings, unless the player wants otherwise.
+	if is_touch and TouchControls.enabled and only_dpad():
 		return
 	if is_touch and (use_finger_on_carousel(event) or use_finger_on_list(event)):
 		return
@@ -189,16 +189,25 @@ func in_settings() -> bool:
 	return menus.keys().any(func(menu: Node):
 		return menus[menu] == "SettingsMenu" and menu.is_inside_tree() and menu.is_visible_in_tree() and menu.active)
 
+## Whether the settings are open and fingers only work on the buttons.
+func only_dpad() -> bool:
+	return Settings.file.touch.settings == 0 and in_settings()
+
 ## Whether a menu is open that is long to go through by tapping.
 func needs_dpad() -> bool:
 	for menu in menus:
 		if menus[menu] in CAROUSELS + ["SettingsMenu"] and is_open(menu):
 			return true
-	# The list of levels has no other way to scroll.
+	return in_levels() and get_tree().current_scene.get_node("AutosaveSettings").visible
+
+## The lists of levels, which a finger can scroll.
+func in_levels() -> bool:
 	return get_tree().current_scene is CustomLevelMenu
 
 ## Whether a menu is on the screen, where every entry can be tapped.
 func has_menu() -> bool:
+	if in_levels():
+		return true
 	return menus.keys().any(func(menu: Node):
 		return menus[menu] != "OnlineChatBox" and menu.is_inside_tree() and (not menu is CanvasItem or menu.is_visible_in_tree()))
 

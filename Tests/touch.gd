@@ -46,6 +46,72 @@ func set_options(changes := {}) -> void:
 	t.refresh()
 	await frames()
 
+## A finger as the lists of levels get it.
+func tap_levels(helper: LevelsTouch, at: Vector2, to := Vector2.INF) -> void:
+	for step in ([0, 6] if to == Vector2.INF else range(7)):
+		var event: InputEventMouse = InputEventMouseMotion.new() if step in range(1, 6) else InputEventMouseButton.new()
+		event.device = InputEvent.DEVICE_ID_EMULATION
+		event.position = at if to == Vector2.INF else at.lerp(to, minf(step / 5.0, 1.0))
+		if event is InputEventMouseButton:
+			event.button_index = MOUSE_BUTTON_LEFT
+			event.pressed = step == 0
+		helper._input(event)
+		await get_tree().process_frame
+	await frames()
+
+## Browsing the levels of Level Share Square, with a made-up answer.
+func levels() -> void:
+	await set_options()
+	Global.current_game_mode = Global.GameMode.LEVEL_EDITOR
+	var menu: Node = load("res://Scenes/Levels/CustomLevelMenu.tscn").instantiate()
+	var here := get_tree().current_scene
+	get_tree().root.add_child(menu)
+	get_tree().current_scene = menu
+	await frames()
+	var helper: LevelsTouch = menu.find_children("*", "LevelsTouch", true, false)[0]
+	var browser: Control = menu.get_node("%LSSBrowser")
+	menu.get_node("%LevelList").close()
+	browser.show()
+	browser.http_request.request_completed.disconnect(browser.level_list_retrieved)
+	var answer := {"numberOfPages": 4, "levels": range(9).map(func(i: int): return {"name": "Level %d" % i, "author": {"username": "Somebody"}, "difficulty": "Easy", "_id": str(i), "rates": []})}
+	browser.level_list_retrieved(0, 200, PackedStringArray(), JSON.stringify(answer).to_utf8_buffer())
+	await frames()
+	check("the levels only have a way back over them", t.shown_controls() == [t.BACK])
+	var opened := []
+	browser.level_selected.connect(func(container): opened.append(container.level_name))
+	var scroll: ScrollContainer = browser.get_node("ScrollContainer")
+	check("they get the whole height", scroll.size.y > 170)
+	await tap_levels(helper, Vector2(128, 200), Vector2(128, 80))
+	check("a finger scrolls them", scroll.scroll_vertical > 80)
+	check("without opening any", opened.is_empty() and browser.visible)
+	helper.speed = 0.0
+	scroll.scroll_vertical = 0
+	await frames()
+	var page: Control = menu.get_node("%Page")
+	await tap_levels(helper, page.get_node("Value").get_global_rect().end - Vector2(12, 8))
+	await tap_levels(helper, page.get_node("Value").get_global_rect().end - Vector2(12, 8))
+	check("tapping goes through the pages", page.selected_index == 2 and browser.page_number == 3)
+	check("and waits before loading", browser.get_node("%OnlineLevelList").get_child_count() == 9)
+	await tap_levels(helper, page.get_node("Value").get_global_rect().position + Vector2(12, 8))
+	check("and back", page.selected_index == 1)
+	browser.page_changes += 1
+	var edit: CustomLineEdit = browser.find_children("*", "CustomLineEdit", true, false)[0]
+	await tap_levels(helper, edit.get_global_rect().get_center())
+	check("tapping Search brings up a keyboard", helper.layer.visible and edit.focused)
+	helper.key_pressed("a")
+	helper.key_pressed("b")
+	helper.key_pressed("delete")
+	check("which types", edit.input_text == "A")
+	await tap_levels(helper, Vector2(200, 60))
+	check("a tap beside it closes it and does nothing else", not helper.layer.visible and page.selected_index == 1 and menu.get_node("%Sort").selected_index == 0)
+	scroll.scroll_vertical = 100
+	await frames()
+	await tap_levels(helper, browser.get_node("%OnlineLevelList").get_child(0).get_global_rect().get_center())
+	check("a tap opens a level", opened == ["Level 0"])
+	get_tree().current_scene = here
+	menu.queue_free()
+	await frames()
+
 func held(action: String) -> bool:
 	return Input.is_action_pressed(action + "_0")
 
@@ -222,6 +288,24 @@ func _ready() -> void:
 	await touch(t.centre_of(t.DPAD) + Vector2(0, 20))
 	await touch(Vector2.ZERO, false)
 	check("and goes through them", menu.current_container.selected_index == 0)
+
+	# Tapping there works again when the player turns it on.
+	while menu.current_container.name != "Touch":
+		menu.change_category(1)
+	await set_options({"settings": 1})
+	arrow = MenuMouse.area_of(list.options[TouchSettings.OPTIONS.keys().find("swap")].get_node("%RightArrow")).get_center()
+	row = MenuMouse.area_of(list.scroll_container).get_center()
+	await finger(row, true)
+	await finger(row + Vector2(0, -60))
+	await finger(row + Vector2(0, -60), false)
+	check("tapping can be turned on: a finger scrolls", list.scroll_container.scroll_vertical > 0)
+	list.scroll_container.scroll_vertical = 0
+	await frames()
+	var tapped := MenuMouse.area_of(list.options[1].get_node("%LeftArrow")).get_center()
+	await finger(tapped, true)
+	await finger(tapped, false)
+	check("and changes options", Settings.file.touch.menus == 0)
+	check("off is the default", Settings.defaults.touch.settings == 0)
 	menu.queue_free()
 	await frames()
 
@@ -315,6 +399,8 @@ func _ready() -> void:
 	check("and goes back to normal", pause.options[0].size.y < 24 and not pause.options[0].has_theme_stylebox_override("normal"))
 	pause.queue_free()
 	await frames()
+
+	await levels()
 
 	Settings.file.touch.look = 2
 	Settings.file.touch.moved = {"A": Vector2(1, 1)}

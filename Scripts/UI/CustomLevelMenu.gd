@@ -35,6 +35,7 @@ func _input(event: InputEvent) -> void:
 			
 func _ready() -> void:
 	has_entered = true
+	add_child(LevelsTouch.new(self))
 	ResourceSetter.cache.clear()
 	ResourceSetterNew.clear_cache()
 	
