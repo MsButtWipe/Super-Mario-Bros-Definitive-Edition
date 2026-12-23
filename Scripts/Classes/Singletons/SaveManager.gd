@@ -56,7 +56,8 @@ const SAVE_TEMPLATE := {
 	],
 	"HighScore": 0,
 	"ExtraWorldWin": false,
-	"SecondQuest": false
+	"SecondQuest": false,
+	"Modified": false
 }
 
 
@@ -114,7 +115,7 @@ func slot_is_empty(slot: int) -> bool:
 			var save := JSONParser.parse_to_dict(path)
 			for key in SAVE_TEMPLATE:
 				# LevelsVisited is skipped, because a fresh save can start with either of two values.
-				if key != "LevelsVisited" and save.get(key, SAVE_TEMPLATE[key]) != SAVE_TEMPLATE[key]:
+				if not key in ["LevelsVisited", "Modified"] and save.get(key, SAVE_TEMPLATE[key]) != SAVE_TEMPLATE[key]:
 					return false
 			if str(save.get("Ranks", "")).replace("Z", "") != "":
 				return false
@@ -196,7 +197,7 @@ func write_save(campaign: String = Global.current_campaign, force := false) -> v
 		save_json = SAVE_TEMPLATE.duplicate(true)
 	match Global.current_game_mode:
 		Global.GameMode.CAMPAIGN:
-			if Global.high_score < Global.score:
+			if Global.high_score < Global.score and not Modifiers.used:
 				Global.high_score = Global.score
 			save_json["World"] = Global.world_num
 			save_json["Level"] = Global.level_num
@@ -209,6 +210,7 @@ func write_save(campaign: String = Global.current_campaign, force := false) -> v
 			save_json["HighScore"] = Global.high_score
 			save_json["ExtraWorldWin"] = Global.extra_worlds_win
 			save_json["SecondQuest"] = Global.second_quest
+			save_json["Modified"] = Modifiers.used
 			if Global.in_custom_campaign():
 				save_json["LevelIdx"] = Global.custom_level_idx
 		Global.GameMode.CHALLENGE:
@@ -259,6 +261,7 @@ func apply_save(json := {}) -> void:
 		BooRaceHandler.best_times = json.get("BooBestTimes").duplicate()
 	Global.custom_level_idx = json.get("LevelIdx", 0)
 	Global.second_quest = json.get("SecondQuest", false)
+	Modifiers.used = json.get("Modified", false)
 
 func clear_save() -> void:
 	for i in [BooRaceHandler.cleared_boo_levels, ChallengeModeHandler.top_challenge_scores, ChallengeModeHandler.red_coins_collected, visited_levels]:

@@ -461,6 +461,8 @@ var has_hammer := false
 var spring_bouncing := false
 
 var low_gravity := false
+## Since the last time on the ground, for the modifier that allows them.
+var air_jumps := 0
 
 var gravity_vector := Vector2.DOWN
 
@@ -684,9 +686,9 @@ func physics_params(type: String, dict: Dictionary = {}, key: String = "") -> Va
 			break
 	if "MULT" not in type and is_movement:
 		if "ACCEL" in type or "SKID" in type:
-			mult_applied = accel_mult
+			mult_applied = accel_mult * Modifiers.run_speed()
 		elif "SPEED" in type:
-			mult_applied = speed_mult
+			mult_applied = speed_mult * (Modifiers.run_speed() if not type.begins_with("JUMP") else 1.0)
 	if power_state != null:
 		if key == "": key = power_state.state_name
 		if key in dict:
@@ -747,6 +749,8 @@ func apply_character_physics() -> void:
 	if (!json.has("physics")):
 		return
 	for key in json.physics:
+		if not before_character.has(key):
+			before_character[key] = get(key).duplicate(true) if get(key) is Dictionary else get(key)
 		if key in ["PHYSICS_PARAMETERS", "CLASSIC_PARAMETERS", "POWER_PARAMETERS", "ENDING_PARAMETERS"]:
 			if apply_gameplay_changes:
 				if get(key) is Dictionary and json.physics[key] is Dictionary:
@@ -760,6 +764,24 @@ func apply_character_physics() -> void:
 				set(key, json.physics[key])
 	if apply_gameplay_changes:
 		physics_dict = PHYSICS_PARAMETERS if Settings.file.gameplay.physics_style else CLASSIC_PARAMETERS
+
+## What this character changed, as it was before.
+var before_character := {}
+
+## Turns into the character that was chosen in the pause menu.
+func change_character() -> void:
+	for key in before_character:
+		set(key, before_character[key])
+	before_character.clear()
+	physics_dict = PHYSICS_PARAMETERS if Settings.file.gameplay.physics_style else CLASSIC_PARAMETERS
+	character = CHARACTERS[int(Global.player_characters[player_id])]
+	apply_character_physics()
+	apply_character_sfx_map()
+	set_power_state_frame()
+	handle_collision_shapes()
+	handle_invincible_palette()
+	# A longer character may not fit where a shorter one stood.
+	check_for_block()
 
 func apply_classic_physics() -> void:
 	var json = JSONParser.parse_to_dict("res://Resources/ClassicPhysics.json")
@@ -813,6 +835,7 @@ func _physics_process(delta: float) -> void:
 			Global.log_comment("NOCLIP Enabled")
 
 	up_direction = -gravity_vector
+	Modifiers.update_player(self)
 	handle_water_detection()
 	handle_collision_shapes()
 	handle_step_collision()
@@ -822,7 +845,7 @@ func _physics_process(delta: float) -> void:
 	handle_star(delta)
 	handle_hammer(delta)
 	handle_wing_flight(delta)
-	on_ice = %IceCheck.is_colliding() and is_on_floor()
+	on_ice = (%IceCheck.is_colliding() or Modifiers.is_on("ice")) and is_on_floor()
 	air_frames = (air_frames + 1 if is_on_floor() == false else 0)
 	if is_actually_on_ceiling() and can_bump_sfx:
 		bump_ceiling()
@@ -865,8 +888,8 @@ func apply_gravity(delta: float) -> void:
 	else:
 		if sign(gravity_vector.y) * velocity.y + physics_params("JUMP_HOLD_SPEED_THRESHOLD") > 0.0:
 			gravity = calculate_speed_param("FALL_GRAVITY", velocity_x_jump_stored)
-	velocity += (gravity_vector * ((gravity / (1.5 if low_gravity else 1.0)) / delta)) * delta
-	var target_fall: float = physics_params("MAX_FALL_SPEED")
+	velocity += (gravity_vector * ((gravity * Modifiers.gravity() / (1.5 if low_gravity else 1.0)) / delta)) * delta
+	var target_fall: float = physics_params("MAX_FALL_SPEED") * sqrt(Modifiers.gravity())
 	if in_water:
 		target_fall = physics_params("MAX_SWIM_FALL_SPEED")
 	if gravity_vector.y >= 0:
@@ -879,6 +902,8 @@ func camera_make_current() -> void:
 	camera.make_current()
 	
 func can_fire_projectile():
+	if Modifiers.is_on("rapid"):
+		return true
 	return (not cooldown) and ((projectile_amount < physics_params("MAX_PROJ_COUNT", POWER_PARAMETERS) or physics_params("MAX_PROJ_COUNT", POWER_PARAMETERS) < 0))
 
 func play_animation(animation_name := "", force := false) -> void:
@@ -979,7 +1004,7 @@ func enemy_bounce_off(add_combo := true, award_score := true) -> void:
 func add_stomp_combo(award_score := true) -> void:
 	if stomp_combo >= 10:
 		if award_score:
-			if [Global.GameMode.CHALLENGE, Global.GameMode.BOO_RACE].has(Global.current_game_mode) or Settings.file.difficulty.inf_lives:
+			if [Global.GameMode.CHALLENGE, Global.GameMode.BOO_RACE].has(Global.current_game_mode) or Modifiers.has_infinite_lives():
 				Global.score += 10000
 				score_note_spawner.spawn_note(10000)
 			else:
@@ -1031,7 +1056,7 @@ func handle_invincible_palette() -> void:
 	sprite.material.set_shader_parameter("invincible_palette", $InvinciblePalette.texture)
 	sprite.material.set_shader_parameter("invincible_palette_size", $InvinciblePalette.texture.get_height())
 	sprite.material.set_shader_parameter("palette_idx", POWER_STATES.find(power_state.state_name))
-	sprite.material.set_shader_parameter("enabled", (has_star or (palette_transform and transforming)))
+	sprite.material.set_shader_parameter("enabled", (has_star or Modifiers.is_on("rainbow") or (palette_transform and transforming)))
 
 func handle_block_collision_detection() -> void:
 	if ["Pipe", "Dead"].has(state_machine.state.name): return
@@ -1048,6 +1073,8 @@ func handle_directions() -> void:
 		input_direction = -1
 	if Global.player_action_pressed("move_left", player_id) && Global.player_action_pressed("move_right", player_id):
 		input_direction = 0 # Muh accuracies
+	if Modifiers.is_on("auto_run"):
+		input_direction = 1
 	velocity_direction = sign(velocity.x)
 
 # SkyanUltra: Moved projectile handling code into Player for compatibility
@@ -1087,7 +1114,10 @@ const POWER_PARAM_LIST = {
 
 func handle_projectile_firing(delta: float) -> void:
 	if (state_machine.state.name == "Normal") and not (physics_params("PROJ_TYPE", POWER_PARAMETERS) == ""):
-		if Global.player_action_just_pressed("action", player_id) and can_fire_projectile() and delta > 0:
+		var fires: bool = Global.player_action_just_pressed("action", player_id)
+		if Modifiers.is_on("rapid") and Global.player_action_pressed("action", player_id):
+			fires = fires or Engine.get_physics_frames() % Modifiers.RAPID_FRAMES == 0
+		if fires and can_fire_projectile() and delta > 0:
 			var recoil = calculate_angle_param("PROJ_RECOIL")
 			if recoil:
 				var recoilx = recoil[0]
@@ -1236,9 +1266,12 @@ func handle_wing_flight(delta: float) -> void:
 
 func damage(type: String = "") -> void:
 	last_damage_source = type
-	if can_hurt == false or is_invincible:
+	if can_hurt == false or is_invincible or Modifiers.is_on("invincible"):
 		return
 	times_hit += 1
+	if Modifiers.is_on("one_hit"):
+		die()
+		return
 	var damage_state = power_state.damage_state
 	if damage_state != null:
 		damaged.emit()
@@ -1291,6 +1324,13 @@ func die(pit: bool = false, type: String = "") -> void:
 		return
 	if LocalMultiplayer.together() and (LocalMultiplayer.level_over or Global.transitioning_scene):
 		return
+	if pit and Modifiers.is_on("walls"):
+		return
+	if pit and Modifiers.is_on("pits"):
+		Modifiers.jump_out(self)
+		return
+	if not pit and Modifiers.is_on("invincible") and not time_ran_out:
+		return
 	if type != "": last_damage_source = type if type in valid_death_types else ""
 	is_dead = true
 	visible = not pit
@@ -1337,7 +1377,7 @@ func death_load() -> void:
 
 	# Handle lives decrement for CAMPAIGN and MARATHON
 	if [Global.GameMode.CAMPAIGN, Global.GameMode.MARATHON].has(Global.current_game_mode):
-		if Settings.file.difficulty.inf_lives == 0 and LocalMultiplayer.mode != LocalMultiplayer.Mode.VS:
+		if not Modifiers.has_infinite_lives() and LocalMultiplayer.mode != LocalMultiplayer.Mode.VS:
 			Global.lives -= 1
 	if LocalMultiplayer.pass_turn():
 		return
@@ -1377,15 +1417,18 @@ func death_load() -> void:
 	# Determine which action to take
 	if death_actions.has(Global.current_game_mode):
 		death_actions[Global.current_game_mode].call()
-	elif Global.lives <= 0 and Settings.file.difficulty.inf_lives == 0:
+	elif Global.lives <= 0 and not Modifiers.has_infinite_lives():
 		death_actions["game_over"].call()
 	elif Global.time <= 0:
 		death_actions["time_up"].call()
 	else:
 		death_actions["default_reload"].call()
 
+var time_ran_out := false
+
 func time_up() -> void:
 	LocalMultiplayer.time_is_up = true
+	time_ran_out = true
 	die()
 
 func set_power_state_frame() -> void:
@@ -1633,7 +1676,7 @@ func calculate_speed_param(param = "", speed = velocity.x):
 	return physics_params(param)
 
 func calculate_jump_height(jump_height = physics_params("JUMP_SPEED_IDLE"), jump_incr = physics_params("JUMP_INCR")) -> float: # Thanks wye love you xxx
-	return -(jump_height + jump_incr * int(abs(velocity.x) / 25))
+	return -(jump_height + jump_incr * int(abs(velocity.x) / 25)) * Modifiers.jump_speed()
 
 const SMOKE_PARTICLE = preload("res://Scenes/Prefabs/Particles/SmokeParticle.tscn")
 

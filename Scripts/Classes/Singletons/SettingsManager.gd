@@ -152,7 +152,8 @@ var file := {
 		"flagpole_lives": 0,
 		"game_over_behaviour": 0,
 		"extra_checkpoints": 0,
-	}
+	},
+	"modifiers": {}
 }
 
 ## What a new player starts with, for resetting.

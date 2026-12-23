@@ -184,6 +184,7 @@ func open_multiplayer_story() -> void:
 	%StoryOptions.open()
 
 func setup_account() -> void:
+	GameBanana.needs_reload = false
 	# These are always there, invisibly covering the screen, so let the mouse through.
 	for cover: Control in [$CanvasLayer/QuitDialog, %AchievementUnlock]:
 		cover.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -270,6 +271,10 @@ func play_bgm() -> void:
 
 func _process(_delta: float) -> void:
 	Global.can_time_tick = false
+	# A mod that finished in the background only shows up in the lists after loading this screen again.
+	if GameBanana.needs_reload and GameBanana.busy_mod == 0 and %Options1.active and not Global.transitioning_scene:
+		GameBanana.needs_reload = false
+		Global.transition_to_scene("res://Scenes/Levels/TitleScreen.tscn")
 	AccountManager.can_replace_progress = %Options1.active or %Extras.active or account_menu.visible
 	var entry := active_options.options[active_options.selected_index]
 	cursor.global_position = entry.global_position + Vector2(-10 if entry.size.y > 20 else -8, roundf(entry.size.y / 2) - 4)

@@ -11,6 +11,7 @@ func check(what: String, ok: bool) -> void:
 
 func use_device(device: String) -> void:
 	Global.config_path = "user://test_accounts/" + device
+	GameBanana.installed = {}
 	DirAccess.make_dir_recursive_absolute(Global.config_path)
 	SaveManager.current_slot = 1
 	SaveManager.reload_slot()
@@ -61,6 +62,17 @@ func run() -> void:
 	use_device("pc")
 	await AccountManager.sync()
 	check("the first device catches up", Global.world_num == 5)
+	GameBanana.installed = {"7": {"name": "Seven", "file": 70, "date": 1, "paths": []}}
+	Global.unlock_achievement(Global.AchievementID.SMB1_CLEAR)
+	AccountManager.sync_timer.stop()
+	await AccountManager.sync()
+	check("mods and achievements go up at once", int(AccountManager.session.revision) >= 3 and AccountManager.pack_slot().hash == AccountManager.session.synced)
+	var revision := int(AccountManager.session.revision)
+	use_device("phone")
+	check("the other device has neither yet", not Global.achievements.contains("1") and GameBanana.missing_mods().is_empty())
+	await AccountManager.sync()
+	check("then it has the achievement, and knows about the mod", Global.achievements.contains("1") and GameBanana.missing_mods() == {"7": 70})
+	use_device("pc")
 	play_to(6)
 
 	use_device("phone")
@@ -71,7 +83,7 @@ func run() -> void:
 	check("two different saves are a conflict", not AccountManager.conflict.is_empty())
 	check("a conflict changes nothing by itself", SaveManager.load_save("SMB1").World == 6)
 	await AccountManager.resolve_conflict(true)
-	check("keeping this device uploads it", AccountManager.conflict.is_empty() and int(AccountManager.session.revision) == 4)
+	check("keeping this device uploads it", AccountManager.conflict.is_empty() and int(AccountManager.session.revision) == revision + 2)
 
 	use_device("phone")
 	play_to(8)

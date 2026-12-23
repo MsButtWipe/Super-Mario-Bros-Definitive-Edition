@@ -93,7 +93,9 @@ func _physics_process(delta: float) -> void:
 		return
 	var jump_button := MOUSE_BUTTON_LEFT if Settings.file.mouse.play_buttons == 0 else MOUSE_BUTTON_RIGHT
 	var run_button := MOUSE_BUTTON_RIGHT if jump_button == MOUSE_BUTTON_LEFT else MOUSE_BUTTON_LEFT
-	var offset := mouse - character.get_global_transform_with_canvas().origin
+	var offset := mouse - Modifiers.seen_at(character.get_global_transform_with_canvas().origin)
+	if Modifiers.upside_down():
+		offset.y = -offset.y
 	var stop: float = STOP_DISTANCES[Settings.file.mouse.play_distance]
 	# Once walking, go all the way instead of stuttering at the edge.
 	if held.get("move_left", false) or held.get("move_right", false):

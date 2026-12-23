@@ -37,7 +37,7 @@ const VERSION_CHECK_URL := "https://cdn.jsdelivr.net/gh/JHDev2006/Super-Mario-Br
 const SNAPSHOT_CHECK_URL := "https://cdn.jsdelivr.net/gh/JHDev2006/Super-Mario-Bros.-Remastered-Public@refs/heads/1.1/snapshot_version.txt"
 ## Version of Definitive Edition itself. version.txt stays on the Remastered version it is based on,
 ## because saved levels record it.
-const EDITION_VERSION := "1.0.0"
+const EDITION_VERSION := "1.1.0"
 
 ## The file a personal build can carry, so the player is not asked for a ROM. Never commit it.
 const BUNDLED_ROM_PATH := "res://BundledRom/baserom.nes"
@@ -118,7 +118,7 @@ var coins := 0:
 	set(value):
 		coins = value
 		if coins >= 100:#
-			if Settings.file.difficulty.inf_lives == 0 and (current_game_mode != GameMode.CHALLENGE and current_campaign != "SMBANN"):
+			if not Modifiers.has_infinite_lives() and (current_game_mode != GameMode.CHALLENGE and current_campaign != "SMBANN"):
 				lives += floor(coins / 100.0)
 				AudioManager.play_sfx("1_up", get_viewport().get_camera_2d().get_screen_center_position())
 			coins = coins % 100
@@ -465,17 +465,17 @@ func get_int_version_num(version_num := "") -> int:
 func player_action_pressed(action := "", player_id = 0) -> bool:
 	if SpeedrunHandler.simulating_inputs:
 		player_id = "s"
-	return Input.is_action_pressed(action + "_" + str(player_id))
+	return Input.is_action_pressed(Modifiers.action_for(action) + "_" + str(player_id))
 
 func player_action_just_pressed(action := "", player_id = 0) -> bool:
 	if SpeedrunHandler.simulating_inputs:
 		player_id = "s"
-	return multibind_action_just_pressed(action + "_" + str(player_id))
+	return multibind_action_just_pressed(Modifiers.action_for(action) + "_" + str(player_id))
 
 func player_action_just_released(action := "", player_id = 0) -> bool:
 	if SpeedrunHandler.simulating_inputs:
 		player_id = "s"
-	return Input.is_action_just_released(action + "_" + str(player_id))
+	return Input.is_action_just_released(Modifiers.action_for(action) + "_" + str(player_id))
 
 func tally_time() -> void:
 	if tallying_score:
@@ -547,6 +547,7 @@ func clear_saved_values() -> void:
 	coins = 0
 	score = 0
 	lives = 3
+	Modifiers.used = false
 	player_power_states = "0000"
 
 ## Reads a scene in the background, so that the game keeps moving meanwhile.
@@ -631,7 +632,7 @@ var recording_dir = config_path.path_join("marathon_recordings")
 
 func update_game_status() -> void:
 	var lives_str := str(lives)
-	if Settings.file.difficulty.inf_lives == 1:
+	if Modifiers.has_infinite_lives():
 		lives_str = "∞"
 	var string := "Coins = " + str(coins) + " Lives = " + lives_str
 
@@ -723,6 +724,8 @@ func level_editor_is_editing() -> bool:
 	return level_editor.current_state != LevelEditor.EditorState.PLAYTESTING
 
 func unlock_achievement(achievement_id := AchievementID.SMB1_CLEAR) -> void:
+	if Modifiers.is_cheating():
+		return
 	achievements[achievement_id] = "1"
 	if achievement_id != AchievementID.COMPLETIONIST:
 		check_completionist_achievement()

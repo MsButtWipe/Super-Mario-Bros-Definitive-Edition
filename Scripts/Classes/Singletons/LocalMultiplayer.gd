@@ -192,7 +192,7 @@ func lose_player(player: Player, pit: bool) -> void:
 	player.remove_from_group("Players")
 	player.stop_all_timers()
 	Global.player_power_states[player.player_id] = "0"
-	if mode == Mode.COOP and not time_is_up and Settings.file.difficulty.inf_lives == 0:
+	if mode == Mode.COOP and not time_is_up and not Modifiers.has_infinite_lives():
 		Global.lives -= 1
 	var mask := player.collision_mask
 	player.state_machine.transition_to("Dead", {"Pit": pit})
@@ -201,7 +201,7 @@ func lose_player(player: Player, pit: bool) -> void:
 	await get_tree().create_timer(RESPAWN_TIME, false).timeout
 	while is_instance_valid(player) and player.is_inside_tree() and not level_over:
 		var partner := leader()
-		var has_life: bool = mode == Mode.VS or Global.lives > 0 or Settings.file.difficulty.inf_lives != 0
+		var has_life: bool = mode == Mode.VS or Global.lives > 0 or Modifiers.has_infinite_lives()
 		if has_life and partner != null and is_safe(partner):
 			player.collision_mask = mask
 			bring_back(player, partner)
@@ -303,7 +303,7 @@ func pass_turn() -> bool:
 	if mode != Mode.TURNS:
 		return false
 	remember_turn()
-	games[turn].out = Global.lives <= 0 and Settings.file.difficulty.inf_lives == 0
+	games[turn].out = Global.lives <= 0 and not Modifiers.has_infinite_lives()
 	for step in range(1, player_count()):
 		var next := (turn + step) % player_count()
 		if not games[next].out:

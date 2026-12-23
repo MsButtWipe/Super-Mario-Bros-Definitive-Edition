@@ -26,11 +26,18 @@ static func add_to_title(screen: TitleScreen) -> void:
 		layout.lists = screen.find_children("*", "VBoxContainer", true, false).filter(func(list): return list is TitleScreenOptions)
 		screen.add_child(layout)
 
-static func add_to_pause(menu: Control) -> void:
-	if TouchControls.enabled and not menu.options.is_empty():
-		var layout := TouchMenuLayout.new()
-		layout.lists = [menu]
-		menu.add_child(layout)
+static func add_to_pause(menu: Control) -> TouchMenuLayout:
+	if not TouchControls.enabled or menu.options.is_empty():
+		return null
+	var layout := TouchMenuLayout.new()
+	layout.lists = [menu]
+	menu.add_child(layout)
+	return layout
+
+## The menu has other entries now.
+func start_over() -> void:
+	put_back()
+	shown_as = []
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS

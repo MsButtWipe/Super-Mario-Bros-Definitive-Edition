@@ -408,7 +408,7 @@ func check_for_medal_achievement() -> void:
 	var has_bronze_levels_any := true
 	var has_bronze_full := false
 	
-	if Global.current_game_mode == Global.GameMode.DISCO:
+	if Global.current_game_mode == Global.GameMode.DISCO or not LEVEL_GOLD_ANY_TIMES.has(Global.current_campaign):
 		return
 	
 	

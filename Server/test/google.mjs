@@ -47,6 +47,11 @@ export function makeGoogle() {
       google.files.set(id, { about: JSON.parse(parts[0]), bytes: Buffer.from(parts[1], "latin1") });
       return json(200, { id });
     }
+    const updated = google.files.get(url.pathname.match(/^\/upload\/drive\/v3\/files\/(.+)$/)?.[1]);
+    if (updated && request.method === "PATCH") {
+      updated.bytes = Buffer.from(await request.arrayBuffer());
+      return json(200, {});
+    }
     const file = google.files.get(url.pathname.match(/^\/drive\/v3\/files\/(.+)$/)?.[1]);
     return file && url.searchParams.get("alt") === "media" ? new Response(file.bytes) : json(404, { error: { code: 404 } });
   };

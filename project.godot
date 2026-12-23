@@ -52,6 +52,7 @@ ImportTransfer="*res://Scripts/Classes/Singletons/ImportTransfer.gd"
 TouchControls="*res://Scripts/Classes/Singletons/TouchControls.gd"
 LocalMultiplayer="*res://Scripts/Classes/Singletons/LocalMultiplayer.gd"
 OnlinePlay="*res://Scripts/Classes/Singletons/OnlinePlay.gd"
+Modifiers="*res://Scripts/Classes/Singletons/Modifiers.gd"
 MenuMouse="*res://Scripts/Classes/Singletons/MenuMouse.gd"
 MousePlay="*res://Scripts/Classes/Singletons/MousePlay.gd"
 

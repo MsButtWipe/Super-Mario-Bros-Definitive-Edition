@@ -125,6 +125,10 @@ func sync() -> void:
 			await upload(local, int(remote.revision))
 		else:
 			last_error = ""
+	# Only once both sides are the same, and uploaded at once, so that the list of mods never causes two different saves.
+	if is_signed_in() and conflict.is_empty() and last_error == "" and pack_slot().hash == session.synced:
+		if GameBanana.share_list():
+			await upload(pack_slot(), int(session.revision))
 	busy = false
 
 func upload(local: Dictionary, base_revision: int) -> void:

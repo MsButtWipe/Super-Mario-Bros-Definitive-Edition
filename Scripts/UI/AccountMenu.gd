@@ -95,9 +95,15 @@ func build_page() -> void:
 			add_row("slot", next_slot)
 			add_row("MENU_ACCOUNT_SYNC", AccountManager.sync)
 			add_row("IMPORT_TITLE", choose_devices)
+			add_row("MENU_ACCOUNT_MODS", go_to.bind("mods"))
 			add_row("MENU_ACCOUNT_LOG_OUT", log_out)
 			add_row("MENU_ACCOUNT_DELETE", go_to.bind("delete"))
 			add_row("MENU_ACCOUNT_BACK", close)
+		"mods":
+			title.text = tr("MENU_ACCOUNT_MODS")
+			add_row("ACCOUNT_MODS_INSTALL", install_mods)
+			add_row("ACCOUNT_MODS_SYNC", sync_own_mods)
+			add_row("MENU_ACCOUNT_BACK", go_to.bind("account"))
 		"delete":
 			title.text = tr("MENU_ACCOUNT_DELETE")
 			message = tr("MENU_ACCOUNT_DELETE_NOTE")
@@ -112,6 +118,8 @@ func build_page() -> void:
 			add_row("MENU_ACCOUNT_LATER", close)
 
 func row_text(row: Dictionary) -> String:
+	if row.text == "ACCOUNT_MODS_INSTALL":
+		return tr("GAMEBANANA_CANCEL") if GameBanana.busy_mod != 0 else tr(row.text).replace("{COUNT}", str(GameBanana.missing_mods().size()))
 	if row.text != "slot":
 		return super(row)
 	var text := "%s %d" % [tr("MENU_SLOT_FILE"), SaveManager.current_slot]
@@ -120,6 +128,10 @@ func row_text(row: Dictionary) -> String:
 	return text + "  ◄►"
 
 func page_note() -> String:
+	if page == "mods":
+		if GameBanana.busy_mod != 0:
+			return "%s %d%%" % [GameBanana.busy_name.left(24), int(GameBanana.progress() * 100)]
+		return tr("ACCOUNT_MODS_NOTE" if ImportTransfer.is_linked() else "ACCOUNT_MODS_LINK_NOTE")
 	return {"start": tr("MENU_ACCOUNT_SLOT_NOTE"), "account": sync_status()}.get(page, "")
 
 func refresh() -> void:
@@ -143,7 +155,7 @@ func length_of(field: String) -> int:
 	return {"username": NAME_LENGTH, "code": CODE_LENGTH}.get(field, PASSWORD_LENGTH)
 
 func step_back() -> void:
-	if page in ["login", "signup", "recover", "delete"]:
+	if page in ["login", "signup", "recover", "delete", "mods"]:
 		go_to(home_page())
 	elif page != "code":
 		close()
@@ -243,6 +255,41 @@ func leave_code() -> void:
 		close()
 		return
 	go_to(home_page())
+
+func _process(delta: float) -> void:
+	super(delta)
+	if visible and page == "mods" and GameBanana.busy_mod != 0 and not waiting:
+		message = ""
+		refresh()
+
+func install_mods() -> void:
+	if GameBanana.busy_mod != 0:
+		GameBanana.cancel()
+	elif GameBanana.missing_mods().is_empty():
+		message = tr("ACCOUNT_MODS_ALL_HERE")
+		refresh()
+	else:
+		await GameBanana.install_missing()
+		refresh()
+
+func sync_own_mods() -> void:
+	if not ImportTransfer.is_linked():
+		message = tr("ACCOUNT_MODS_LINK_NOTE")
+		refresh()
+		return
+	waiting = true
+	refresh()
+	var answer: Dictionary = await OwnMods.sync()
+	waiting = false
+	if not visible or page != "mods":
+		return
+	message_is_error = answer.error != ""
+	if answer.error == "":
+		message = tr("ACCOUNT_MODS_SYNCED").replace("{GOT}", str(answer.got)).replace("{SAVED}", str(answer.saved))
+	else:
+		var key: String = "IMPORT_ERROR_" + answer.error.to_upper()
+		message = tr(key) if tr(key) != key else error_text(answer.error)
+	refresh()
 
 func choose_devices() -> void:
 	if AccountManager.busy:

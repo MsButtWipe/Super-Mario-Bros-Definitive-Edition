@@ -83,7 +83,7 @@ func hide_for_menu(hidden: bool) -> void:
 	update_visibility()
 
 func in_level() -> bool:
-	return is_instance_valid(Global.current_level) and not Global.in_title_screen and not get_tree().paused
+	return is_inside_tree() and is_instance_valid(Global.current_level) and not Global.in_title_screen and not get_tree().paused
 
 ## Whether leaving a menu, or pausing, needs a button on the screen.
 func needs_back() -> bool:
@@ -231,9 +231,17 @@ func shown_controls() -> Array:
 	if in_level() and not preview:
 		return [DPAD] + shown_buttons() if options.show != 0 else ["pause"] + chat
 	var back := chat if first_menu else [BACK] + chat
-	if menu_open or big_buttons or options.show == 0 or (options.menus == 0 and not preview):
+	if menu_open or options.show == 0 or (options.menus == 0 and not preview):
 		return back
-	return [DPAD] + shown_buttons().filter(func(control): return control != "chat") + back
+	# Everything else can be tapped, so only what is long to go through gets a D-pad.
+	if preview or Global.current_game_mode == Global.GameMode.LEVEL_EDITOR:
+		return [DPAD] + shown_buttons().filter(func(control): return control != "chat") + back
+	if MenuMouse.needs_dpad():
+		return [DPAD, "A"] + back
+	if big_buttons or MenuMouse.has_menu():
+		return back
+	# Screens that wait for a button.
+	return ["A"] + back
 
 ## The chat button is only there while playing online.
 func shown_buttons() -> Array:
@@ -481,7 +489,8 @@ func draw_controls() -> void:
 func draw_movement(centre: Vector2, size: float, line: Color, fill: Color, held_fill: Color, mark: Color, held: Array, colour: Color) -> void:
 	pad.draw_circle(centre, radius_of(DPAD), fill)
 	pad.draw_arc(centre, radius_of(DPAD), 0, TAU, 32, line, 1)
-	if options.movement == Movement.DPAD:
+	# A stick is for playing. Menus only know four directions.
+	if options.movement == Movement.DPAD or not (in_level() or editing):
 		for button in DIRECTIONS:
 			var forward: Vector2 = DIRECTIONS[button] * size
 			var side := forward.orthogonal() * 6

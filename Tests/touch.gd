@@ -59,6 +59,7 @@ func _ready() -> void:
 	var level := Node.new()
 	add_child(level)
 
+	t.preview = true
 	await set_options()
 	check("the buttons show", t.visible)
 	await touch(t.centre_of("A"))
@@ -100,6 +101,7 @@ func _ready() -> void:
 			ok = ok and Rect2(Vector2.ZERO, t.pad.size).grow(0.1).encloses(Rect2(t.centre_of(control), Vector2.ZERO).grow(t.radius_of(control)))
 		check("size %d fits on the screen, A beside B" % size, ok and t.centre_of("A").distance_to(t.centre_of("B")) >= t.radius_of("A") * 2)
 
+	t.preview = false
 	await set_options({"menus": 0})
 	check("hidden in menus, except the way back", t.visible and t.shown_controls() == [t.BACK])
 	t.preview = true
@@ -220,6 +222,51 @@ func _ready() -> void:
 	await finger(arrow, false)
 	check("then changes the row", Settings.file.touch.swap == 1)
 	menu.queue_free()
+	await frames()
+
+	# Swiping through the characters, with the joystick chosen for playing.
+	await set_options({"movement": 1})
+	check("the screen without a menu waits for A", t.shown_controls() == ["A", t.BACK])
+	var characters: Control = load("res://Scenes/Prefabs/UI/CharacterSelect.tscn").instantiate()
+	add_child(characters)
+	characters.set_anchors_preset(Control.PRESET_FULL_RECT)
+	characters.open()
+	await get_tree().create_timer(0.3).timeout
+	check("choosing a character has a D-pad", t.shown_controls().has(t.DPAD) and t.shown_controls().has(t.BACK))
+	var middle := MenuMouse.area_of(characters.get_node("%Selected")).get_center()
+	var chosen := [false]
+	characters.selected.connect(func(): chosen[0] = true)
+	characters.selected_index = 0
+	await finger(middle, true)
+	await finger(middle + Vector2(-20, 3))
+	await finger(middle + Vector2(-20, 3), false)
+	check("a swipe to the left shows the next one", characters.selected_index == 1)
+	await finger(middle, true)
+	await finger(middle + Vector2(25, 0))
+	await finger(middle + Vector2(50, 0))
+	await finger(middle + Vector2(50, 0), false)
+	check("and to the right the one before", characters.selected_index == 0)
+	check("without choosing any", characters.active and not chosen[0])
+	await finger(middle, true)
+	check("a tap waits for the finger to lift there too", characters.active)
+	await finger(middle, false)
+	check("then chooses", chosen[0] and not characters.active)
+	characters.queue_free()
+	await frames()
+	SaveManager.apply_save(SaveManager.load_save("SMB1"))
+	var stars: Node = load("res://Scenes/Levels/AchievementMenu.tscn").instantiate()
+	add_child(stars)
+	await frames()
+	check("the achievements only have a way back", t.shown_controls() == [t.BACK])
+	var star_list := MenuMouse.scroller_of(stars)
+	star_list.scroll_vertical = 0
+	await frames()
+	var star := MenuMouse.area_of(star_list).get_center()
+	await finger(star, true)
+	await finger(star + Vector2(0, -50))
+	await finger(star + Vector2(0, -50), false)
+	check("and scroll with a finger", star_list.scroll_vertical == 50)
+	stars.queue_free()
 	await frames()
 
 	# iPhones: no Back gesture, and a notch.

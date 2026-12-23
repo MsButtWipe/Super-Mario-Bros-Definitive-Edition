@@ -51,7 +51,7 @@ func _ready() -> void:
 		SaveManager.write_save(Global.current_campaign)
 	DiscordManager.set_discord_status("Playing " + Global.current_campaign + ": " + str(world_num) + "-" + str(Global.level_num))
 	%WorldNum.text = str(world_num) +"-" + str(Global.level_num)
-	if Settings.file.difficulty.inf_lives:
+	if Modifiers.has_infinite_lives():
 		%LivesCount.text = "*  ∞"
 	elif Global.lives < 100:
 		%LivesCount.text = "* " + (str(Global.lives).lpad(2, " "))

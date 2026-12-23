@@ -1061,6 +1061,7 @@ metadata/_custom_type_script = "uid://xem6lai3ufyj"
 
 [node name="StoryPause" parent="." unique_id=1261044366 instance=ExtResource("5_6nbcw")]
 visible = false
+has_extras = true
 
 [node name="MarathonPause" parent="." unique_id=1709844359 instance=ExtResource("6_h6tvq")]
 visible = false

@@ -173,6 +173,9 @@ func in_air() -> void:
 	if Global.player_action_just_pressed("jump", player.player_id):
 		if player.in_water or player.flight_meter > 0:
 			swim_up()
+		elif Modifiers.can_jump_in_air(player):
+			player.air_jumps += 1
+			player.jump()
 		else:
 			jump_queued = true
 			jump_buffer = player.physics_params("JUMP_BUFFER")

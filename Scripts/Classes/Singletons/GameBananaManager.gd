@@ -13,10 +13,22 @@ const PAGE_SIZE := 5
 const PICTURE_LIMIT := 60
 
 signal changed
+## A mod that was started with start() is done. The problem is "" when it worked.
+signal finished(key: String, problem: String)
+signal download_ended(answer: Array)
 
 ## The mod being downloaded or installed, or 0.
 var busy_mod := 0
+var busy_key := ""
+var busy_name := ""
 var installing := false
+var cancelled := false
+## The mod whose page is open. Everything about the others is told in a notice.
+var watched_key := ""
+## Mods with code that came in while nobody was looking, and the file that still needs a yes.
+var needs_yes: Dictionary[String, int] = {}
+## While the account's mods are being brought here.
+var fetching := false
 ## Set when something was installed or removed that the menus haven't loaded yet.
 var needs_reload := false
 var server := "https://gamebanana.com"
@@ -25,6 +37,8 @@ var download: HTTPRequest = null
 var installed := {}
 
 func _ready() -> void:
+	# Downloads go on while a level is paused.
+	process_mode = Node.PROCESS_MODE_ALWAYS
 	for argument in OS.get_cmdline_user_args():
 		if argument.begins_with("--gamebanana="):
 			server = argument.trim_prefix("--gamebanana=")
@@ -106,6 +120,27 @@ func make_picture(data: PackedByteArray) -> Texture2D:
 
 # --- Installing ---
 
+## Installs a file without anyone having to wait for it.
+func start(mod: Dictionary, file: Dictionary, allow_code := false) -> void:
+	var key := key_of(mod)
+	needs_yes.erase(key)
+	var problem := await install(mod, file, allow_code)
+	if key != watched_key and problem != "cancelled":
+		if problem == "code":
+			needs_yes[key] = int(file._idRow)
+		var text := "GAMEBANANA_NOTICE" + ("" if problem == "" else "_CODE" if problem == "code" else "_FAILED")
+		Notice.show_text(tr(text).replace("{MOD}", str(mod._sName).left(40)))
+	finished.emit(key, problem)
+
+## Stops the download, or leaves out what is being unpacked.
+func cancel() -> void:
+	if busy_mod == 0 or cancelled:
+		return
+	cancelled = true
+	if download != null:
+		download.cancel_request()
+		download_ended.emit([HTTPRequest.RESULT_REQUEST_FAILED, 0])
+
 ## Downloads and installs one of a mod's files. Returns "" or what went wrong.
 func install(mod: Dictionary, file: Dictionary, allow_code := false) -> String:
 	if busy_mod != 0:
@@ -116,6 +151,9 @@ func install(mod: Dictionary, file: Dictionary, allow_code := false) -> String:
 		return "archive"
 	busy_mod = int(mod._idRow)
 	var key := key_of(mod)
+	busy_key = key
+	busy_name = str(mod._sName)
+	cancelled = false
 	installing = false
 	var folder: String = Global.config_path.path_join("gamebanana_temp")
 	SaveManager.delete_folder(folder)
@@ -132,13 +170,14 @@ func install(mod: Dictionary, file: Dictionary, allow_code := false) -> String:
 		while not WorkerThreadPool.is_task_completed(task):
 			await get_tree().process_frame
 		WorkerThreadPool.wait_for_task_completion(task)
-		result = installer.error
+		result = installer.error if not cancelled else "cancelled"
 		if result == "":
 			# The new version is ready, so the old one can go.
 			var was_on := remove_files(key)
 			var paths := installer.finish()
 			installed[key] = {"name": str(mod._sName), "file": int(file._idRow), "date": int(file.get("_tsDateAdded", 0)), "paths": paths}
 			save_record()
+			share_list()
 			for path in paths:
 				if was_on and path.begins_with("resource_packs/"):
 					set_pack(path.get_file(), true)
@@ -146,6 +185,8 @@ func install(mod: Dictionary, file: Dictionary, allow_code := false) -> String:
 			result = installer.error
 	SaveManager.delete_folder(folder)
 	busy_mod = 0
+	busy_key = ""
+	installing = false
 	changed.emit()
 	return result
 
@@ -155,10 +196,13 @@ func download_file(url: String, path: String, checksum: String) -> String:
 	download.use_threads = true
 	add_child(download)
 	var answer := [HTTPRequest.RESULT_CANT_CONNECT, 0]
+	download.request_completed.connect(func(result: int, code: int, _headers, _body): download_ended.emit([result, code]))
 	if download.request(url) == OK:
-		answer = await download.request_completed
+		answer = await download_ended
 	download.queue_free()
 	download = null
+	if cancelled:
+		return "cancelled"
 	if answer[0] != HTTPRequest.RESULT_SUCCESS or answer[1] != 200:
 		return "download"
 	if checksum != "" and FileAccess.get_md5(path) != checksum:
@@ -170,6 +214,82 @@ func progress() -> float:
 	if download == null:
 		return 1.0
 	return float(download.get_downloaded_bytes()) / maxi(download.get_body_size(), 1)
+
+# --- The account's list. Only names and numbers: the files come from GameBanana again. ---
+
+## It lies between the slot's saves, so it goes into the account with them.
+func list_path() -> String:
+	return SaveManager.slot_path("mods.sav")
+
+func account_mods() -> Dictionary:
+	var list: Variant = JSONParser.parse_to_dict(list_path()).get("mods") if FileAccess.file_exists(list_path()) else null
+	return list if list is Dictionary else {}
+
+func save_account_mods(list: Dictionary) -> void:
+	JSONParser.save_to_file({"mods": list}, list_path())
+	SaveManager.progress_saved.emit()
+
+## Adds this device's mods to the list, each one only once. A mod that was removed on another device then stays off the list.
+## Returns whether there was something new.
+func share_list() -> bool:
+	if not AccountManager.is_signed_in():
+		return false
+	var player: String = AccountManager.username()
+	var has_list := FileAccess.file_exists(list_path())
+	var list := account_mods()
+	var added := false
+	for key: String in installed:
+		var record: Dictionary = installed[key]
+		var known: Array = record.get("accounts", [])
+		if player in known and has_list:
+			continue
+		if not player in known:
+			record.accounts = known + [player]
+		list[key] = {"name": record.name, "file": record.file}
+		added = true
+	if added:
+		save_record()
+		save_account_mods(list)
+	return added
+
+## The mods of the account that aren't on this device, and which file each of them uses.
+func missing_mods() -> Dictionary[String, int]:
+	var missing: Dictionary[String, int] = {}
+	if AccountManager.is_signed_in():
+		var list := account_mods()
+		for key in list:
+			if not is_installed(key) and list[key] is Dictionary and RegEx.create_from_string("^(Sound|Wip)?[0-9]{1,9}$").search(key) != null:
+				missing[key] = int(list[key].get("file", 0))
+	return missing
+
+## Downloads them one after the other.
+func install_missing() -> void:
+	if busy_mod != 0 or fetching:
+		return
+	fetching = true
+	var missing := missing_mods()
+	var done := 0
+	for key in missing:
+		var section := key.rstrip("0123456789")
+		var mod := await get_mod(int(key.trim_prefix(section)), section if section != "" else "Mod")
+		var files: Array = mod._aFiles if mod.get("_aFiles") is Array else []
+		if files.is_empty():
+			continue
+		# The same file as before, or the newest when the mod doesn't have that one anymore.
+		var chosen: Dictionary = files[0]
+		for file: Dictionary in files:
+			if int(file._idRow) == missing[key]:
+				chosen = file
+		var problem := await install(mod, chosen)
+		if problem == "cancelled":
+			break
+		if problem == "code":
+			needs_yes[key] = int(chosen._idRow)
+			Notice.show_text(tr("GAMEBANANA_NOTICE_CODE").replace("{MOD}", str(mod._sName).left(40)))
+		done += int(problem == "")
+	fetching = false
+	Notice.show_text(tr("GAMEBANANA_NOTICE_MANY").replace("{DONE}", str(done)).replace("{ALL}", str(missing.size())))
+	changed.emit()
 
 # --- What is installed ---
 
@@ -196,6 +316,10 @@ func remove(id: Variant) -> void:
 	remove_files(id)
 	installed.erase(str(id))
 	save_record()
+	if AccountManager.is_signed_in():
+		var list := account_mods()
+		if list.erase(str(id)):
+			save_account_mods(list)
 	needs_reload = true
 	changed.emit()
 

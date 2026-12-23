@@ -12,7 +12,7 @@ const CAROUSELS := ["CampaignSelect", "CharacterSelect"]
 ## Screens where a click anywhere continues.
 const CLICK_THROUGH := ["Credits", "Disclaimer"]
 ## Menus that take clicks on their entries themselves.
-const PANELS := ["AccountMenu", "MultiplayerMenu", "GameBananaMenu", "OnlineMenu", "OnlineChatBox", "UpdateMenu", "ImportMenu"]
+const PANELS := ["AccountMenu", "MultiplayerMenu", "GameBananaMenu", "OnlineMenu", "OnlineChatBox", "UpdateMenu", "ImportMenu", "ModifiersMenu"]
 const OTHERS := ["SettingsMenu", "AchievementMenu"]
 const SIDEWAYS := ["CampaignSelect", "CharacterSelect", "SaveDeletionWarning", "MarathonSelect", "BooSelect",
 	"QuestSelect", "WorldSelect", "LevelSelect", "CustomWorldSelect", "CustomLevelSelect"]
@@ -26,6 +26,14 @@ var scroll_start := 0
 var list_moved := false
 
 const TAP_DISTANCE := 6.0
+## How far a finger goes to move a carousel by one, and the least that counts as a swipe.
+const SWIPE_STEP := 48.0
+const SWIPE_DISTANCE := 14.0
+## Rows of worlds and levels, which go on past the edge.
+const ROWS := ["WorldSelect", "LevelSelect", "CustomWorldSelect", "CustomLevelSelect"]
+var touched_carousel: Node = null
+var swipe_from := 0.0
+var swiped := false
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
@@ -54,7 +62,7 @@ func _input(event: InputEvent) -> void:
 		return
 	if options.menus == 0 and not is_touch:
 		return
-	if is_touch and use_finger_on_list(event):
+	if is_touch and (use_finger_on_carousel(event) or use_finger_on_list(event)):
 		return
 	if event is InputEventMouseMotion:
 		for menu in open_menus(["SettingsMenu"]):
@@ -78,16 +86,55 @@ func _input(event: InputEvent) -> void:
 			MOUSE_BUTTON_WHEEL_UP: scroll(-wheel)
 			MOUSE_BUTTON_WHEEL_DOWN: scroll(wheel)
 
+## A swipe goes through the games and characters like through pages, a tap works as a click.
+func use_finger_on_carousel(event: InputEvent) -> bool:
+	if event is InputEventMouseButton and event.pressed:
+		touched_carousel = null
+		if TouchControls.visible and TouchControls.control_at(event.position) != "":
+			return false
+		if not open_menus(PANELS + LISTS.filter(func(kind: String): return not kind in ROWS)).is_empty():
+			return false
+		for menu in open_menus(CAROUSELS + ROWS):
+			touched_carousel = menu
+			touch_start = event.position
+			swipe_from = event.position.x
+			swiped = false
+	if touched_carousel == null:
+		return false
+	if not is_instance_valid(touched_carousel) or not is_open(touched_carousel):
+		touched_carousel = null
+		return false
+	var distance: float = event.position.x - swipe_from
+	if event is InputEventMouseMotion:
+		if absf(distance) >= SWIPE_STEP:
+			swipe_from += SWIPE_STEP * signf(distance)
+			swiped = true
+			send_sideways(distance > 0)
+	elif event is InputEventMouseButton and not event.pressed:
+		touched_carousel = null
+		if not swiped:
+			if absf(distance) >= SWIPE_DISTANCE:
+				send_sideways(distance > 0)
+			elif event.position.distance_to(touch_start) < SWIPE_DISTANCE:
+				click(touch_start)
+	return true
+
+## The scrolling part of a long list.
+func scroller_of(menu: Node) -> ScrollContainer:
+	if menus[menu] == "AchievementMenu":
+		return menu.get_node("BG/Border/MarginContainer/VBoxContainer/ScrollContainer")
+	return menu.scroll_container
+
 func use_finger_on_list(event: InputEvent) -> bool:
 	if event is InputEventMouseButton and event.pressed:
 		touched_list = null
 		if TouchControls.visible and TouchControls.control_at(event.position) != "":
 			return false
-		for menu in open_menus(["SettingsCategory"]):
-			if menu.scroll_container != null and is_under(menu.scroll_container, event.position):
+		for menu in open_menus(["SettingsCategory", "AchievementMenu"]):
+			if scroller_of(menu) != null and is_under(scroller_of(menu), event.position):
 				touched_list = menu
 				touch_start = event.position
-				scroll_start = menu.scroll_container.scroll_vertical
+				scroll_start = scroller_of(menu).scroll_vertical
 				list_moved = false
 	if not is_instance_valid(touched_list):
 		return false
@@ -96,13 +143,18 @@ func use_finger_on_list(event: InputEvent) -> bool:
 		if not list_moved and absf(distance) > TAP_DISTANCE:
 			list_moved = true
 			# With nothing selected, the list always goes back to the top.
-			if touched_list.selected_index < 0:
+			if menus[touched_list] == "SettingsCategory" and touched_list.selected_index < 0:
 				select(touched_list, maxi(0, item_at(touched_list, touch_start)))
 		if list_moved:
-			touched_list.scroll_container.scroll_vertical = scroll_start - roundi(distance)
+			scroller_of(touched_list).scroll_vertical = scroll_start - roundi(distance)
 	elif event is InputEventMouseButton and not event.pressed:
+		var list := touched_list
 		touched_list = null
-		if not list_moved:
+		if not list_moved and menus[list] == "AchievementMenu":
+			for entry: Control in scroller_of(list).get_child(0).get_children():
+				if is_under(entry, touch_start):
+					entry.grab_focus()
+		elif not list_moved:
 			click(touch_start)
 	return true
 
@@ -129,6 +181,19 @@ func open_menus(kinds: Array) -> Array[Node]:
 		if menus[menu] in kinds and is_open(menu):
 			found.append(menu)
 	return found
+
+## Whether a menu is open that is long to go through by tapping.
+func needs_dpad() -> bool:
+	for menu in menus:
+		if menus[menu] in CAROUSELS + ["SettingsMenu"] and is_open(menu):
+			return true
+	# The list of levels has no other way to scroll.
+	return get_tree().current_scene is CustomLevelMenu
+
+## Whether a menu is on the screen, where every entry can be tapped.
+func has_menu() -> bool:
+	return menus.keys().any(func(menu: Node):
+		return menus[menu] != "OnlineChatBox" and menu.is_inside_tree() and (not menu is CanvasItem or menu.is_visible_in_tree()))
 
 # --- Finding what is under the mouse ---
 

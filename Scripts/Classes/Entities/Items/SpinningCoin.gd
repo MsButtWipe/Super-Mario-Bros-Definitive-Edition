@@ -7,7 +7,7 @@ var velocity := Vector2(0, -300)
 var can_spawn_particles := true
 
 func _ready() -> void:
-	Global.coins += 1
+	Global.coins += Modifiers.coin_value()
 	Global.score += 200
 	AudioManager.play_sfx("coin", global_position)
 

@@ -11,7 +11,8 @@ func enter(_msg := {}) -> void:
 		player.set_collision_mask_value(i + 1, false)
 
 func physics_update(_delta: float) -> void:
-	player.velocity = Input.get_vector("move_left_0", "move_right_0", "move_up_0", "move_down_0") * (FAST_SPEED if Input.is_action_pressed("run_0") else SLOW_SPEED)
+	var id := "_%d" % player.player_id
+	player.velocity = Input.get_vector(Modifiers.action_for("move_left") + id, Modifiers.action_for("move_right") + id, "move_up" + id, "move_down" + id) * (FAST_SPEED if Input.is_action_pressed("run" + id) else SLOW_SPEED)
 	player.move()
 
 func exit() -> void:

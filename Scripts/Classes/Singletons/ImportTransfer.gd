@@ -156,12 +156,12 @@ func save_to_drive() -> String:
 	return found.error
 
 ## {error, bytes}. The error is "not_in_drive" when there is no good copy there.
-func find_in_drive() -> Dictionary:
+func find_in_drive(kind := GAME, is_good: Callable = ROMVerifier.is_valid_copy, limit := MAX_SIZE) -> Dictionary:
 	var answer := await ask_server(HTTPClient.METHOD_POST, "/drive/token")
 	if answer.has("error"):
 		return {"error": answer.error}
 	var pass_code := str(answer.get("access_token", ""))
-	var query := "appProperties has { key='game' and value='%s' } and trashed=false" % GAME
+	var query := "appProperties has { key='game' and value='%s' } and trashed=false" % kind
 	var listed := await ask_drive(pass_code, HTTPClient.METHOD_GET, "/drive/v3/files?orderBy=modifiedTime%20desc&fields=files(id)&q=" + query.uri_encode())
 	if listed.error != "":
 		return listed
@@ -169,27 +169,35 @@ func find_in_drive() -> Dictionary:
 	if list is not Dictionary or list.get("files") is not Array:
 		return {"error": "drive_offline"}
 	for entry in list.files:
-		var got := await ask_drive(pass_code, HTTPClient.METHOD_GET, "/drive/v3/files/%s?alt=media" % str(entry.get("id", "")).uri_encode())
-		if got.error == "" and ROMVerifier.is_valid_copy(got.bytes):
+		var got := await ask_drive(pass_code, HTTPClient.METHOD_GET, "/drive/v3/files/%s?alt=media" % str(entry.get("id", "")).uri_encode(), PackedByteArray(), "", limit)
+		if got.error == "" and is_good.call(got.bytes):
+			got.id = str(entry.id)
+			got.pass_code = pass_code
 			return got
 		# A file that is gone or damaged doesn't matter if there is a better one, but a lost connection does.
 		if got.error == "drive_offline":
 			return got
 	return {"error": "not_in_drive", "pass_code": pass_code}
 
-func upload(pass_code: String, bytes: PackedByteArray) -> String:
+func upload(pass_code: String, bytes: PackedByteArray, file_name := FILE_NAME, kind := GAME) -> String:
 	var boundary := Crypto.new().generate_random_bytes(16).hex_encode()
-	var about := JSON.stringify({"name": FILE_NAME, "appProperties": {"game": GAME}})
+	var about := JSON.stringify({"name": file_name, "appProperties": {"game": kind}})
 	var body := ("--%s\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n%s\r\n--%s\r\nContent-Type: application/octet-stream\r\n\r\n" % [boundary, about, boundary]).to_utf8_buffer()
 	body.append_array(bytes)
 	body.append_array(("\r\n--%s--\r\n" % boundary).to_utf8_buffer())
 	return (await ask_drive(pass_code, HTTPClient.METHOD_POST, "/upload/drive/v3/files?uploadType=multipart&fields=id", body, "multipart/related; boundary=" + boundary)).error
 
+## Puts something newer in a file the game made before.
+func replace(pass_code: String, id: String, bytes: PackedByteArray) -> String:
+	return (await ask_drive(pass_code, HTTPClient.METHOD_PATCH, "/upload/drive/v3/files/%s?uploadType=media&fields=id" % id.uri_encode(), bytes, "application/octet-stream")).error
+
 ## Talks to Google directly. {error, bytes}
-func ask_drive(pass_code: String, method: HTTPClient.Method, path: String, body := PackedByteArray(), kind := "") -> Dictionary:
+func ask_drive(pass_code: String, method: HTTPClient.Method, path: String, body := PackedByteArray(), kind := "", limit := MAX_SIZE) -> Dictionary:
 	var http := HTTPRequest.new()
-	http.timeout = 30
-	http.body_size_limit = MAX_SIZE
+	# Large files take longer than the import, which is tiny.
+	http.timeout = 30 if maxi(limit, body.size()) <= MAX_SIZE * 2 else 600
+	http.use_threads = true
+	http.body_size_limit = limit
 	add_child(http)
 	var headers := PackedStringArray(["Authorization: Bearer " + pass_code])
 	if kind != "":

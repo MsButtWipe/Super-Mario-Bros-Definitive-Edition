@@ -20,7 +20,7 @@ func collect() -> void:
 	remove_from_group("Coins")
 	collected.emit()
 	$Hitbox.area_entered.disconnect(area_entered)
-	Global.coins += 1
+	Global.coins += Modifiers.coin_value()
 	DiscoLevel.combo_meter += 10
 	Global.score += 200
 	AudioManager.play_sfx("coin", global_position)

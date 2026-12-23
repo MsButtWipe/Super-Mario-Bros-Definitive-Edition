@@ -22,7 +22,7 @@ func collect() -> void:
 	set_physics_process(true)
 	y_vel = -250
 	$Sprite.play("Spin")
-	Global.coins += amount
+	Global.coins += amount * Modifiers.coin_value()
 	Global.score += 100
 	AudioManager.play_sfx("sp_coin", global_position)
 	collected.emit()

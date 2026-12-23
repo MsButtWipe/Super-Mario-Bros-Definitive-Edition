@@ -71,6 +71,16 @@ func run() -> void:
 						touch.pressed = down
 						get_viewport().push_input(touch, true)
 						await get_tree().create_timer(0.15).timeout
+				"swipe":
+					# swipe:200,100,150 goes from 200 to 100, at a height of 150
+					var way := parts[1].split_floats(",")
+					for step in 7:
+						var touch: InputEvent = InputEventScreenDrag.new() if step in range(1, 6) else InputEventScreenTouch.new()
+						touch.position = get_viewport().get_final_transform() * Vector2(lerpf(way[0], way[1], minf(step / 5.0, 1.0)), way[2])
+						if touch is InputEventScreenTouch:
+							touch.pressed = step == 0
+						Input.parse_input_event(touch)
+						await get_tree().create_timer(0.03).timeout
 				"iphone":
 					# As on an iPhone: no Back gesture, and a notch on the left
 					TouchControls.system_back = false
@@ -86,6 +96,12 @@ func run() -> void:
 					Global.check_for_rom()
 					DirAccess.remove_absolute(Global.ROM_PATH)
 					Global.rom_path = ""
+				"modify":
+					# modify:flip=1 as in the pause menu, or modify: for turning everything off
+					if parts[1] == "":
+						Modifiers.turn_all_off()
+					else:
+						Modifiers.choose(parts[1].get_slice("=", 0), int(parts[1].get_slice("=", 1)))
 				"say": print("STEP %s at %d" % [parts[1], Time.get_ticks_msec()])
 				"cursor": print("CURSOR %s: mode=%d steering=%s" % [parts[1], Input.mouse_mode, MousePlay.steering])
 				"savecursor":

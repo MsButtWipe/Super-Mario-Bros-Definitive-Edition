@@ -143,6 +143,15 @@ func test_drive(original: PackedByteArray) -> void:
 	check("an unreachable drive is reported", (await ImportTransfer.find_in_drive()).error == "drive_offline")
 	ImportTransfer.drive_server = real
 
+	DirAccess.make_dir_recursive_absolute(Global.config_path.path_join("custom_levels"))
+	FileAccess.open(Global.config_path.path_join("custom_levels/drive.lvl"), FileAccess.WRITE).store_string("mine")
+	check("own mods are saved to the drive", (await OwnMods.sync()).error == "")
+	DirAccess.remove_absolute(Global.config_path.path_join("custom_levels/drive.lvl"))
+	FileAccess.open(Global.config_path.path_join("custom_levels/second.lvl"), FileAccess.WRITE).store_string("mine too")
+	var mods := await OwnMods.sync()
+	check("and come back from it", mods.error == "" and mods.got == 1 and mods.saved == 2 and FileAccess.get_file_as_string(Global.config_path.path_join("custom_levels/drive.lvl")) == "mine")
+	found = await ImportTransfer.find_in_drive()
+	check("they are never taken for the import", found.error == "" and found.bytes == original)
 	check("unlinking works from any device", await ImportTransfer.unlink_drive() == "" and not ImportTransfer.is_linked())
 	use_device("pc", true)
 	check("the other device can't use the drive anymore", (await ImportTransfer.find_in_drive()).error == "drive_not_linked")

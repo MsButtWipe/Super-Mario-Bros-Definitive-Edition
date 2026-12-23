@@ -1,5 +1,5 @@
 # A pretend GameBanana for Tests/gamebanana.gd: python gamebanana_server.py <port> <work folder>
-import http.server,json,hashlib,io,os,subprocess,sys,zipfile
+import time,http.server,json,hashlib,io,os,subprocess,sys,zipfile
 port,work=int(sys.argv[1]),sys.argv[2]; os.makedirs(work,exist_ok=True)
 INFO=json.dumps({"name":"Test","physics":{"PHYSICS_PARAMETERS":{}}}); PACK=json.dumps({"name":"Pack","description":"x"})
 def zipped(files):
@@ -23,6 +23,7 @@ src=os.path.join(work,'src','Seven'); os.makedirs(os.path.join(src,'.git'),exist
 for n,c in {"CharacterInfo.json":INFO,"Big.png":"png","bad.exe":"bad",".git/HEAD":"x"}.items(): open(os.path.join(src,n),'w').write(c)
 seven=os.path.join(work,'seven.7z'); subprocess.run([r'C:\Windows\System32\tar.exe','--format','7zip','-cf',seven,'-C',os.path.join(work,'src'),'Seven'],check=True)
 FILES[9]=("seven.7z",open(seven,'rb').read())
+FILES[20]=("slow.zip",zipped({"Slow/CharacterInfo.json":INFO,"Slow/Big.png":os.urandom(200000)}))
 class H(http.server.BaseHTTPRequestHandler):
     def log_message(self,*a): pass
     def do_GET(self):
@@ -32,9 +33,14 @@ class H(http.server.BaseHTTPRequestHandler):
         else:
             files=[{"_idRow":i,"_sFile":n,"_nFilesize":len(b),"_tsDateAdded":i,"_sMd5Checksum":hashlib.md5(b).hexdigest(),"_sAvResult":"clean","_sAnalysisResult":"ok"} for i,(n,b) in FILES.items()]
             # The list shows one mod per file, numbered from 101.
-            if '/Index?' in p: answer={"_aMetadata":{"_nRecordCount":5},"_aRecords":[{"_idRow":100+i,"_sName":FILES[i][0],"_aSubmitter":{"_sName":"Tester"}} for i in (2,4,7,9,1)]}
+            if '/Index?' in p: answer={"_aMetadata":{"_nRecordCount":5},"_aRecords":[{"_idRow":100+i,"_sName":FILES[i][0],"_aSubmitter":{"_sName":"Tester"}} for i in ([20] if os.environ.get("SLOW") else [])+[2,4,7,9,1]]}
             elif '/Mod/5/' in p: answer=None
             else: i=int(p.split('/Mod/')[1].split('/')[0])-100; answer={"_idRow":100+i,"_sName":FILES[i][0],"_sDescription":"A test","_aFiles":[files[list(FILES).index(i)]]}
             body=json.dumps(answer or {"_idRow":5,"_sName":"All: of/it","_aFiles":files}).encode(); kind='application/json'
-        self.send_response(200); self.send_header('Content-Type',kind); self.send_header('Content-Length',str(len(body))); self.end_headers(); self.wfile.write(body)
+        self.send_response(200); self.send_header('Content-Type',kind); self.send_header('Content-Length',str(len(body))); self.end_headers()
+        try:
+            if p=='/dl/20':
+                for at in range(0,len(body),20000): self.wfile.write(body[at:at+20000]); self.wfile.flush(); time.sleep(0.15)
+            else: self.wfile.write(body)
+        except OSError: pass # The download was cancelled.
 http.server.ThreadingHTTPServer(('127.0.0.1',port),H).serve_forever()

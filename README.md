@@ -6,11 +6,13 @@ A fan-made edition of [Super Mario Bros. Remastered](https://github.com/JHDev200
 
 ## What it adds to Remastered
 
-- Three save slots, and optional accounts that sync each one
+- Three save slots, and optional accounts that sync each one, with your achievements and your list of mods
 - Your import on your other devices, through your own Google Drive or the same Wi-Fi
 - Local multiplayer: taking turns, co-op and VS
 - Online play by hosting a game and sharing a code
-- GameBanana inside the game: characters, resource packs, levels, level packs, music and more
+- GameBanana inside the game: characters, resource packs, levels, level packs, music and more, also downloading in the background
+- Modifiers in the pause menu once you finish a game: infinite lives, endless star, game speed, flipped levels and more
+- Another character at any time, from the pause menu
 - Full mouse control, next to keyboard, controller and touch, with settings for each
 - Updates inside the game
 - Versions for Windows, Linux, macOS, Android and iOS

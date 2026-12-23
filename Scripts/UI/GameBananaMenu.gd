@@ -67,6 +67,7 @@ func _ready() -> void:
 	column.add_child(keys)
 	keys.hide()
 	hide()
+	GameBanana.finished.connect(mod_finished)
 
 func make_label(parent: Control) -> Label:
 	var label := Label.new()
@@ -83,13 +84,17 @@ func open() -> void:
 	selected_index = 0
 	load_list()
 
+## Watches the page that is open, so that only the other mods are told in a notice.
+func watch() -> void:
+	GameBanana.watched_key = GameBanana.key_of(mod) if visible and not mod.is_empty() else ""
+
 func close() -> void:
-	if GameBanana.busy_mod != 0:
-		return
 	visit += 1
+	mod = {}
 	hide()
+	watch()
 	TouchControls.hide_for_menu(false)
-	if GameBanana.needs_reload:
+	if GameBanana.needs_reload and GameBanana.busy_mod == 0:
 		# The menus only look for packs, characters and levels when they load.
 		GameBanana.needs_reload = false
 		Global.transition_to_scene("res://Scenes/Levels/TitleScreen.tscn")
@@ -97,6 +102,7 @@ func close() -> void:
 		closed.emit()
 
 func _exit_tree() -> void:
+	GameBanana.watched_key = ""
 	TouchControls.hide_for_menu(false)
 
 func say(text: String, colour := DIM_COLOUR) -> void:
@@ -152,11 +158,20 @@ func open_mod(entry: Dictionary) -> void:
 	files_page = 0
 	selected_index = 0
 	message = ""
+	# It came in while another page was open, and still needs a yes.
+	var waiting_file: int = GameBanana.needs_yes.get(GameBanana.key_of(mod), 0)
+	for file: Dictionary in mod.get("_aFiles", []) if mod.get("_aFiles") is Array else []:
+		if int(file._idRow) == waiting_file:
+			ask_about_code(file)
 	build()
 
+func ask_about_code(file: Dictionary) -> void:
+	asking = "code"
+	pending_file = file
+	message = tr("GAMEBANANA_ERROR_CODE")
+	message_colour = WARNING_COLOUR
+
 func close_mod() -> void:
-	if GameBanana.busy_mod != 0:
-		return
 	visit += 1
 	mod = {}
 	asking = ""
@@ -171,6 +186,7 @@ func build() -> void:
 		list.remove_child(child)
 		child.queue_free()
 	rows.clear()
+	watch()
 	if mod.is_empty():
 		build_list()
 	else:
@@ -212,7 +228,7 @@ func add_mod_row(entry: Dictionary) -> void:
 	details.clip_text = true
 	details.modulate = DIM_COLOUR
 	if GameBanana.is_installed(id):
-		details.text = tr("GAMEBANANA_INSTALLED").to_upper()
+		details.text = ("" if picture.visible else " ") + tr("GAMEBANANA_INSTALLED").to_upper()
 		details.modulate = GOOD_COLOUR
 	elif not entry.get("_bHasFiles", true):
 		details.text = tr("GAMEBANANA_NOT_YET").to_upper()
@@ -263,6 +279,10 @@ func build_mod() -> void:
 	var record: Dictionary = GameBanana.installed.get(id, {})
 	var files: Array = mod.get("_aFiles", []) if mod.get("_aFiles") is Array else []
 	var pages := ceili(float(files.size()) / FILES_SHOWN)
+	if is_working():
+		add_row(func(): return tr("GAMEBANANA_CANCEL"), GameBanana.cancel)
+		add_row(func(): return tr("GAMEBANANA_BACKGROUND"), close_mod)
+		return
 	for file: Dictionary in files.slice(files_page * FILES_SHOWN, (files_page + 1) * FILES_SHOWN):
 		var action := "GAMEBANANA_INSTALL"
 		if int(record.get("file", 0)) == int(file._idRow):
@@ -310,15 +330,24 @@ func add_line(line: Control, label: Label, text: Callable, action: Callable, kin
 	line.gui_input.connect(row_input.bind(index))
 	rows.append({"line": line, "label": label, "text": text, "action": action, "kind": kind})
 
+## Whether the mod on the screen is the one that is being downloaded.
+func is_working() -> bool:
+	return GameBanana.busy_mod != 0 and not mod.is_empty() and GameBanana.key_of(mod) == GameBanana.busy_key
+
+func progress_text() -> String:
+	return tr("GAMEBANANA_UNPACKING") if GameBanana.installing else "%s %d%%" % [tr("GAMEBANANA_DOWNLOADING"), int(GameBanana.progress() * 100)]
+
 func refresh() -> void:
-	var working := GameBanana.busy_mod != 0
+	var working := is_working()
 	for i in rows.size():
 		rows[i].label.text = ("►" if i == selected_index else " ") + str(rows[i].text.call()).to_upper()
 		rows[i].line.visible = not typing or rows[i].kind == "search"
-		rows[i].line.modulate = DIM_COLOUR if working else Color.WHITE
 	var text := message
 	if working:
-		text = tr("GAMEBANANA_UNPACKING") if GameBanana.installing else "%s %d%%" % [tr("GAMEBANANA_DOWNLOADING"), int(GameBanana.progress() * 100)]
+		text = progress_text()
+	elif GameBanana.busy_mod != 0 and text == "":
+		text = "%s: %s" % [GameBanana.busy_name.left(24), progress_text()]
+		working = true
 	note.text = text.to_upper()
 	note.modulate = DIM_COLOUR if working else message_colour
 	note.visible = text != "" and not typing
@@ -330,17 +359,35 @@ func install(file: Dictionary, allow_code: bool) -> void:
 	# The second press on the same file agrees to a mod that contains code.
 	allow_code = allow_code or (asking == "code" and pending_file == file)
 	asking = ""
-	var problem := await GameBanana.install(mod, file, allow_code)
-	if not is_inside_tree():
+	if GameBanana.busy_mod != 0:
+		AudioManager.play_global_sfx("bump")
+		say(tr("GAMEBANANA_ERROR_BUSY"), WARNING_COLOUR)
+		return
+	pending_file = file
+	message = ""
+	GameBanana.start(mod, file, allow_code)
+	if GameBanana.busy_mod != 0:
+		selected_index = 0
+		build()
+
+func mod_finished(key: String, problem: String) -> void:
+	if not visible or typing:
+		return
+	if mod.is_empty() or key != GameBanana.key_of(mod):
+		# The list says which mods are installed.
+		if mod.is_empty():
+			build()
 		return
 	if problem == "code":
-		asking = "code"
-		pending_file = file
+		ask_about_code(pending_file)
 	if problem == "":
 		AudioManager.play_global_sfx("coin")
 		var id := GameBanana.key_of(mod)
 		message = tr("GAMEBANANA_DONE_" + kind_of(GameBanana.paths_of(id)))
 		message_colour = GOOD_COLOUR
+	elif problem == "cancelled":
+		message = tr("GAMEBANANA_CANCELLED")
+		message_colour = DIM_COLOUR
 	else:
 		AudioManager.play_global_sfx("bump")
 		message = tr("GAMEBANANA_ERROR_" + problem.to_upper())
@@ -365,6 +412,9 @@ func remove() -> void:
 		refresh()
 		return
 	asking = ""
+	if GameBanana.busy_mod != 0:
+		say(tr("GAMEBANANA_ERROR_BUSY"), WARNING_COLOUR)
+		return
 	GameBanana.remove(GameBanana.key_of(mod))
 	AudioManager.play_global_sfx("bump")
 	message = tr("GAMEBANANA_REMOVED")
@@ -382,7 +432,6 @@ func _process(_delta: float) -> void:
 		return
 	if GameBanana.busy_mod != 0:
 		refresh()
-		return
 	if typing:
 		keys.handle_input()
 		if Global.multibind_action_just_pressed("ui_back"):
@@ -428,11 +477,11 @@ func select_row(index: int) -> void:
 	refresh()
 
 func hover_row(index: int) -> void:
-	if not typing and GameBanana.busy_mod == 0 and Settings.file.mouse.hover == 1:
+	if not typing and Settings.file.mouse.hover == 1:
 		select_row(index)
 
 func row_input(event: InputEvent, index: int) -> void:
-	if typing or GameBanana.busy_mod != 0 or not (event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT):
+	if typing or not (event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT):
 		return
 	accept_event()
 	select_row(index)
