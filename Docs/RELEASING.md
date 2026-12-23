@@ -1,7 +1,7 @@
 # Making a release
 
 1. Raise `EDITION_VERSION` in `Scripts/Classes/Singletons/Global.gd`, and the version numbers in `export_presets.cfg` (Android also needs a higher `version/code`).
-2. Run `Tools/test.sh`, then `Tools/build.sh` and `Tools/build_standard.sh` for every platform, then `Tools/installers.sh`.
+2. Run `Tools/test.sh`, then `Tools/build.sh` and `Tools/build_standard.sh` for every platform, then `Tools/installers.sh`. `Tools/build.sh` also starts the finished Windows build and loads every script in it, because exporting rewrites the scripts for the mod loader (a function that returns `Dictionary[String, int]` works in the editor and breaks in a build).
 3. Commit and push.
 4. Run `Tools/release.sh`. It refuses builds that contain the ROM, makes the portable copies for Windows, Linux and macOS, and uploads the shareable files as release `v<version>`.
 5. Start the "check installers" workflow. It installs and starts the Linux and Mac versions on real machines.

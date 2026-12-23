@@ -253,7 +253,7 @@ func share_list() -> bool:
 	return added
 
 ## The mods of the account that aren't on this device, and which file each of them uses.
-func missing_mods() -> Dictionary[String, int]:
+func missing_mods() -> Dictionary:
 	var missing: Dictionary[String, int] = {}
 	if AccountManager.is_signed_in():
 		var list := account_mods()
@@ -269,7 +269,7 @@ func install_missing() -> void:
 	fetching = true
 	var missing := missing_mods()
 	var done := 0
-	for key in missing:
+	for key: String in missing:
 		var section := key.rstrip("0123456789")
 		var mod := await get_mod(int(key.trim_prefix(section)), section if section != "" else "Mod")
 		var files: Array = mod._aFiles if mod.get("_aFiles") is Array else []
