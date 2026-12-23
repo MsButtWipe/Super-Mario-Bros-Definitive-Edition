@@ -28,6 +28,8 @@ var wins := [0, 0, 0, 0]
 ## The level is over, so nobody can be lost or come back any more.
 var level_over := false
 var time_is_up := false
+## The last game that ended, to go on with the same players in the next custom level: {mode, devices, wins}.
+var last_game := {}
 
 var original_controls := {}
 var left_behind := {}
@@ -47,11 +49,14 @@ func player_name(id: int) -> String:
 
 func start(new_mode: Mode, new_devices: Array[String]) -> void:
 	OnlinePlay.leave()
+	OnlinePlay.chosen_level = {}
 	mode = new_mode
 	devices = new_devices.duplicate()
 	turn = 0
 	games.clear()
-	wins = [0, 0, 0, 0]
+	var same_players: bool = last_game.get("mode") == mode and last_game.devices == devices
+	wins = last_game.wins if same_players else [0, 0, 0, 0]
+	last_game = {}
 	Global.connected_players = devices.size() if together() else 1
 	# Races and turns are games of their own, so they leave the story's save alone.
 	SaveManager.saves_progress = mode == Mode.COOP
@@ -60,6 +65,7 @@ func start(new_mode: Mode, new_devices: Array[String]) -> void:
 func stop() -> void:
 	if mode == Mode.SINGLE:
 		return
+	last_game = {"mode": mode, "devices": devices.duplicate(), "wins": wins.duplicate()}
 	mode = Mode.SINGLE
 	devices.clear()
 	turn = 0
@@ -139,11 +145,8 @@ func spawn_partners(level: Level) -> void:
 	level_over = false
 	time_is_up = false
 	left_behind.clear()
-	var first: Player = null
-	for child in level.get_children():
-		if child is Player:
-			first = child
-			break
+	var present := players_of(level)
+	var first: Player = null if present.is_empty() else present[0]
 	if first == null or first.pipe_cutscene:
 		return
 	for id in range(1, player_count()):
@@ -151,7 +154,23 @@ func spawn_partners(level: Level) -> void:
 		partner.name = "Player%d" % (id + 1)
 		partner.player_id = id
 		partner.position = first.position - Vector2(10 * id, 0)
-		level.add_child(partner)
+		first.get_parent().add_child(partner)
+
+## Custom levels keep them one step further down.
+func players_of(level: Node) -> Array[Player]:
+	var found: Array[Player] = []
+	var places := [level]
+	if level is CustomLevel:
+		places.append(level.get_node("EntityLayer1"))
+	for place in places:
+		for child in place.get_children():
+			if child is Player:
+				found.append(child)
+	return found
+
+## Custom levels don't count lives.
+func has_endless_lives() -> bool:
+	return Modifiers.has_infinite_lives() or Global.current_game_mode == Global.GameMode.CUSTOM_LEVEL
 
 func living_players() -> Array[Player]:
 	var found: Array[Player] = []
@@ -167,8 +186,8 @@ func has_partner(player: Player) -> bool:
 func camera_handler() -> CameraHandler:
 	if Global.current_level == null:
 		return null
-	for child in Global.current_level.get_children():
-		if child is Player and child.player_id == 0:
+	for child in players_of(Global.current_level):
+		if child.player_id == 0:
 			return child.get_node("%CameraHandler")
 	return null
 
@@ -192,7 +211,7 @@ func lose_player(player: Player, pit: bool) -> void:
 	player.remove_from_group("Players")
 	player.stop_all_timers()
 	Global.player_power_states[player.player_id] = "0"
-	if mode == Mode.COOP and not time_is_up and not Modifiers.has_infinite_lives():
+	if mode == Mode.COOP and not time_is_up and not has_endless_lives():
 		Global.lives -= 1
 	var mask := player.collision_mask
 	player.state_machine.transition_to("Dead", {"Pit": pit})
@@ -201,7 +220,7 @@ func lose_player(player: Player, pit: bool) -> void:
 	await get_tree().create_timer(RESPAWN_TIME, false).timeout
 	while is_instance_valid(player) and player.is_inside_tree() and not level_over:
 		var partner := leader()
-		var has_life: bool = mode == Mode.VS or Global.lives > 0 or Modifiers.has_infinite_lives()
+		var has_life: bool = mode == Mode.VS or Global.lives > 0 or has_endless_lives()
 		if has_life and partner != null and is_safe(partner):
 			player.collision_mask = mask
 			bring_back(player, partner)
@@ -303,7 +322,17 @@ func pass_turn() -> bool:
 	if mode != Mode.TURNS:
 		return false
 	remember_turn()
-	games[turn].out = Global.lives <= 0 and not Modifiers.has_infinite_lives()
+	games[turn].out = Global.lives <= 0 and not has_endless_lives()
+	return next_turn()
+
+## Someone finished a custom level. Everyone else who hasn't yet gets to go on, if there is anyone.
+func finish_turn() -> bool:
+	if mode != Mode.TURNS or games.is_empty():
+		return false
+	games[turn].out = true
+	return next_turn()
+
+func next_turn() -> bool:
 	for step in range(1, player_count()):
 		var next := (turn + step) % player_count()
 		if not games[next].out:

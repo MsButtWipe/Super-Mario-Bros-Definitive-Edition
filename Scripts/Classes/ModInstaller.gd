@@ -147,10 +147,31 @@ static func read_place(source: FileAccess, place: Array) -> PackedByteArray:
 	return data if data.size() == size else nothing
 
 static func is_level(path: String) -> bool:
-	var level: Variant = JSON.parse_string(FileAccess.get_file_as_string(path))
+	return looks_like_level(JSON.parse_string(FileAccess.get_file_as_string(path)))
+
+static func looks_like_level(level: Variant) -> bool:
 	if not level is Dictionary or not level.get("Info") is Dictionary or not level.get("Levels") is Array or level.Levels.is_empty():
 		return false
 	return level.Levels[0] is Dictionary and str(level.Levels[0].get("Data", "")).split("=").size() > 3
+
+## Whether everything is there that building the level needs.
+static func is_whole_level(level: Variant) -> bool:
+	if not looks_like_level(level) or level.Levels.size() != 5:
+		return false
+	for area in level.Levels:
+		if not area is Dictionary:
+			return false
+		if area.is_empty():
+			continue
+		if not (area.get("Layers") is Array and area.get("Data") is String and area.get("BG") is String) or area.Layers.size() > 5:
+			return false
+		for layer in area.Layers:
+			if not layer is Dictionary:
+				return false
+			for chunk in layer.values():
+				if not (chunk is Dictionary and chunk.get("Tiles") is String and chunk.get("Entities") is String):
+					return false
+	return true
 
 static func holds_code(files: PackedStringArray) -> bool:
 	for file in files:

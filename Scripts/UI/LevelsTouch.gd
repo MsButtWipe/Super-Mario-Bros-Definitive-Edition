@@ -71,7 +71,8 @@ static func clicked() -> bool:
 
 ## These have their own way of using a finger.
 func is_covered() -> bool:
-	return menu.get_node("CharacterSelect").visible or menu.get_node("LSSCharacterSelect").visible or menu.get_node("AutosaveSettings").visible
+	return menu.get_node("CharacterSelect").visible or menu.get_node("LSSCharacterSelect").visible or menu.get_node("AutosaveSettings").visible \
+		or menu.multiplayer_menu.visible
 
 func _input(event: InputEvent) -> void:
 	if not event is InputEventMouse or event.device != InputEvent.DEVICE_ID_EMULATION or Global.transitioning_scene:

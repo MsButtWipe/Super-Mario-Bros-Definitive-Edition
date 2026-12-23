@@ -38,7 +38,7 @@ func exit_level() -> void:
 		Global.GameMode.MARATHON_PRACTICE:
 			Global.open_marathon_results()
 		Global.GameMode.CUSTOM_LEVEL:
-			Global.transition_to_scene("res://Scenes/Levels/CustomLevelMenu.tscn")
+			CustomLevelMenu.finish_level()
 		Global.GameMode.LEVEL_EDITOR:
 			Global.level_editor.stop_testing()
 		_:
@@ -80,7 +80,7 @@ func peach_level_exit() -> void:
 		Global.GameMode.MARATHON_PRACTICE:
 			Global.open_marathon_results()
 		Global.GameMode.CUSTOM_LEVEL:
-			Global.transition_to_scene("res://Scenes/Levels/CustomLevelMenu.tscn")
+			CustomLevelMenu.finish_level()
 		Global.GameMode.LEVEL_EDITOR:
 			Global.level_editor.play_toggle()
 		_:

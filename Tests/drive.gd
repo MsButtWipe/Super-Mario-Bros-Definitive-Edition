@@ -161,7 +161,7 @@ func run() -> void:
 								player.recenter_camera()
 				"state":
 					var found := []
-					for player in Global.current_level.get_children() if is_instance_valid(Global.current_level) else []:
+					for player in LocalMultiplayer.players_of(Global.current_level) if is_instance_valid(Global.current_level) else []:
 						if player is Player:
 							found.append("P%d %s at %s" % [player.player_id + 1, player.state_machine.state.name, Vector2i(player.global_position)])
 					var camera := get_viewport().get_camera_2d()

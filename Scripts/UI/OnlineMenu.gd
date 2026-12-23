@@ -6,6 +6,7 @@ extends FormMenu
 signal ready_to_play
 signal save_wanted
 signal joining_in
+signal level_wanted
 
 ## What the rows of the room depend on, as they were built.
 var room_built := []
@@ -78,6 +79,7 @@ func build_page() -> void:
 			if OnlinePlay.may_pick():
 				add_row("MENU_ONLINE_PLAY", play)
 				add_row("MENU_ONLINE_SAVE", pick_save)
+				add_row("CUSTOM_LEVELS", pick_level)
 			if not OnlinePlay.hosting:
 				add_row("MENU_ONLINE_CHARACTER", change_character.bind(1))
 			add_row("MENU_ONLINE_CHAT", OnlinePlay.chat.start_typing)
@@ -91,7 +93,8 @@ func build_page() -> void:
 			add_row("MENU_ONLINE_STOP" if OnlinePlay.hosting else "MENU_ONLINE_LEAVE", leave_game)
 	add_row("MENU_ACCOUNT_BACK", step_back)
 	# The host's room has a lot of rows, and the chat needs some space below it.
-	list.add_theme_constant_override("separation", 1 if rows.size() > 6 else 5)
+	list.add_theme_constant_override("separation", 0 if rows.size() > 9 else 1 if rows.size() > 6 else 5)
+	list.get_parent().add_theme_constant_override("separation", 2 if rows.size() > 9 else 5)
 
 func row_text(row: Dictionary) -> String:
 	var code := ""
@@ -100,6 +103,10 @@ func row_text(row: Dictionary) -> String:
 		"MENU_ONLINE_AT_HOME": code = OnlinePlay.network_code()
 		"MENU_ONLINE_SAVE":
 			return "%s: %s %d %s %d-%d" % [tr(row.text), tr("MENU_SLOT_FILE"), SaveManager.current_slot, Global.current_campaign, Global.world_num, Global.level_num]
+		"MENU_ONLINE_PLAY":
+			if OnlinePlay.chosen_level.is_empty():
+				return super(row)
+			return "%s: %s" % [tr(row.text), OnlinePlay.name_of_level(OnlinePlay.chosen_level)]
 		"MENU_ONLINE_CHARACTER":
 			return "%s: %s" % [tr(row.text), tr(Player.CHARACTER_NAMES[int(Global.player_characters[0])])]
 		"MENU_ONLINE_OTHERS_PICK":
@@ -119,11 +126,11 @@ func room_note() -> String:
 	var names := [OnlinePlay.my_name]
 	for id in OnlinePlay.players:
 		var player := OnlinePlay.players[id]
-		var world := str(player.state.get("w", "")).left(5)
+		var world := str(player.state.get("w", "")).left(10).strip_edges()
 		names.append(player.name + ("" if world == "" else " " + world))
 	var text := "%s (%d/%d): %s" % [tr("MENU_ONLINE_PLAYERS"), names.size(), OnlinePlay.MAX_PLAYERS, ", ".join(names)]
 	if OnlinePlay.hosting and names.size() == 1:
-		text = tr("MENU_ONLINE_CODES_NOTE") + "\n" + text
+		text = tr("MENU_ONLINE_CODES_NOTE")
 	elif not OnlinePlay.may_pick() and not OnlinePlay.can_join_in():
 		text = tr("MENU_ONLINE_WAITING") + "\n" + text
 	return text
@@ -229,6 +236,7 @@ func select_row(index: int) -> void:
 
 func leave_game() -> void:
 	waiting = true
+	OnlinePlay.chosen_level = {}
 	OnlinePlay.leave()
 	waiting = false
 	go_to(home_page())
@@ -260,6 +268,9 @@ func play() -> void:
 
 func pick_save() -> void:
 	go_on(save_wanted)
+
+func pick_level() -> void:
+	go_on(level_wanted)
 
 func join_in() -> void:
 	go_on(joining_in)

@@ -116,7 +116,7 @@ func exit_level() -> void:
 			Global.reset_values()
 			Global.open_marathon_results()
 		Global.GameMode.CUSTOM_LEVEL:
-			Global.transition_to_scene("res://Scenes/Levels/CustomLevelMenu.tscn")
+			CustomLevelMenu.finish_level()
 		Global.GameMode.LEVEL_EDITOR:
 			Global.level_editor.stop_testing()
 		_:

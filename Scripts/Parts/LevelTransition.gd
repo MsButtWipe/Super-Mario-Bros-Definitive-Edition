@@ -80,7 +80,7 @@ func show_players() -> void:
 	var label: Label = %World.duplicate()
 	label.unique_name_in_owner = false
 	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	%World.get_parent().add_child(label)
+	(%CustomLevel if Global.current_game_mode == Global.GameMode.CUSTOM_LEVEL else %World.get_parent()).add_child(label)
 	label.position = Vector2(-128, 28)
 	label.size = Vector2(256, 16)
 	var names := []
@@ -127,6 +127,9 @@ func wait_for_build_completion() -> void:
 	await NewLevelBuilder.level_building_complete
 	can_transition = true
 	%Loading.hide()
+	# With more players, nobody should have to wait for someone else's press.
+	if OnlinePlay.in_room() or LocalMultiplayer.mode != LocalMultiplayer.Mode.SINGLE:
+		$Timer.start()
 
 func handle_challenge_mode_transition() -> void:
 	%LivesCount.hide()

@@ -36,6 +36,8 @@ func run_player_check(player: Player) -> void:
 		Global.reset_values()
 		Level.first_load = true
 		has_warped = true
+		if Global.current_game_mode == Global.GameMode.CUSTOM_LEVEL:
+			LocalMultiplayer.end_level(player, true)
 		player.enter_pipe(self, 
 		Global.current_game_mode != Global.GameMode.MARATHON_PRACTICE and Global.current_campaign != "SMBANN",
 		Global.in_custom_campaign() or (Global.current_game_mode == Global.GameMode.CUSTOM_LEVEL) or (Global.current_game_mode == Global.GameMode.LEVEL_EDITOR))
@@ -48,7 +50,7 @@ func run_player_check(player: Player) -> void:
 				if Global.tallying_score:
 					await Global.score_tally_finished
 			await get_tree().create_timer(1, false).timeout
-			Global.transition_to_scene("res://Scenes/Levels/CustomLevelMenu.tscn")
+			CustomLevelMenu.finish_level()
 			return
 		elif Global.current_game_mode == Global.GameMode.LEVEL_EDITOR:
 			Global.can_time_tick = false

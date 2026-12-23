@@ -66,6 +66,14 @@ func open() -> void:
 	show()
 	show_place()
 
+## The same players as last time only have to press Start.
+func open_again() -> void:
+	show()
+	selected_index = MODES.values().find(LocalMultiplayer.last_game.mode)
+	show_joining()
+	devices.assign(LocalMultiplayer.last_game.devices)
+	refresh()
+
 func close() -> void:
 	hide()
 	closed.emit()

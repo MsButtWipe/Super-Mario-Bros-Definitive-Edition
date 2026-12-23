@@ -5,6 +5,8 @@ var selected_index := 0
 
 var active := true
 static var title_first_load = true
+## Opens the online menu right away, after a custom level was chosen for it.
+static var open_room := false
 
 @onready var cursor = %Cursor
 
@@ -63,6 +65,9 @@ func _ready() -> void:
 	Global.player_ghost.apply_data()
 	get_tree().call_group("PlayerGhosts", "delete")
 	Global.current_level = null
+	if OnlinePlay.in_room() and not Global.in_custom_campaign():
+		# What was played there wasn't always this save.
+		SaveManager.apply_save(SaveManager.load_save(Global.current_campaign))
 	Global.world_num = clamp(Global.world_num, 1, get_world_count())
 	update_title()
 	setup_account()
@@ -71,6 +76,8 @@ func _ready() -> void:
 	TouchMenuLayout.add_to_title(self)
 	if OnlinePlay.in_room():
 		OnlinePlay.back_in_lobby()
+	if OnlinePlay.in_room() or open_room:
+		open_room = false
 		%Options1.active = false
 		open_lobby()
 
@@ -82,6 +89,7 @@ func forget_looks() -> void:
 
 func setup_multiplayer() -> void:
 	LocalMultiplayer.stop()
+	LocalMultiplayer.last_game = {}
 	var entry: Label = $CanvasLayer/Options2/Marathon.duplicate()
 	entry.name = "Multiplayer"
 	entry.text = "MENU_MULTIPLAYER"
@@ -103,6 +111,7 @@ func setup_multiplayer() -> void:
 	online_menu.ready_to_play.connect(open_online_story)
 	online_menu.save_wanted.connect(pick_save)
 	online_menu.joining_in.connect(join_online_game)
+	online_menu.level_wanted.connect(Global.transition_to_scene.bind("res://Scenes/Levels/CustomLevelMenu.tscn"))
 
 ## The entries stay in view behind the menu, like behind the other ones.
 func open_multiplayer() -> void:
@@ -122,6 +131,8 @@ func show_first_menu() -> void:
 	active_options = %Options1
 
 func lobby_closed() -> void:
+	if not OnlinePlay.in_room():
+		OnlinePlay.chosen_level = {}
 	if OnlinePlay.in_room() or active_options == %Options1:
 		%Options2.close()
 		%Options1.open()
@@ -136,6 +147,7 @@ func play_chosen() -> void:
 		$CanvasLayer/SaveSlotSelect.open()
 
 func pick_save() -> void:
+	OnlinePlay.chosen_level = {}
 	picking_save = true
 	show_first_menu()
 	$CanvasLayer/SaveSlotSelect.open()
@@ -148,6 +160,12 @@ func save_slot_cancelled() -> void:
 		%Options1.open()
 
 func open_online_story() -> void:
+	if not OnlinePlay.chosen_level.is_empty():
+		if OnlinePlay.pick_level(OnlinePlay.chosen_level):
+			CustomLevelMenu.play_shared(OnlinePlay.chosen_level)
+		else:
+			open_lobby()
+		return
 	# These have no story to continue.
 	if Global.current_campaign == "SMBANN" or Global.in_custom_campaign():
 		pick_save()
@@ -161,6 +179,9 @@ func join_online_game() -> void:
 	var game := OnlinePlay.game_now()
 	while Global.transitioning_scene:
 		await get_tree().process_frame
+	if game.c == OnlinePlay.CUSTOM:
+		CustomLevelMenu.play_shared(OnlinePlay.shared_level)
+		return
 	if Global.current_campaign != game.c:
 		forget_looks()
 	Settings.file.visuals.resource_packs.erase(Global.custom_pack)

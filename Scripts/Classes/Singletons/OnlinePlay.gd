@@ -4,9 +4,11 @@ extends Node
 ## are in the same level, and can chat.
 ## The host picks the save that everyone plays, and can let the others pick too. Everyone else plays along
 ## from the same place, without touching their own saves.
-## Messages are JSON texts whose "t" says what they are. To the host: hello {game, name}, p {d}, say {text}, start {g}.
-## From the host: welcome {id, players, pick, by, g}, join {id, name}, leave {id}, p {id, d}, say {id, text},
-## start {id, g}, rule {pick}, full, bye. A "g" is what "my_game" makes, or {} when that game is over.
+## They can also pick a custom level, which is then sent to everyone in pieces before it starts.
+## Messages are JSON texts whose "t" says what they are. To the host: hello {game, name}, p {d}, say {text}, start {g},
+## level {h, i, n, d}. From the host: welcome {id, players, pick, by, g, levels}, join {id, name}, leave {id}, p {id, d},
+## say {id, text}, start {id, g, late}, level {id, h, i, n, d}, rule {pick}, full, bye.
+## A "g" is what "my_game" or "game_of_level" makes, or {} when that game is over.
 
 ## The game, or who is in it, changed.
 signal changed
@@ -28,7 +30,15 @@ const REJOIN_WAIT := 3.0
 const NAME_LENGTH := 16
 const TEXT_LENGTH := 100
 const MAX_MESSAGE := 1000
+## A piece of a custom level is longer than anything else.
+const MAX_PIECE_MESSAGE := 4000
+const PIECE_LENGTH := 3000
+const MAX_PIECES := 1000
+const MAX_LEVEL_SIZE := 32 * 1024 * 1024
+const PIECE_WAIT := 0.05
 const MAX_PER_SECOND := 40
+## The campaign that custom levels say they belong to.
+const CUSTOM := "custom"
 const CHAT_ACTION := "online_chat"
 const COLOURS := [Color("fff07a"), Color("ff8a6b"), Color("4fd564"), Color("ffb762"), Color("e58cff"), Color("5fe0e0"), Color("d0d0ff"), Color("ff9ec4")]
 
@@ -51,6 +61,19 @@ var others_pick := false
 ## The save being played, and who picked it. Empty while there is none.
 var game := {}
 var game_by := 0
+## The custom level that everyone plays, or last did: {h, file, packed}. The "h" tells one from another.
+var shared_level := {}
+## The custom level that the room's Play starts, like "shared_level", or {} for the save.
+var chosen_level := {}
+## Whether the host knows what to do with custom levels. Older versions don't.
+var host_takes_levels := false
+## Levels that are still on their way here, by who sends them: {h, n, pieces}.
+var arriving := {}
+## What still has to be sent, one piece of a level at a time, by who it's for.
+var waiting_to_send := {}
+var piece_wait := 0.0
+var known_file: Variant = null
+var known_hash := ""
 
 var peer: ENetMultiplayerPeer = null
 ## What the host knows about each connection: {id, since, second, count}. The id is 0 until it said hello.
@@ -167,6 +190,8 @@ func close_connection() -> void:
 	game = {}
 	game_by = 0
 	guests.clear()
+	arriving.clear()
+	waiting_to_send.clear()
 	last_sent = {}
 	for id in players.keys():
 		remove_player(id)
@@ -276,7 +301,37 @@ func send(target: int, message: Dictionary) -> void:
 func pass_on(message: Dictionary, except := 0) -> void:
 	for guest in guests:
 		if guests[guest].id != 0 and guest != except:
-			send(guest, message)
+			send_in_order(guest, message)
+
+## Nothing overtakes the pieces of a level that are still waiting.
+func send_in_order(target: int, message: Dictionary) -> void:
+	if waiting_to_send.has(target) and message.t in ["level", "start"]:
+		waiting_to_send[target].append(message)
+	else:
+		send(target, message)
+
+func send_level(target: int, id: int) -> void:
+	var packed: String = shared_level.packed
+	var count := ceili(packed.length() / float(PIECE_LENGTH))
+	var pieces: Array = waiting_to_send.get_or_add(target, [])
+	for i in count:
+		pieces.append({"t": "level", "id": id, "h": shared_level.h, "i": i, "n": count, "d": packed.substr(i * PIECE_LENGTH, PIECE_LENGTH)})
+
+## Spread out, so that everything else still gets through.
+func send_pieces(delta: float) -> void:
+	piece_wait -= delta
+	if piece_wait > 0 or waiting_to_send.is_empty():
+		return
+	piece_wait = PIECE_WAIT
+	for target in waiting_to_send.keys():
+		var messages: Array = waiting_to_send[target]
+		while not messages.is_empty():
+			var message: Dictionary = messages.pop_front()
+			send(target, message)
+			if message.t == "level":
+				break
+		if messages.is_empty():
+			waiting_to_send.erase(target)
 
 func say(text: String) -> void:
 	text = cleaned(text, TEXT_LENGTH)
@@ -314,7 +369,7 @@ func _process(delta: float) -> void:
 		var packet := current.get_packet()
 		var parser := JSON.new()
 		var message = null
-		if packet.size() <= MAX_MESSAGE * (1 if hosting else 4) and parser.parse(packet.get_string_from_utf8()) == OK:
+		if packet.size() <= MAX_PIECE_MESSAGE and parser.parse(packet.get_string_from_utf8()) == OK:
 			message = parser.data
 		if hosting:
 			hear_guest(sender, message)
@@ -329,6 +384,7 @@ func _process(delta: float) -> void:
 	elif current.get_connection_status() == MultiplayerPeer.CONNECTION_DISCONNECTED:
 		rejoin()
 		return
+	send_pieces(delta)
 	send_wait -= delta
 	if send_wait <= 0:
 		send_wait = 1.0 / SENDS_PER_SECOND
@@ -345,6 +401,7 @@ func guest_left(guest: int) -> void:
 		return
 	var id: int = guests[guest].id
 	guests.erase(guest)
+	waiting_to_send.erase(guest)
 	if id != 0:
 		pass_on({"t": "leave", "id": id})
 		receive({"t": "leave", "id": id})
@@ -359,9 +416,12 @@ func hear_guest(guest: int, message: Variant) -> void:
 		return
 	var about := guests[guest]
 	var second := Time.get_ticks_msec() / 1000
-	about.count = about.count + 1 if about.second == second else 1
+	# After a hiccup, many pieces of a level can arrive at once.
+	var is_piece: bool = message is Dictionary and message.get("t") == "level"
+	var weight := 0.2 if is_piece else 1.0
+	about.count = about.count + weight if about.second == second else weight
 	about.second = second
-	if not message is Dictionary or about.count > MAX_PER_SECOND:
+	if not message is Dictionary or about.count > MAX_PER_SECOND or (not is_piece and JSON.stringify(message).length() > MAX_MESSAGE):
 		drop(guest)
 		return
 	var id: int = about.id
@@ -382,7 +442,11 @@ func hear_guest(guest: int, message: Variant) -> void:
 			var everyone := [{"id": my_id, "name": my_name}]
 			for other in players:
 				everyone.append({"id": other, "name": players[other].name})
-			send(guest, {"t": "welcome", "id": id, "players": everyone, "pick": others_pick, "by": game_by, "g": game})
+			var is_custom: bool = game.get("c") == CUSTOM
+			send(guest, {"t": "welcome", "id": id, "players": everyone, "pick": others_pick, "by": game_by, "g": {} if is_custom else game, "levels": true})
+			if is_custom:
+				send_level(guest, game_by)
+				send_in_order(guest, {"t": "start", "id": game_by, "g": game, "late": true})
 			for other in players:
 				if not players[other].state.is_empty():
 					send(guest, {"t": "p", "id": other, "d": players[other].state})
@@ -400,7 +464,9 @@ func hear_guest(guest: int, message: Variant) -> void:
 			if id != 0 and text != "":
 				pass_on({"t": "say", "id": id, "text": text})
 				receive({"t": "say", "id": id, "text": text})
-
+		"level":
+			if id != 0 and others_pick:
+				collect(id, message)
 		"start":
 			var picked := checked_game(message.get("g"))
 			if id != 0 and (game_by == id if picked.is_empty() else others_pick):
@@ -417,6 +483,7 @@ func receive(message: Dictionary) -> void:
 				add_player(int(player.id), str(player.name))
 			# Hosts with an older version don't say, and leave everyone to themselves.
 			others_pick = bool(message.get("pick", true))
+			host_takes_levels = message.get("levels") == true
 			game = checked_game(message.get("g"))
 			game_by = int(message.get("by", 0))
 			changed.emit()
@@ -438,8 +505,12 @@ func receive(message: Dictionary) -> void:
 			game_by = id
 			changed.emit()
 			if not game.is_empty() and id != my_id:
-				chat.add_notice(tr("MENU_ONLINE_PICKED").replace("{NAME}", name_of(id)).replace("{WORLD}", "%d-%d" % [game.w, game.l]))
-				game_picked.emit()
+				chat.add_notice(tr("MENU_ONLINE_PICKED").replace("{NAME}", name_of(id)).replace("{WORLD}", name_of_game(game)))
+				# Whoever just came decides for themselves, like with a save.
+				if message.get("late") != true:
+					game_picked.emit()
+		"level":
+			collect(id, message)
 		"rule":
 			others_pick = bool(message.get("pick"))
 			changed.emit()
@@ -507,6 +578,8 @@ func my_game() -> Dictionary:
 
 ## Only a game that this copy can play. It comes from someone else's.
 func checked_game(from: Variant) -> Dictionary:
+	if from is Dictionary and from.get("c") is String and from.c == CUSTOM:
+		return {"c": CUSTOM, "h": from.h, "w": 1, "l": 1} if from.get("h") is String and from.h == shared_level.get("h") else {}
 	if not from is Dictionary or not from.get("c") is String or not from.c in Global.CAMPAIGNS:
 		return {}
 	var checked := {"c": from.c, "q": from.get("q") is bool and from.q}
@@ -523,9 +596,15 @@ func pick_game(picked: Dictionary) -> void:
 	if hosting:
 		share_game(my_id, picked)
 	elif connected:
-		send(HOST_ID, {"t": "start", "g": picked})
+		if picked.get("c") == CUSTOM:
+			send_level(HOST_ID, my_id)
+		send_in_order(HOST_ID, {"t": "start", "g": picked})
 
 func share_game(id: int, picked: Dictionary) -> void:
+	if picked.get("c") == CUSTOM:
+		for guest in guests:
+			if guests[guest].id != 0 and guests[guest].id != id:
+				send_level(guest, id)
 	pass_on({"t": "start", "id": id, "g": picked})
 	receive({"t": "start", "id": id, "g": picked})
 
@@ -536,7 +615,8 @@ func back_in_lobby() -> void:
 
 ## Whether someone else's save is being played, which I can play along with.
 func can_join_in() -> bool:
-	return in_room() and not game.is_empty() and game_by != my_id
+	return in_room() and not game.is_empty() and game_by != my_id \
+		and (game.c != CUSTOM or game.h == shared_level.get("h"))
 
 ## The game to play along with, at the level where whoever picked it is by now.
 func game_now() -> Dictionary:
@@ -551,25 +631,91 @@ func game_now() -> Dictionary:
 			now.l = level
 	return now
 
+## What to call it for the players.
+func name_of_game(which: Dictionary) -> String:
+	return name_of_level(shared_level) if which.c == CUSTOM else "%d-%d" % [which.w, which.l]
+
+# --- Custom levels ---
+
+func name_of_level(level: Dictionary) -> String:
+	return cleaned(str(level.file.Info.get("Name", "")), NAME_LENGTH, "Custom")
+
+## Gets a level ready for sending, or returns {} if it's too big for that.
+func packed_level(file: Dictionary) -> Dictionary:
+	var text := JSON.stringify(file)
+	var packed := Marshalls.raw_to_base64(text.to_utf8_buffer().compress(FileAccess.COMPRESSION_GZIP))
+	if text.to_utf8_buffer().size() > MAX_LEVEL_SIZE or packed.length() > MAX_PIECES * PIECE_LENGTH:
+		return {}
+	return {"h": text.md5_text(), "file": file, "packed": packed}
+
+## Everyone in the room gets this level and starts it. Returns whether that works.
+func pick_level(level: Dictionary) -> bool:
+	if level.is_empty() or not (hosting or host_takes_levels):
+		chat.add_notice(tr("MENU_ONLINE_ERROR_LEVEL"))
+		return false
+	shared_level = level
+	pick_game({"c": CUSTOM, "h": level.h, "w": 1, "l": 1})
+	return true
+
+## The next piece of someone's level. It comes from someone else's game, so nothing about it is certain.
+func collect(id: int, message: Dictionary) -> void:
+	for key in ["i", "n"]:
+		if not (message.get(key) is float or message.get(key) is int) or not is_finite(message[key]):
+			return
+	var index := int(message.i)
+	var count := int(message.n)
+	if not message.get("h") is String or not message.get("d") is String or count < 1 or count > MAX_PIECES or message.d.length() > PIECE_LENGTH:
+		return
+	if index == 0:
+		arriving[id] = {"h": message.h, "n": count, "pieces": PackedStringArray()}
+	if not arriving.has(id):
+		return
+	var level: Dictionary = arriving[id]
+	if level.h != message.h or level.n != count or index != level.pieces.size():
+		arriving.erase(id)
+		return
+	level.pieces.append(message.d)
+	if level.pieces.size() < count:
+		return
+	arriving.erase(id)
+	var packed := "".join(level.pieces)
+	var text := Marshalls.base64_to_raw(packed).decompress_dynamic(MAX_LEVEL_SIZE, FileAccess.COMPRESSION_GZIP).get_string_from_utf8()
+	var parser := JSON.new()
+	if text.md5_text() == level.h and parser.parse(text) == OK and ModInstaller.is_whole_level(parser.data):
+		shared_level = {"h": level.h, "file": parser.data, "packed": packed}
+
+## Tells the level being played from others, also when nobody picked it for the room.
+func hash_of_level() -> String:
+	if known_hash == "" or not is_same(known_file, LevelEditor.level_file):
+		known_file = LevelEditor.level_file
+		known_hash = JSON.stringify(known_file).md5_text()
+	return known_hash
+
 # --- Where everyone is ---
 
 func in_level() -> bool:
 	return is_instance_valid(Global.current_level) and Global.current_level.is_inside_tree() and not Global.in_title_screen \
-		and not Global.current_game_mode in [Global.GameMode.LEVEL_EDITOR, Global.GameMode.CUSTOM_LEVEL]
+		and Global.current_game_mode != Global.GameMode.LEVEL_EDITOR
+
+func in_custom_level() -> bool:
+	return Global.current_game_mode == Global.GameMode.CUSTOM_LEVEL and Global.current_level is CustomLevel
 
 func level_key() -> String:
+	if in_custom_level():
+		return "%s|%s|%d" % [CUSTOM, hash_of_level(), Global.current_level.sublevel_id]
 	return Global.current_campaign + "|" + Global.current_level.scene_file_path
 
 func my_player() -> Player:
-	for node in Global.current_level.get_children():
-		if node is Player and node.player_id == LocalMultiplayer.active_player():
+	for node in LocalMultiplayer.players_of(Global.current_level):
+		if node.player_id == LocalMultiplayer.active_player():
 			return node
 	return null
 
 func my_state() -> Dictionary:
 	if not in_level():
 		return {"w": ""}
-	var state := {"w": "%d-%d" % [Global.world_num, Global.level_num], "l": level_key()}
+	var place := cleaned(LevelEditor.level_name, NAME_LENGTH, "Custom") if in_custom_level() else "%d-%d" % [Global.world_num, Global.level_num]
+	var state := {"w": place, "l": level_key()}
 	var player := my_player()
 	if player == null or not player.is_visible_in_tree() or not player.sprite.visible:
 		return state
