@@ -9,6 +9,9 @@ const NAME_LENGTH := 16
 const PASSWORD_MIN := 8
 const PASSWORD_LENGTH := 64
 const CODE_LENGTH := 40
+## What can be saved in the account, and what each of them is called.
+const SAVES := {"progress": "ACCOUNT_SAVES_PROGRESS", "achievements": "MENU_ACHIEVEMENTS", "recordings": "ACCOUNT_SAVES_RECORDINGS",
+	"mods": "ACCOUNT_SAVES_MODS", "settings": "MENU_SETTINGS"}
 
 var recovery_code := ""
 var confirming := false
@@ -53,6 +56,8 @@ func go_to(new_page: String) -> void:
 	super(new_page)
 
 func build_page() -> void:
+	# The longest page needs the room for a note of four lines.
+	list.add_theme_constant_override("separation", 4 if page == "account" else 5)
 	match page:
 		"offline":
 			title.text = tr("MENU_ACCOUNT_TITLE")
@@ -95,10 +100,16 @@ func build_page() -> void:
 			add_row("slot", next_slot)
 			add_row("MENU_ACCOUNT_SYNC", AccountManager.sync)
 			add_row("IMPORT_TITLE", choose_devices)
+			add_row("ACCOUNT_SAVES", go_to.bind("saves"))
 			add_row("MENU_ACCOUNT_MODS", go_to.bind("mods"))
 			add_row("MENU_ACCOUNT_LOG_OUT", log_out)
 			add_row("MENU_ACCOUNT_DELETE", go_to.bind("delete"))
 			add_row("MENU_ACCOUNT_BACK", close)
+		"saves":
+			title.text = tr("ACCOUNT_SAVES")
+			for kind in SAVES:
+				add_row(SAVES[kind], change_saved.bind(kind))
+			add_row("MENU_ACCOUNT_BACK", go_to.bind("account"))
 		"mods":
 			title.text = tr("MENU_ACCOUNT_MODS")
 			add_row("ACCOUNT_MODS_INSTALL", install_mods)
@@ -120,6 +131,8 @@ func build_page() -> void:
 func row_text(row: Dictionary) -> String:
 	if row.text == "ACCOUNT_MODS_INSTALL":
 		return tr("GAMEBANANA_CANCEL") if GameBanana.busy_mod != 0 else tr(row.text).replace("{COUNT}", str(GameBanana.missing_mods().size()))
+	if page == "saves" and SAVES.values().has(row.text):
+		return "%s: %s  ◄►" % [tr(row.text), tr("SETTING_ON" if CloudSaves.choices()[SAVES.find_key(row.text)] else "SETTING_OFF")]
 	if row.text != "slot":
 		return super(row)
 	var text := "%s %d" % [tr("MENU_SLOT_FILE"), SaveManager.current_slot]
@@ -132,6 +145,8 @@ func page_note() -> String:
 		if GameBanana.busy_mod != 0:
 			return "%s %d%%" % [GameBanana.busy_name.left(24), int(GameBanana.progress() * 100)]
 		return tr("ACCOUNT_MODS_NOTE" if ImportTransfer.is_linked() else "ACCOUNT_MODS_LINK_NOTE")
+	if page == "saves":
+		return tr("ACCOUNT_SAVES_SETTINGS_NOTE" if rows[selected_index].text == SAVES.settings else "ACCOUNT_SAVES_NOTE")
 	return {"start": tr("MENU_ACCOUNT_SLOT_NOTE"), "account": sync_status()}.get(page, "")
 
 func refresh() -> void:
@@ -155,7 +170,7 @@ func length_of(field: String) -> int:
 	return {"username": NAME_LENGTH, "code": CODE_LENGTH}.get(field, PASSWORD_LENGTH)
 
 func step_back() -> void:
-	if page in ["login", "signup", "recover", "delete", "mods"]:
+	if page in ["login", "signup", "recover", "delete", "mods", "saves"]:
 		go_to(home_page())
 	elif page != "code":
 		close()
@@ -163,6 +178,8 @@ func step_back() -> void:
 func step_sideways(direction: int) -> void:
 	if rows[selected_index].text == "slot":
 		change_slot(direction)
+	elif page == "saves" and selected_index < SAVES.size():
+		change_saved(SAVES.keys()[selected_index])
 
 func select_row(index: int) -> void:
 	if confirming and index != selected_index:
@@ -181,6 +198,12 @@ func sync_status() -> String:
 	return tr("MENU_ACCOUNT_SYNCED") + " " + Time.get_datetime_string_from_unix_time(synced_at + bias, true).left(16)
 
 # --- Actions ---
+
+func change_saved(kind: String) -> void:
+	if AccountManager.busy:
+		return
+	CloudSaves.choose(kind, not CloudSaves.choices()[kind])
+	refresh()
 
 func next_slot() -> void:
 	change_slot(1)

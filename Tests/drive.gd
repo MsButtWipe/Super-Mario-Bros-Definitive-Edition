@@ -102,6 +102,9 @@ func run() -> void:
 						Modifiers.turn_all_off()
 					else:
 						Modifiers.choose(parts[1].get_slice("=", 0), int(parts[1].get_slice("=", 1)))
+				"lang":
+					Settings.file.game.lang = parts[1]
+					TranslationServer.set_locale(parts[1])
 				"say": print("STEP %s at %d" % [parts[1], Time.get_ticks_msec()])
 				"cursor": print("CURSOR %s: mode=%d steering=%s" % [parts[1], Input.mouse_mode, MousePlay.steering])
 				"savecursor":

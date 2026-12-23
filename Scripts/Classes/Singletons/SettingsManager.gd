@@ -159,6 +159,8 @@ var file := {
 ## What a new player starts with, for resetting.
 var defaults := {}
 
+signal saved
+
 static var SETTINGS_DIR: String = Global.config_path.path_join("settings.cfg")
 
 func _enter_tree() -> void:
@@ -188,6 +190,7 @@ func save_settings() -> void:
 	cfg_file.set_value("game", "seen_disclaimer", true)
 	cfg_file.set_value("game", "campaign", Global.current_campaign)
 	cfg_file.save(SETTINGS_DIR)
+	saved.emit()
 
 func load_settings() -> void:
 	if FileAccess.file_exists(SETTINGS_DIR) == false:
@@ -238,7 +241,12 @@ func reset() -> void:
 		if not section in ["game", "editor"]:
 			file[section] = defaults[section].duplicate_deep()
 	file.visuals.resource_packs = packs
+	use_new_values()
+
+## For when many options changed at once.
+func use_new_values() -> void:
 	apply_settings()
+	TranslationServer.set_locale(file.game.lang)
 	get_node("/root/MousePlay").update_cursor()
 	get_node("/root/TouchControls").refresh()
 	# In a multiplayer game the controls are shared out, so they come back afterwards.

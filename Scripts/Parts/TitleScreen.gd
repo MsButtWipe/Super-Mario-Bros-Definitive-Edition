@@ -237,6 +237,11 @@ func account_button_clicked() -> void:
 		%Extras.selected_index = %Extras.options.find(account_button)
 		%Extras.option_selected()
 
+## The language can be changed while this menu is behind the settings.
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_TRANSLATION_CHANGED and is_node_ready():
+		show_notices()
+
 ## Points the way to the Account entry when it needs a decision, and to Updates when there is one.
 func show_notices() -> void:
 	var update := Updater.is_available()

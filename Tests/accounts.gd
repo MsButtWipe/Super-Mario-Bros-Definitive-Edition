@@ -33,6 +33,87 @@ func _ready() -> void:
 	print("FAILURES: %d" % failures)
 	get_tree().quit(failures)
 
+## Both devices are signed in to the same account here, and the phone is in use.
+func test_choices() -> void:
+	# This program is both devices, so the settings are put back by hand when changing over.
+	check("settings aren't saved until they are chosen", not "settings.sav" in AccountManager.pack_slot().files and CloudSaves.choices().settings == false)
+	Settings.file.audio.music = 4
+	Settings.file.video.multiplier = 5
+	Settings.file.touch.moved = {"A": Vector2(3, -2)}
+	Settings.file.keyboard.jump = ["Q", "W"]
+	Settings.file.controller.jump = [1, 0]
+	Settings.file.modifiers = {"lives": 1}
+	CloudSaves.choose("settings", true)
+	await AccountManager.sync()
+	check("then they go up", "settings.sav" in AccountManager.pack_slot().files and AccountManager.pack_slot().hash == AccountManager.session.synced)
+	check("without this device's screen", not "multiplier" in FileAccess.get_file_as_string(SaveManager.slot_path("settings.sav")))
+	AccountManager.sync_timer.stop()
+	Settings.save_settings()
+	check("saving the same settings again changes nothing", AccountManager.sync_timer.is_stopped())
+
+	use_device("pc")
+	Settings.file = Settings.defaults.duplicate_deep()
+	await AccountManager.sync()
+	check("another device gets them", Settings.file.audio.music == 4 and Settings.file.touch.moved == {"A": Vector2(3, -2)} and Settings.file.modifiers == {"lives": 1})
+	check("with the buttons as they were", Settings.file.keyboard.jump == ["Q", "W"] and Settings.file.controller.jump == [1, 0] and Settings.file.controller.jump[0] is int)
+	check("but keeps its own screen", Settings.file.video.multiplier == Settings.defaults.video.multiplier)
+	var revision := int(AccountManager.session.revision)
+	await AccountManager.sync()
+	check("and has nothing to send back", int(AccountManager.session.revision) == revision)
+
+	# New settings on one device and new progress on the other don't need a decision.
+	Settings.file.audio.music = 7
+	Settings.save_settings()
+	AccountManager.sync_timer.stop()
+	await AccountManager.sync()
+	use_device("phone")
+	Settings.file.audio.music = 4
+	play_to(2)
+	await AccountManager.sync()
+	check("settings and progress come together", AccountManager.conflict.is_empty() and Settings.file.audio.music == 7 and SaveManager.load_save("SMB1").World == 2 and AccountManager.pack_slot().hash == AccountManager.session.synced)
+	use_device("pc")
+	Settings.file.audio.music = 2
+	Settings.save_settings()
+	AccountManager.sync_timer.stop()
+	await AccountManager.sync()
+	check("the other way round too", AccountManager.conflict.is_empty() and Settings.file.audio.music == 2 and SaveManager.load_save("SMB1").World == 2 and AccountManager.pack_slot().hash == AccountManager.session.synced)
+	use_device("phone")
+	await AccountManager.sync()
+
+	# Leaving something out.
+	CloudSaves.choose("achievements", false)
+	AccountManager.sync_timer.stop()
+	var pack := AccountManager.pack_slot()
+	check("what isn't chosen stays out", not "achievements.sav" in pack.files and "SMB1.sav" in pack.files)
+	check("older versions don't use a save with parts left out", '"format":2' in AccountManager.unpack_text(pack.data))
+	await AccountManager.sync()
+	var stars := Global.achievements
+	use_device("pc")
+	await AccountManager.sync()
+	check("the choice comes along, and nothing is lost", not CloudSaves.choices().achievements and Global.achievements == stars and stars.contains("1") and AccountManager.conflict.is_empty())
+	Global.unlock_achievement(Global.AchievementID.SMBLL_CLEAR)
+	AccountManager.sync_timer.stop()
+	revision = int(AccountManager.session.revision)
+	await AccountManager.sync()
+	check("new ones stay on the device", int(AccountManager.session.revision) == revision)
+	use_device("phone")
+	CloudSaves.choose("achievements", true)
+	await AccountManager.sync()
+	use_device("pc")
+	await AccountManager.sync()
+	check("choosing it again never replaces other progress without asking", not AccountManager.conflict.is_empty() and Global.achievements != stars)
+	await AccountManager.resolve_conflict(true)
+	check("and keeps the choice", CloudSaves.choices().achievements and "achievements.sav" in AccountManager.pack_slot().files and AccountManager.conflict.is_empty())
+	CloudSaves.choose("settings", false)
+	await AccountManager.sync()
+	check("settings can be taken out again", not "settings.sav" in AccountManager.pack_slot().files and AccountManager.pack_slot().hash == AccountManager.session.synced)
+	SaveManager.write_save_to_file(SaveManager.load_save("SMB1").merged({"World": 6}, true), SaveManager.save_path("SMB1"))
+	await AccountManager.sync()
+	AccountManager.sync_timer.stop()
+	use_device("phone")
+	await AccountManager.sync()
+	Settings.file = Settings.defaults.duplicate_deep()
+
 func run() -> void:
 	var expected := "120fb6cffcf8b32c43e7225256c4f837a86548c92ccc35480805987cb70be17b"
 	check("key making matches the PBKDF2 standard", AccountManager.pbkdf2("password".to_utf8_buffer(), "salt".to_utf8_buffer(), 1).hex_encode() == expected)
@@ -92,6 +173,7 @@ func run() -> void:
 	check("using the account replaces this device", Global.world_num == 6)
 	check("replaced progress is backed up", JSONParser.parse_to_dict("user://test_accounts/phone/saves/backup_slot_1/SMB1.sav").World == 8)
 
+	await test_choices()
 	SaveManager.select_slot(2)
 	check("another slot has its own sign-in", not AccountManager.is_signed_in())
 	SaveManager.select_slot(1)

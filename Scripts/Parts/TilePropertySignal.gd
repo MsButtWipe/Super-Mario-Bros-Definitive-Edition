@@ -10,7 +10,7 @@ func _process(_delta: float) -> void:
 	if node != null:
 		if node.has_node("SignalExposer"):
 			connections = node.get_node("SignalExposer").connections.size()
-	$Connections.text = "Connections: (" + str(connections) + "):"
+	$Connections.text = tr("CONNECTIONS_LABEL") + ": (" + str(connections) + "):"
 
 func start_connection() -> void:
 	start_connecting.emit()

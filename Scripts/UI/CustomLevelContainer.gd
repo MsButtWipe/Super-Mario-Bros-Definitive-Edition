@@ -83,7 +83,7 @@ func update_visuals() -> void:
 		$MarginContainer/HBoxContainer/LeftHalf/LevelInfo/ScrollContainer2.show()
 		$MarginContainer/HBoxContainer/LeftHalf/LevelInfo/ScrollContainer3.hide()
 		%LevelName.text = level_name if level_name != "" else "(UNNAMED LEVEL)"
-		%LevelAuthor.text = "By " + (level_author if level_author != "" else "Player")
+		%LevelAuthor.text = tr("GAMEBANANA_BY") + " " + (level_author if level_author != "" else tr("MENU_MULTIPLAYER_PLAYER"))
 	
 	%CampaignIcon.region_rect = CAMPAIGN_RECTS[game_style]
 	

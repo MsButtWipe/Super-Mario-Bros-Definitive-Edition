@@ -58,8 +58,7 @@ func _ready() -> void:
 	keys.hide()
 	hide()
 
-func make_label(parent: Control) -> Label:
-	var label := Label.new()
+func make_label(parent: Control, label := Label.new()) -> Label:
 	label.add_theme_font_override("font", FONT)
 	label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	parent.add_child(label)
@@ -137,7 +136,7 @@ func build() -> void:
 	refresh()
 
 func add_row(text: String, action: Callable, field := "") -> void:
-	var label := make_label(list)
+	var label := make_label(list, LongLabel.new())
 	label.mouse_filter = Control.MOUSE_FILTER_STOP
 	label.clip_text = true
 	label.custom_minimum_size.y = 10

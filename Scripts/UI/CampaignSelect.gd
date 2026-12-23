@@ -64,7 +64,7 @@ func get_level_packs() -> void:
 		var title: Label = %Custom.duplicate()
 		var pack_name = "???" if !json.has("name") else json["name"]
 		var pack_author = "UNKNOWN" if !json.has("author") else json["author"]
-		title.text = pack_name + "\nBy " + pack_author
+		title.text = pack_name + "\n" + tr("GAMEBANANA_BY") + " " + pack_author
 		if (json.has("text_colour")):
 			title.add_theme_color_override("font_shadow_color", Color(json.text_colour))
 		if (!(json.has("name") || json.has("author") || json.has("text_colour"))):

@@ -13,6 +13,10 @@ func _ready() -> void:
 	AccountManager.changed.connect(refresh)
 	refresh()
 
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_TRANSLATION_CHANGED and is_node_ready():
+		refresh()
+
 func refresh() -> void:
 	text = tr("MENU_ACCOUNT")
 	if not AccountManager.conflict.is_empty():

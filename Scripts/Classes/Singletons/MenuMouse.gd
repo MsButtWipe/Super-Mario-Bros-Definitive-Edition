@@ -62,6 +62,9 @@ func _input(event: InputEvent) -> void:
 		return
 	if options.menus == 0 and not is_touch:
 		return
+	# On a touch screen, only the D-pad and its buttons go through the settings.
+	if is_touch and TouchControls.enabled and in_settings():
+		return
 	if is_touch and (use_finger_on_carousel(event) or use_finger_on_list(event)):
 		return
 	if event is InputEventMouseMotion:
@@ -181,6 +184,10 @@ func open_menus(kinds: Array) -> Array[Node]:
 		if menus[menu] in kinds and is_open(menu):
 			found.append(menu)
 	return found
+
+func in_settings() -> bool:
+	return menus.keys().any(func(menu: Node):
+		return menus[menu] == "SettingsMenu" and menu.is_inside_tree() and menu.is_visible_in_tree() and menu.active)
 
 ## Whether a menu is open that is long to go through by tapping.
 func needs_dpad() -> bool:

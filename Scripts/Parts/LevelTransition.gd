@@ -63,7 +63,7 @@ func _ready() -> void:
 	if Global.current_game_mode == Global.GameMode.CUSTOM_LEVEL:
 		%CustomLevel.show()
 		%Default.hide()
-		%CustomLevelAuthor.text = "By " + LevelEditor.level_author
+		%CustomLevelAuthor.text = tr("GAMEBANANA_BY") + " " + LevelEditor.level_author
 		%CustomLevelName.text = LevelEditor.level_name
 	if Global.current_game_mode == Global.GameMode.MARATHON_PRACTICE:
 		%LivesCount.hide()

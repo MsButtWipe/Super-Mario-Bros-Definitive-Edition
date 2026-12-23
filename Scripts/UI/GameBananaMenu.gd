@@ -69,8 +69,7 @@ func _ready() -> void:
 	hide()
 	GameBanana.finished.connect(mod_finished)
 
-func make_label(parent: Control) -> Label:
-	var label := Label.new()
+func make_label(parent: Control, label := Label.new()) -> Label:
 	label.add_theme_font_override("font", FONT)
 	label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	parent.add_child(label)
@@ -222,7 +221,7 @@ func add_mod_row(entry: Dictionary) -> void:
 	words.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	words.add_theme_constant_override("separation", -7)
 	line.add_child(words)
-	var name_label := make_label(words)
+	var name_label := make_label(words, LongLabel.new())
 	name_label.clip_text = true
 	var details := make_label(words)
 	details.clip_text = true
@@ -316,7 +315,7 @@ func change_files(step: int) -> void:
 	refresh()
 
 func add_row(text: Callable, action: Callable, kind := "") -> void:
-	var label := make_label(list)
+	var label := make_label(list, LongLabel.new())
 	label.clip_text = true
 	label.custom_minimum_size.y = 10
 	add_line(label, label, text, action, kind)

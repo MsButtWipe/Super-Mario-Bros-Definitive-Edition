@@ -25,7 +25,7 @@ func open(container: CustomLevelContainer = null) -> void:
 	%Description.text = container.level_desc
 	%AutosaveTime.visible = container.autosave_time != ""
 	%OpenAutosaves.visible = container.autosave_time == ""
-	%AutosaveTime.text = "Autosave: " + container.autosave_time.replace("T", " ")
+	%AutosaveTime.text = tr("AUTOSAVE_LABEL") + ": " + container.autosave_time.replace("T", " ")
 	show()
 	await get_tree().physics_frame
 	active = true

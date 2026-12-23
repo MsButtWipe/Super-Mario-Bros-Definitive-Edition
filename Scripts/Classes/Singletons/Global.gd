@@ -675,7 +675,7 @@ func log_error(msg := "", can_spam := true, timer := 10) -> void:
 	if error_log_cooldown and not can_spam:
 		return
 	var error_message = %ErrorMessage.duplicate()
-	error_message.text = "Error - " + msg
+	error_message.text = tr("ERROR_LABEL") + " - " + msg
 	
 	create_log(error_message, timer, can_spam)
 
@@ -684,7 +684,7 @@ func log_warning(msg := "", timer := 10) -> void:
 	push_warning(msg)
 	
 	var error_message: Label = %WarningMessage.duplicate()
-	error_message.text = "Warning - " + str(msg)
+	error_message.text = tr("WARNING_LABEL") + " - " + str(msg)
 	
 	create_log(error_message, timer)
 
