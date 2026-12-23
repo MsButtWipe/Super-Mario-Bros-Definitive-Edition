@@ -4,4 +4,5 @@
 
 [resource]
 script = ExtResource("1")
+allow_modloader_autoloads_anywhere = true
 ignore_deprecated_errors = true

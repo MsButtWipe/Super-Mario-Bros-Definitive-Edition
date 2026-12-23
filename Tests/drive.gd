@@ -2,7 +2,18 @@ extends Node
 ## Drives the real game for screenshots. Example:
 ## godot --path . res://Tests/drive.tscn -- out=C:/shots scene=res://Scenes/Levels/TitleScreen.tscn wait:2 press:ui_accept shot:menu
 
+var real := false
+var changer: Node = preload("res://Scripts/UI/WindowChanger.gd").new()
+
+func picture(of_window: bool) -> Image:
+	if of_window:
+		return DisplayServer.screen_get_image_rect(Rect2i(get_window().position, get_window().size))
+	if TouchControls.edges.active:
+		return RenderingServer.texture_2d_get(RenderingServer.viewport_get_texture(TouchControls.edges.screen))
+	return get_viewport().get_texture().get_image()
+
 func _ready() -> void:
+	add_child(changer)
 	# Never take the keyboard away from whoever is using the computer.
 	get_window().unfocusable = true
 	print("pads: ", Input.get_connected_joypads())
@@ -92,6 +103,14 @@ func run() -> void:
 							touch.pressed = step == 0
 						Input.parse_input_event(touch)
 						await get_tree().create_timer(0.03).timeout
+				"real":
+					# What the window really shows, instead of what the game drew.
+					real = true
+				"video":
+					# video:size,0 or video:scaling,1, as in the Video settings
+					changer.set_value(parts[1].get_slice(",", 0), int(parts[1].get_slice(",", 1)))
+				"window":
+					get_window().size = Vector2i(int(parts[1].get_slice(",", 0)), int(parts[1].get_slice(",", 1)))
 				"iphone":
 					# As on an iPhone: no Back gesture, and a notch on the left
 					TouchControls.system_back = false
@@ -192,7 +211,7 @@ func run() -> void:
 				"release": send(parts[1], false)
 				"shot":
 					await RenderingServer.frame_post_draw
-					get_viewport().get_texture().get_image().save_png(out.path_join(parts[1] + ".png"))
+					picture(real).save_png(out.path_join(parts[1] + ".png"))
 	get_tree().quit()
 
 ## Every frame that took long enough to be seen as a freeze.

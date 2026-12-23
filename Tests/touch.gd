@@ -46,6 +46,44 @@ func set_options(changes := {}) -> void:
 	t.refresh()
 	await frames()
 
+## Where a control is on the screen itself, whatever part of it the game's picture takes.
+func on_screen(control: String) -> Vector2:
+	return get_tree().root.get_final_transform() * (t.centre_of(control) + t.origin)
+
+func widths() -> void:
+	await set_options()
+	var window := get_tree().root
+	var before := [window.size, window.content_scale_size, window.content_scale_aspect, window.content_scale_stretch]
+	window.size = Vector2i(1600, 720)
+	var places := []
+	for stretch in [Window.CONTENT_SCALE_STRETCH_FRACTIONAL, Window.CONTENT_SCALE_STRETCH_INTEGER]:
+		window.content_scale_stretch = stretch
+		for index in Global.RESOLUTIONS.size():
+			window.content_scale_size = Global.RESOLUTIONS[index]
+			window.content_scale_aspect = Window.CONTENT_SCALE_ASPECT_EXPAND if index == 3 else Window.CONTENT_SCALE_ASPECT_KEEP
+			await frames()
+			places.append([t.DPAD, "A", "B", "pause", t.BACK].map(on_screen))
+	check("the buttons don't move with the width of the game", places.all(func(place): return range(5).all(func(i): return place[i].distance_to(places[3][i]) < 4)))
+	window.content_scale_size = Global.RESOLUTIONS[0]
+	window.content_scale_aspect = Window.CONTENT_SCALE_ASPECT_KEEP
+	await frames()
+	check("they are beside a narrow picture", t.edges.active and t.pad.size.x > 500 and t.centre_of("A").x + t.origin.x > window.get_visible_rect().size.x)
+	await touch(t.centre_of("A") + t.origin)
+	check("and work there", held("jump"))
+	await touch(Vector2.ZERO, false)
+	await touch(t.centre_of(t.DPAD) + t.origin + Vector2(20, 0))
+	check("the D-pad too", held("move_right") and not held("move_left"))
+	await touch(Vector2.ZERO, false)
+	t.insets = Vector2(30, 20)
+	check("a notch beside the picture doesn't move its menus", t.picture_insets() == Vector2.ZERO)
+	t.insets = Vector2.ZERO
+	window.size = before[0]
+	window.content_scale_size = before[1]
+	window.content_scale_aspect = before[2]
+	window.content_scale_stretch = before[3]
+	await frames()
+	check("without black bars the game is shown as always", not t.edges.active and t.origin == Vector2.ZERO and t.pad.get_parent() == t)
+
 ## A finger as the lists of levels get it.
 func tap_levels(helper: LevelsTouch, at: Vector2, to := Vector2.INF) -> void:
 	for step in ([0, 6] if to == Vector2.INF else range(7)):
@@ -401,6 +439,7 @@ func _ready() -> void:
 	await frames()
 
 	await levels()
+	await widths()
 
 	Settings.file.touch.look = 2
 	Settings.file.touch.moved = {"A": Vector2(1, 1)}

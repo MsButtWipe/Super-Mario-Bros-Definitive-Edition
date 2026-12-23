@@ -6,7 +6,7 @@ const MENUS := {
 	"ImportMenu": [["get", "give", "offer", "linking", "unlink", "find", "send"], "IMPORT_ERROR_"],
 	"ModifiersMenu": [["home", "POWERS", "PLAYER", "LEVEL", "PICTURE"], ""],
 	"OnlineMenu": [["start", "host", "join"], "MENU_ONLINE_ERROR_"],
-	"UpdateMenu": [["home", "rom", "mac"], "UPDATE_ERROR_"],
+	"UpdateMenu": [["home", "rom", "mac", "android", "restart"], "UPDATE_ERROR_"],
 }
 const SCREEN := Vector2(256, 240)
 var failures := 0

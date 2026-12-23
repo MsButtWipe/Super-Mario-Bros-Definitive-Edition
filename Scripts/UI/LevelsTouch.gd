@@ -102,7 +102,7 @@ func _input(event: InputEvent) -> void:
 	get_viewport().set_input_as_handled()
 
 func is_on_button(point: Vector2) -> bool:
-	return TouchControls.visible and TouchControls.control_at(point) != ""
+	return TouchControls.visible and TouchControls.control_under(point) != ""
 
 func press(point: Vector2) -> void:
 	start = point

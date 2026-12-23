@@ -40,6 +40,13 @@ func build_page() -> void:
 		"mac":
 			message = tr("UPDATE_MAC_NOTE")
 			add_row("UPDATE_QUIT", get_tree().quit)
+		"android":
+			message = tr("UPDATE_ANDROID_NOTE")
+			add_row("UPDATE_INSTALL", Updater.install)
+			add_row("UPDATE_BROWSER", open_browser)
+		"restart":
+			message = tr("UPDATE_RESTART_NOTE")
+			add_row("UPDATE_RESTART", restart)
 	add_row("MENU_ACCOUNT_BACK", step_back)
 
 func page_note() -> String:
@@ -50,7 +57,7 @@ func page_note() -> String:
 	if Updater.is_available():
 		if not Updater.release.has("url"):
 			note_text += "\n\n" + tr("UPDATE_NO_FILE")
-		elif Updater.has_rom and Updater.platform == "Android":
+		elif Updater.has_rom and Updater.platform == "Android" and not Updater.is_patch():
 			note_text += "\n\n" + tr("UPDATE_ROM_NOTE_REPLACE")
 	return note_text
 
@@ -58,7 +65,7 @@ func open_browser() -> void:
 	Updater.open_in_browser()
 
 func start() -> void:
-	if Updater.has_rom:
+	if Updater.has_rom and not Updater.is_patch():
 		go_to("rom")
 	else:
 		download()
@@ -83,8 +90,15 @@ func download() -> void:
 		refresh()
 	elif Updater.closes_game():
 		get_tree().quit()
+	elif Updater.is_patch():
+		go_to("restart")
 	else:
-		go_to("mac")
+		go_to("mac" if Updater.platform == "macOS" else "android")
+
+func restart() -> void:
+	if not Updater.restart():
+		message = tr("UPDATE_RESTART_BY_HAND")
+		refresh()
 
 func is_busy() -> bool:
 	return false

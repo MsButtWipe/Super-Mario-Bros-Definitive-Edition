@@ -16,6 +16,7 @@ warnings/check_angle_interpolation_type_conflicting=false
 [application]
 
 config/name="Super Mario Bros. Definitive Edition"
+config/version="1.1.2"
 run/main_scene="uid://bn66tnn8nlpi7"
 config/use_custom_user_dir=true
 config/custom_user_dir_name="SMBDefinitiveEdition"
@@ -35,6 +36,7 @@ buses/default_bus_layout="uid://bc65qkbkya885"
 
 [autoload]
 
+GamePatch="*res://addons/game_patch/game_patch.gd"
 ModLoaderStore="*res://addons/mod_loader/mod_loader_store.gd"
 ModLoader="*res://addons/mod_loader/mod_loader.gd"
 NewLevelBuilder="*res://Scenes/Prefabs/Autoload/NewLevelBuilder.gd"

@@ -231,6 +231,7 @@ func setup_updates() -> void:
 	Updater.changed.connect(show_notices)
 	show_notices()
 	Updater.check()
+	get_tree().create_timer(2).timeout.connect(GamePatch.works)
 
 func account_button_clicked() -> void:
 	if %Extras.active:

@@ -39,6 +39,10 @@ signal editing_done
 var fingers: Dictionary[int, String] = {}
 var held_directions: Array[int] = []
 var pad := Control.new()
+## Holds the pad while the picture is narrower than the screen, so the buttons stay at the edges of the screen.
+var edges := ScreenEdges.new()
+## Where the pad starts, seen from the game's picture.
+var origin := Vector2.ZERO
 var menu_open := false
 ## The Touch settings are open.
 var preview := false
@@ -72,7 +76,8 @@ func _ready() -> void:
 	pad.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	pad.draw.connect(draw_controls)
 	add_child(pad)
-	get_viewport().size_changed.connect(pad.queue_redraw)
+	add_child(edges)
+	get_viewport().size_changed.connect(update_area)
 	Input.joy_connection_changed.connect(func(_device, _connected): update_visibility())
 	update_visibility()
 
@@ -89,6 +94,35 @@ func in_level() -> bool:
 func needs_back() -> bool:
 	return not system_back or options.back_button == 0
 
+## The buttons keep their places on the screen, however wide the game's picture is.
+func update_area() -> void:
+	var window := get_tree().root
+	var bars := edges.measure(window) and enabled
+	if bars:
+		edges.fit(window)
+	if bars != edges.active:
+		release_all()
+		if bars:
+			edges.start(window)
+		else:
+			edges.stop(window)
+		pad.reparent(edges if bars else self, false)
+		pad.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	pad.visible = visible
+	var start := edges.area.position if bars else Vector2.ZERO
+	if start != origin:
+		origin = start
+		pad.queue_redraw()
+
+func _exit_tree() -> void:
+	if edges.active:
+		edges.stop(get_tree().root)
+
+## The part of the insets that reaches into the game's picture.
+func picture_insets() -> Vector2:
+	var right := pad.size.x + origin.x - get_viewport().get_visible_rect().size.x
+	return (insets - Vector2(-origin.x, right)).max(Vector2.ZERO)
+
 func update_insets() -> void:
 	if not OS.has_feature("mobile"):
 		return
@@ -96,8 +130,8 @@ func update_insets() -> void:
 	if safe.size.x <= 0:
 		return
 	var to_game := get_viewport().get_final_transform().affine_inverse()
-	var found := Vector2(to_game * Vector2(safe.position)).max(Vector2.ZERO)
-	var end := to_game * Vector2(safe.end)
+	var found := (to_game * Vector2(safe.position) - origin).max(Vector2.ZERO)
+	var end := to_game * Vector2(safe.end) - origin
 	found = Vector2(found.x, maxf(0, pad.size.x - end.x)).round()
 	if found != insets:
 		insets = found
@@ -137,6 +171,7 @@ func refresh() -> void:
 func _process(delta: float) -> void:
 	if not enabled:
 		return
+	update_area()
 	update_insets()
 	update_visibility()
 	idle += delta
@@ -266,6 +301,10 @@ func radius_of(control: String) -> float:
 		return 16.0
 	return {DPAD: DPAD_RADIUS, "A": 18.0, "B": 18.0}.get(control, 9.0) * scale_of(control)
 
+## The control at a place in the game's picture, where the other menus get their touches.
+func control_under(point: Vector2) -> String:
+	return control_at(point - origin)
+
 ## The nearest control within reach, as large touch areas can overlap.
 func control_at(point: Vector2) -> String:
 	var found := ""
@@ -292,10 +331,10 @@ func _input(event: InputEvent) -> void:
 		return
 	if event is InputEventScreenTouch:
 		if event.pressed:
-			var control := control_at(event.position)
+			var control := control_at(event.position - origin)
 			# Two fingers can't share the D-pad.
 			if control != "" and not (control == DPAD and fingers.values().has(DPAD)):
-				press_control(event.index, control, event.position)
+				press_control(event.index, control, event.position - origin)
 				get_viewport().set_input_as_handled()
 		elif fingers.has(event.index):
 			release_finger(event.index)
@@ -303,9 +342,9 @@ func _input(event: InputEvent) -> void:
 		pad.queue_redraw()
 	elif event is InputEventScreenDrag and fingers.has(event.index):
 		if fingers[event.index] == DPAD:
-			set_directions(event.position)
+			set_directions(event.position - origin)
 		else:
-			slide_button(event.index, event.position)
+			slide_button(event.index, event.position - origin)
 		get_viewport().set_input_as_handled()
 		pad.queue_redraw()
 	# A finger beside the buttons doesn't scroll the settings either.
@@ -413,12 +452,12 @@ func edit(event: InputEvent) -> void:
 	if event is InputEventScreenTouch:
 		if not event.pressed:
 			fingers.erase(event.index)
-		elif edit_choice(0).has_point(event.position):
+		elif edit_choice(0).has_point(event.position - origin):
 			stop_editing()
-		elif edit_choice(1).has_point(event.position):
+		elif edit_choice(1).has_point(event.position - origin):
 			options.moved = {}
 		else:
-			var control := control_at(event.position)
+			var control := control_at(event.position - origin)
 			if control != "":
 				fingers[event.index] = control
 	elif event is InputEventScreenDrag and fingers.has(event.index):

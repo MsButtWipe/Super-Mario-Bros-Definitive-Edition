@@ -78,7 +78,7 @@ func _input(event: InputEvent) -> void:
 		if not event.pressed:
 			dragged_slider = null
 			return
-		if TouchControls.visible and TouchControls.control_at(event.position) != "":
+		if TouchControls.visible and TouchControls.control_under(event.position) != "":
 			return
 		var wheel: int = [0, 1, -1][options.wheel]
 		match event.button_index:
@@ -93,7 +93,7 @@ func _input(event: InputEvent) -> void:
 func use_finger_on_carousel(event: InputEvent) -> bool:
 	if event is InputEventMouseButton and event.pressed:
 		touched_carousel = null
-		if TouchControls.visible and TouchControls.control_at(event.position) != "":
+		if TouchControls.visible and TouchControls.control_under(event.position) != "":
 			return false
 		if not open_menus(PANELS + LISTS.filter(func(kind: String): return not kind in ROWS)).is_empty():
 			return false
@@ -131,7 +131,7 @@ func scroller_of(menu: Node) -> ScrollContainer:
 func use_finger_on_list(event: InputEvent) -> bool:
 	if event is InputEventMouseButton and event.pressed:
 		touched_list = null
-		if TouchControls.visible and TouchControls.control_at(event.position) != "":
+		if TouchControls.visible and TouchControls.control_under(event.position) != "":
 			return false
 		for menu in open_menus(["SettingsCategory", "AchievementMenu"]):
 			if scroller_of(menu) != null and is_under(scroller_of(menu), event.position):

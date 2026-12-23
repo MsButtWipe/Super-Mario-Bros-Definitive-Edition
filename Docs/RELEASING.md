@@ -1,6 +1,6 @@
 # Making a release
 
-1. Raise `EDITION_VERSION` in `Scripts/Classes/Singletons/Global.gd`, and the version numbers in `export_presets.cfg` (Android also needs a higher `version/code`).
+1. Raise `EDITION_VERSION` in `Scripts/Classes/Singletons/Global.gd`, `config/version` in `project.godot`, and the version numbers in `export_presets.cfg` (Android also needs a higher `version/code`).
 2. Run `Tools/test.sh`, then `Tools/build.sh` and `Tools/build_standard.sh` for every platform, then `Tools/installers.sh`. `Tools/build.sh` also starts the finished Windows build and loads every script in it, because exporting rewrites the scripts for the mod loader (a function that returns `Dictionary[String, int]` works in the editor and breaks in a build).
 3. Commit and push.
 4. Run `Tools/release.sh`. It refuses builds that contain the ROM, makes the portable copies for Windows, Linux and macOS, and uploads the shareable files as release `v<version>`.
@@ -20,9 +20,20 @@ Google Drive needs a Google Cloud project with the Drive API and a "Web applicat
 |---|---|---|
 | Windows | `Windows-Setup.exe` | installed over this copy, then the game opens again |
 | Linux | `Linux.run` | the same |
+| every system | `Update-from-<version>.zip` | the small update, see below |
 | macOS | `macOS.dmg` | opened in Finder for the player to drag |
-| Android | `Android.apk` | opened in the browser |
+| Android | `Android.apk` | downloaded by the game, then Android asks to install it |
 | iOS | `iOS-Xcode.zip` | the release's page is opened |
+
+### The small update
+
+`Tools/release.sh` compares the new game files with the earlier versions in `Tools/release/bases` and adds one `.zip` with only what changed. The number in its name is the oldest version it works on. It is the same for every system, because the game files are. The game downloads it, keeps it in the `patch` folder of its data, and `addons/game_patch` loads it over the installed files at the next start. The installed game itself never changes, so a copy with the ROM keeps its ROM.
+
+- **Some changes need the whole game again:** another Godot version, a new or changed autoload or anything else in `project.godot`, the theme and its font settings, new native libraries, and `addons/game_patch` itself. `make_patch.py` says so and makes no patch for older versions, except for a new Godot version or native library: then empty `Tools/release/bases` first.
+- A patch that doesn't reach the title screen or the ROM screen twice in a row isn't used anymore, and the game offers the whole download instead.
+- Versions up to 1.1.1 can't use patches.
+
+### Good to know
 
 - The portable files end differently on purpose, so the updater never picks one. It updates a portable copy with the normal installer, which leaves `portable.txt` and `config` alone. On macOS the player replaces the app by hand.
 - A download is only used when it matches the SHA-256 checksum that GitHub lists.

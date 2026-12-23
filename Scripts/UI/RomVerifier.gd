@@ -16,6 +16,7 @@ var account_menu := AccountMenu.new()
 var verified_already := false
 
 func _ready() -> void:
+	get_tree().create_timer(2).timeout.connect(GamePatch.works)
 	args = OS.get_cmdline_args()
 	Global.get_node("GameHUD").hide()
 

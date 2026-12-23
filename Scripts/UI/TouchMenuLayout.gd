@@ -45,7 +45,7 @@ func _ready() -> void:
 func _process(_delta: float) -> void:
 	var size := get_viewport().get_visible_rect().size
 	var side: int = Settings.file.touch.menu_side
-	var insets := TouchControls.insets
+	var insets := TouchControls.picture_insets()
 	var width := clampf(size.x * 0.36, 112, 190)
 	# On a narrow picture there is no room beside the logo.
 	if title != null and size.x < LOGO_WIDTH + width + MARGIN * 2 + insets.x + insets.y:
@@ -85,6 +85,7 @@ func put_back() -> void:
 
 func make_buttons(list: Node, side: int, width: float) -> void:
 	var in_title := title != null
+	var insets := TouchControls.picture_insets()
 	var box := list if in_title else (list.options[0] as Control).get_parent()
 	if in_title:
 		remember(box, ["anchor_left", "anchor_right", "anchor_top", "anchor_bottom", "offset_left", "offset_right", "offset_top", "offset_bottom", "grow_horizontal", "grow_vertical", "alignment"])
@@ -95,7 +96,7 @@ func make_buttons(list: Node, side: int, width: float) -> void:
 		box.anchor_bottom = 1.0
 		# Longer words, as in other languages, grow towards the middle.
 		box.grow_horizontal = Control.GROW_DIRECTION_BEGIN if side == Side.RIGHT else Control.GROW_DIRECTION_END
-		var start := MARGIN + (TouchControls.insets.y if side == Side.RIGHT else TouchControls.insets.x + 10)
+		var start := MARGIN + (insets.y if side == Side.RIGHT else insets.x + 10)
 		box.offset_left = -start - width if side == Side.RIGHT else start
 		box.offset_right = -start if side == Side.RIGHT else start + width
 		box.offset_top = TOP

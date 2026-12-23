@@ -50,8 +50,31 @@ func run() -> void:
 	check("says when there are no public releases", await look("private") == "none")
 	check("says when GitHub wants a break", await look("limit") == "limit")
 	check("a nonsense answer counts as offline", await look("nonsense") == "offline")
+	await patches()
 	base = "http://127.0.0.1:1"
 	check("says when GitHub can't be reached", await look("new") == "offline")
+
+func patches() -> void:
+	GamePatch.folder = "user://test_updates/patch"
+	check("the installed version is the one in Global", GamePatch.installed == Global.EDITION_VERSION)
+	for system in ["Windows", "Linux", "macOS", "Android", "iOS"]:
+		Updater.platform = system
+		check("a patch is enough on " + system, await look("patch") == "available" and Updater.is_patch() and not Updater.uses_browser() and not Updater.closes_game())
+	Updater.has_rom = true
+	check("downloads the patch", await Updater.fetch() == "" and Updater.install() and GamePatch.read_info().version == "99.0.0")
+	Updater.has_rom = false
+	check("and keeps it for the next start", FileAccess.get_file_as_string("user://test_updates/patch/99.0.0.zip") == "patch" and not FileAccess.file_exists(Updater.file_path()))
+	Updater.platform = "Windows"
+	check("a patch for a newer version isn't used", await look("latepatch") == "available" and not Updater.is_patch() and Updater.release.file == "SMB-Windows-Setup.exe")
+	var info := GamePatch.read_info()
+	info.tries = 2
+	GamePatch.write_info(info)
+	check("a patch that never started isn't offered again", await look("patch") == "available" and not Updater.is_patch() and Updater.release.has("url"))
+	Updater.platform = "Android"
+	Updater.release = {"file": "a.apk", "url": "x", "version": "99.0.0"}
+	check("Android installs from the game", not Updater.uses_browser() and not Updater.closes_game())
+	check("versions compare as numbers", GamePatch.fits({"from": "0.9.0", "version": "1.10.0"}) and not GamePatch.fits({"from": "1.0.0", "version": Global.EDITION_VERSION}) and not GamePatch.fits({"from": "", "version": "2.0.0"}) and not GamePatch.fits({}))
+	Updater.platform = "Windows"
 
 func stays_quiet() -> bool:
 	Updater.server = base + "/private"
