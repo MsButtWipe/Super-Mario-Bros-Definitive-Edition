@@ -302,6 +302,9 @@ func setup_config_dirs() -> void:
 func get_config_path() -> String:
 	var exe_path := OS.get_executable_path()
 	var exe_dir  := exe_path.get_base_dir()
+	# On a Mac the program is inside the app, which can't hold saves: they go next to it.
+	if exe_dir.ends_with(".app/Contents/MacOS"):
+		exe_dir = exe_dir.trim_suffix("/Contents/MacOS").get_base_dir()
 	var portable_flag := exe_dir.path_join("portable.txt")
 	
 	# Test that exe dir is writeable, if not fallback to user://

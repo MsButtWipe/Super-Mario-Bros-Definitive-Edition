@@ -29,7 +29,7 @@ Files are on the [Releases](https://github.com/MsButtWipe/Super-Mario-Bros-Defin
 
 Later versions can be installed from Extras, Updates in the game.
 
-For a portable copy on Windows or Linux, put an empty `portable.txt` next to the game. Saves then stay in that folder.
+Windows, Linux and macOS also have a portable version: `Windows-Portable.zip`, `Linux-Portable.tar.gz` and `macOS-Portable.zip`. Unpack it anywhere and open the game from that folder. Saves stay in the folder too. On a Mac, do the step in its `READ ME.txt` first.
 
 ## Editing it
 
