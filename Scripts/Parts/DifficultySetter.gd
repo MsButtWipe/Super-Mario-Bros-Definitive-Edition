@@ -39,6 +39,9 @@ func hammer_bro_style_changed(new_value := 0) -> void:
 func bowser_style_changed(new_value := 0) -> void:
 	Settings.file.gameplay.bowser_style = new_value
 
+func split_screen_changed(new_value := 0) -> void:
+	Settings.file.gameplay.split_screen = new_value
+
 func physics_style_changed(new_value := 0):
 	Settings.file.gameplay.physics_style = new_value
 	for player in get_tree().get_nodes_in_group("Players"):
@@ -55,5 +58,6 @@ func set_value(value_name := "", value := 0) -> void:
 		"level_design": level_design_changed,
 		"extra_checkpoints": extra_checkpoints_changed,
 		"back_scroll": backscroll_changed,
-		"physics_style": physics_style_changed
+		"physics_style": physics_style_changed,
+		"split_screen": split_screen_changed
 	}[value_name].call(value)

@@ -17,6 +17,7 @@ const MODES := {
 }
 
 const PLACES := ["MENU_MULTIPLAYER_LOCAL", "MENU_MULTIPLAYER_WIFI", "MENU_MULTIPLAYER_ONLINE"]
+const SPLIT := "DIFFI_SPLIT"
 const LOCAL := 0
 const WIFI := 1
 
@@ -89,7 +90,7 @@ func show_modes() -> void:
 	choosing_place = false
 	joining = false
 	devices.clear()
-	build(MODES.size() + 1)
+	build(MODES.size() + 2)
 
 func show_joining() -> void:
 	mode = MODES.values()[selected_index]
@@ -115,7 +116,16 @@ func build(row_count: int) -> void:
 
 ## The entries above Back, except while joining.
 func entries() -> Array:
-	return PLACES if choosing_place else MODES.keys()
+	return PLACES if choosing_place else MODES.keys() + [SPLIT]
+
+func is_split_row(index: int) -> bool:
+	return not choosing_place and not joining and index == MODES.size()
+
+func change_split(direction: int) -> void:
+	Settings.file.gameplay.split_screen = wrapi(Settings.file.gameplay.split_screen + direction, 0, 3)
+	Settings.save_settings()
+	AudioManager.play_global_sfx("switch")
+	refresh()
 
 func can_select(index: int) -> bool:
 	if not joining:
@@ -130,6 +140,8 @@ func refresh() -> void:
 			text = tr("MENU_ACCOUNT_BACK")
 		elif not joining:
 			text = tr(entries()[i])
+			if is_split_row(i):
+				text += ": " + tr("DIFFI_SPLIT_%d" % Settings.file.gameplay.split_screen)
 		elif i == LocalMultiplayer.MAX_PLAYERS:
 			text = tr("MENU_MULTIPLAYER_START")
 		else:
@@ -146,6 +158,8 @@ func refresh() -> void:
 			note.text += " " + tr("MENU_MULTIPLAYER_SHARE_NOTE")
 	else:
 		note.text = tr(entries()[selected_index] + "_NOTE") if selected_index < entries().size() else ""
+		if is_split_row(selected_index):
+			note.text = tr("DESC_SPLIT_%d" % Settings.file.gameplay.split_screen)
 
 func second_jump_key() -> String:
 	return OS.get_keycode_string(LocalMultiplayer.KEY_SETS[LocalMultiplayer.second_key_set()]["jump"])
@@ -170,6 +184,8 @@ func _process(_delta: float) -> void:
 			if can_select(index):
 				select_row(index)
 				break
+	elif is_split_row(selected_index) and (Global.multibind_action_just_pressed("ui_left") or Global.multibind_action_just_pressed("ui_right")):
+		change_split(1 if Global.multibind_action_just_pressed("ui_right") else -1)
 	elif Global.multibind_action_just_pressed("ui_back"):
 		go_back()
 	elif Global.multibind_action_just_pressed("ui_accept") and not joining:
@@ -246,6 +262,8 @@ func activate_row(index: int) -> void:
 		else:
 			hide()
 			(wifi_chosen if index == WIFI else online_chosen).emit()
+	elif is_split_row(index):
+		change_split(1)
 	elif not joining:
 		show_joining()
 	elif can_select(index):

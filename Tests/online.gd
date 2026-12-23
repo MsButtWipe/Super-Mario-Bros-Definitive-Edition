@@ -162,6 +162,13 @@ func hosting() -> void:
 	tell({"t": "p", "d": theirs})
 	await wait(0.18)
 	check("the friend moves smoothly", stand_in.global_position.x > theirs.x - 20 and stand_in.global_position.x < theirs.x + 0.1)
+	check("nothing points to a friend who can be seen", LocalMultiplayer.markers.visible and LocalMultiplayer.markers.markers().is_empty())
+	theirs.x += 900
+	tell({"t": "p", "d": theirs})
+	await wait(0.4)
+	var ahead: Array = LocalMultiplayer.markers.markers()
+	check("a marker points to a friend far ahead", ahead.size() == 1 and ahead[0].way == Vector2.RIGHT and ahead[0].text == "FRIEND" and ahead[0].at.x > 240)
+	theirs.x -= 900
 	for bad in [{"l": state.l, "x": "a", "y": [], "c": 5, "s": 99, "a": {}, "v": "fast", "f": null, "r": "?"}, {"l": state.l, "x": null}, {"l": 5, "x": 1}, {}]:
 		tell({"t": "p", "d": bad})
 		await wait(0.15)

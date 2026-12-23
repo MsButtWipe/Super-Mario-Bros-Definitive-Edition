@@ -93,7 +93,7 @@ func _physics_process(delta: float) -> void:
 		return
 	var jump_button := MOUSE_BUTTON_LEFT if Settings.file.mouse.play_buttons == 0 else MOUSE_BUTTON_RIGHT
 	var run_button := MOUSE_BUTTON_RIGHT if jump_button == MOUSE_BUTTON_LEFT else MOUSE_BUTTON_LEFT
-	var offset := mouse - Modifiers.seen_at(character.get_global_transform_with_canvas().origin)
+	var offset := mouse - Modifiers.seen_at(LocalMultiplayer.seen_at(character))
 	if Modifiers.upside_down():
 		offset.y = -offset.y
 	var stop: float = STOP_DISTANCES[Settings.file.mouse.play_distance]

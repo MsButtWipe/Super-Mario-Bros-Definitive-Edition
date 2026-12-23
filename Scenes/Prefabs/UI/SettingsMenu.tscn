@@ -631,7 +631,7 @@ size_flags_vertical = 3
 theme_override_constants/separation = -4
 script = ExtResource("4_avtty")
 category_name = "SETTINGS_GAMEPLAY"
-options = [NodePath("ScrollContainer/VBoxContainer/PhysicsStyle"), NodePath("ScrollContainer/VBoxContainer/Checkpoints"), NodePath("ScrollContainer/VBoxContainer/BackScroll"), NodePath("ScrollContainer/VBoxContainer/BowserBehaviour"), NodePath("ScrollContainer/VBoxContainer/HammerBroBehaviour"), NodePath("ScrollContainer/VBoxContainer/LakituBehaviour"), NodePath("ScrollContainer/VBoxContainer/SpinyBehaviour")]
+options = [NodePath("ScrollContainer/VBoxContainer/PhysicsStyle"), NodePath("ScrollContainer/VBoxContainer/Checkpoints"), NodePath("ScrollContainer/VBoxContainer/BackScroll"), NodePath("ScrollContainer/VBoxContainer/BowserBehaviour"), NodePath("ScrollContainer/VBoxContainer/HammerBroBehaviour"), NodePath("ScrollContainer/VBoxContainer/LakituBehaviour"), NodePath("ScrollContainer/VBoxContainer/SpinyBehaviour"), NodePath("ScrollContainer/VBoxContainer/SplitScreen")]
 description_node = NodePath("Description/AutoScrollContainer/MarginContainer/Desc")
 scroll_container = NodePath("ScrollContainer")
 
@@ -704,6 +704,14 @@ option_key = "spiny_style"
 title = "DIFFI_SPINY"
 value_descs = Array[String](["DESC_SPINY_0", "DESC_SPINY_1"])
 values = ["SETTINGS_CLASSIC", "SETTINGS_REMASTERED"]
+settings_category = "gameplay"
+
+[node name="SplitScreen" parent="PanelContainer/MarginContainer/VBoxContainer/Gameplay/ScrollContainer/VBoxContainer" unique_id=439411457 groups=["Options"] instance=ExtResource("3_dl6kk")]
+layout_mode = 2
+option_key = "split_screen"
+title = "DIFFI_SPLIT"
+value_descs = Array[String](["DESC_SPLIT_0", "DESC_SPLIT_1", "DESC_SPLIT_2"])
+values = ["DIFFI_SPLIT_0", "DIFFI_SPLIT_1", "DIFFI_SPLIT_2"]
 settings_category = "gameplay"
 
 [node name="HSeparator" type="HSeparator" parent="PanelContainer/MarginContainer/VBoxContainer/Gameplay" unique_id=1702276510]
@@ -1225,6 +1233,7 @@ uppercase = true
 [connection signal="value_changed" from="PanelContainer/MarginContainer/VBoxContainer/Gameplay/ScrollContainer/VBoxContainer/PhysicsStyle" to="." method="show_physics_warning"]
 [connection signal="value_changed" from="PanelContainer/MarginContainer/VBoxContainer/Gameplay/ScrollContainer/VBoxContainer/PhysicsStyle" to="PanelContainer/MarginContainer/VBoxContainer/Gameplay/DifficultySetter" method="physics_style_changed"]
 [connection signal="value_changed" from="PanelContainer/MarginContainer/VBoxContainer/Gameplay/ScrollContainer/VBoxContainer/Checkpoints" to="PanelContainer/MarginContainer/VBoxContainer/Gameplay/DifficultySetter" method="checkpoint_changed"]
+[connection signal="value_changed" from="PanelContainer/MarginContainer/VBoxContainer/Gameplay/ScrollContainer/VBoxContainer/SplitScreen" to="PanelContainer/MarginContainer/VBoxContainer/Gameplay/DifficultySetter" method="split_screen_changed"]
 [connection signal="value_changed" from="PanelContainer/MarginContainer/VBoxContainer/Gameplay/ScrollContainer/VBoxContainer/BackScroll" to="PanelContainer/MarginContainer/VBoxContainer/Gameplay/DifficultySetter" method="backscroll_changed"]
 [connection signal="value_changed" from="PanelContainer/MarginContainer/VBoxContainer/Gameplay/ScrollContainer/VBoxContainer/BowserBehaviour" to="PanelContainer/MarginContainer/VBoxContainer/Gameplay/DifficultySetter" method="bowser_style_changed"]
 [connection signal="value_changed" from="PanelContainer/MarginContainer/VBoxContainer/Gameplay/ScrollContainer/VBoxContainer/HammerBroBehaviour" to="PanelContainer/MarginContainer/VBoxContainer/Gameplay/DifficultySetter" method="hammer_bro_style_changed"]

@@ -8,8 +8,9 @@ uniform int colours = 0;
 uniform int effect = 0;
 uniform int dark = 0;
 uniform vec2 size = vec2(256.0, 240.0);
-// The middle of the light, in pixels.
-uniform vec2 light = vec2(128.0, 120.0);
+// The middle of each player's light, in pixels.
+uniform vec2 lights[4];
+uniform int light_count = 1;
 
 void fragment() {
 	vec2 place = UV;
@@ -44,7 +45,10 @@ void fragment() {
 	}
 	if (dark > 0) {
 		float radius = dark == 1 ? 88.0 : 48.0;
-		float far = distance(floor(place * size), light);
+		float far = 100000.0;
+		for (int i = 0; i < light_count; i++) {
+			far = min(far, distance(floor(place * size), lights[i]));
+		}
 		colour *= far < radius ? 1.0 : (far < radius + 10.0 ? 0.4 : 0.0);
 	}
 	COLOR = vec4(colour, 1.0);

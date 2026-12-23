@@ -143,6 +143,7 @@ var file := {
 		"lakitu_style": 0,
 		"hammer_bro_style": 1,
 		"bowser_style": 1,
+		"split_screen": 0,
 	},
 	"difficulty":
 	{

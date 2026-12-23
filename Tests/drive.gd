@@ -131,10 +131,19 @@ func run() -> void:
 					if parts[1] == "":
 						Modifiers.turn_all_off()
 					else:
+						Modifiers.finished_games[Global.current_campaign] = true
+						Global.current_game_mode = Global.GameMode.CAMPAIGN
 						Modifiers.choose(parts[1].get_slice("=", 0), int(parts[1].get_slice("=", 1)))
 				"lang":
 					Settings.file.game.lang = parts[1]
 					TranslationServer.set_locale(parts[1])
+				"split":
+					# split:2 as in the settings
+					Settings.file.gameplay.split_screen = int(parts[1])
+				"together":
+					# together:3 starts with that many players, who all hold something else
+					var devices: Array[String] = ["keys", "keys2", "pad0", "pad1"]
+					LocalMultiplayer.start(LocalMultiplayer.Mode.COOP, devices.slice(0, int(parts[1])))
 				"say": print("STEP %s at %d" % [parts[1], Time.get_ticks_msec()])
 				"cursor": print("CURSOR %s: mode=%d steering=%s" % [parts[1], Input.mouse_mode, MousePlay.steering])
 				"savecursor":
@@ -165,6 +174,7 @@ func run() -> void:
 						if player is Player:
 							found.append("P%d %s at %s" % [player.player_id + 1, player.state_machine.state.name, Vector2i(player.global_position)])
 					var camera := get_viewport().get_camera_2d()
+					print("FPS ", Engine.get_frames_per_second())
 					print("STATE %s: %s lives=%d turn=%d wins=%s camera=%s paused=%s level=%d-%d" % [parts[1], found, Global.lives, LocalMultiplayer.turn, LocalMultiplayer.wins, Vector2i(camera.get_screen_center_position()) if camera else "none", get_tree().paused, Global.world_num, Global.level_num])
 				"rclick", "wheel":
 					var wheel := InputEventMouseButton.new()

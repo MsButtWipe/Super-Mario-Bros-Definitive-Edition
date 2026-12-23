@@ -4,6 +4,8 @@ extends Node
 
 enum Mode { SINGLE, TURNS, COOP, VS }
 
+const SPLIT_SCREEN := "res://Scripts/Parts/SplitScreen.gd"
+const MARKERS := "res://Scripts/Parts/OffCameraMarkers.gd"
 const PLAYER_SCENE := "res://Scenes/Prefabs/Entities/Player.tscn"
 const MAX_PLAYERS := 4
 const RESPAWN_TIME := 3.0
@@ -31,8 +33,18 @@ var time_is_up := false
 ## The last game that ended, to go on with the same players in the next custom level: {mode, devices, wins}.
 var last_game := {}
 
+## Everyone's own view of the level (see SplitScreen), or null.
+var split: CanvasLayer = null
+
 var original_controls := {}
 var left_behind := {}
+
+## Points to everyone who is outside of the picture.
+var markers: CanvasLayer = null
+
+func _ready() -> void:
+	markers = load(MARKERS).new()
+	add_child(markers)
 
 func player_count() -> int:
 	return 1 if mode == Mode.SINGLE else devices.size()
@@ -155,6 +167,15 @@ func spawn_partners(level: Level) -> void:
 		partner.player_id = id
 		partner.position = first.position - Vector2(10 * id, 0)
 		first.get_parent().add_child(partner)
+	split = load(SPLIT_SCREEN).new()
+	level.add_child(split)
+
+func is_split() -> bool:
+	return is_instance_valid(split) and split.active
+
+## Where a player is on the screen.
+func seen_at(player: Node2D) -> Vector2:
+	return split.seen_at(player.player_id, player.global_position) if is_split() else player.get_global_transform_with_canvas().origin
 
 ## Custom levels keep them one step further down.
 func players_of(level: Node) -> Array[Player]:
@@ -192,6 +213,8 @@ func camera_handler() -> CameraHandler:
 	return null
 
 func focus_camera(player: Player) -> void:
+	if is_split():
+		split.snap(player.player_id)
 	var handler := camera_handler()
 	if handler == null or not handler.is_node_ready():
 		return
@@ -271,10 +294,18 @@ func end_level(player: Player, is_win := false) -> void:
 			other.hide()
 	var handler := camera_handler()
 	if handler != null:
+		var was_split := is_split()
 		handler.follow(player)
+		if was_split:
+			# The shared camera can be anywhere, so it starts again from here.
+			split.stop()
+			focus_camera(player)
 
 func _physics_process(delta: float) -> void:
 	if not together() or level_over or get_tree().paused or Global.current_level == null or Global.transitioning_scene:
+		return
+	if is_split():
+		left_behind.clear()
 		return
 	var ahead := leader()
 	var camera := get_viewport().get_camera_2d()

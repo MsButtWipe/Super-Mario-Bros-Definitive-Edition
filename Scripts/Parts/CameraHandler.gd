@@ -51,7 +51,7 @@ func _ready() -> void:
 func _physics_process(delta: float) -> void:
 	if passive:
 		return
-	sp_screen_scroll = Settings.file.visuals.smbs_scroll > 0
+	sp_screen_scroll = Settings.file.visuals.smbs_scroll > 0 and not LocalMultiplayer.is_split()
 	handle_camera.call_deferred(delta)
 	if is_instance_valid(player):
 		set_deferred("last_position", player.global_position)
@@ -225,7 +225,7 @@ func do_limits() -> void:
 	camera_right_limit = clamp(Player.camera_right_limit, -256 + (viewport_size.x), INF)
 	camera_position.x = clamp(camera_position.x, point_to_camera_limit(-256 - camera_offset.x, -1), point_to_camera_limit(camera_right_limit - camera_offset.x, 1))
 	camera_position.y = clamp(camera_position.y, point_to_camera_limit_y(Global.current_level.vertical_height, -1), point_to_camera_limit_y(32, 1))
-	var wall_enabled := true
+	var wall_enabled := not LocalMultiplayer.is_split()
 	if is_instance_valid(Global.level_editor):
 		if Global.level_editor.playing_level == false:
 			wall_enabled = false
