@@ -1,11 +1,12 @@
 extends Node
 ## godot --headless --path . res://Tests/online.tscn -- --online-here
+## Has three parts that can run at the same time, with --part=1 and so on. Without it, all of them run.
 ## First the game hosts, with a friend who is a bare connection. Then it joins a second copy of the online code.
 
 const LEVEL := "res://Scenes/Levels/SMB1/World1/1-1.tscn"
 
 var failures := 0
-const PORT := 25999
+var PORT := 25999
 
 var friend: ENetMultiplayerPeer
 var got: Array[Dictionary] = []
@@ -89,6 +90,36 @@ func codes() -> void:
 	check("only internet addresses count as such", HostCode.is_public("203.0.113.7") and not ["192.168.1.2", "10.1.1.1", "172.20.0.1", "100.70.0.1", "", "1.2.3"].any(HostCode.is_public))
 
 func run() -> void:
+	var part := ""
+	for arg in OS.get_cmdline_user_args():
+		if arg.begins_with("--part="):
+			part = arg.trim_prefix("--part=")
+			PORT += int(part)
+	if part in ["", "1"]:
+		await hosting()
+	if part in ["", "2"]:
+		await playing_a_save()
+	if part in ["", "3"]:
+		await joining()
+
+func start_level() -> void:
+	Global.current_campaign = "SMB1"
+	Global.current_game_mode = Global.GameMode.CAMPAIGN
+	Global.in_title_screen = false
+	await go(LEVEL)
+	await wait(1.1)
+
+func playing_a_save() -> void:
+	OnlinePlay.host("Me", PORT)
+	await friend_comes()
+	await start_level()
+	await chat_anywhere()
+	await saves_of_a_friend(OnlinePlay.players.keys()[0])
+	OnlinePlay.leave()
+	await wait(0.4)
+	friend = null
+
+func hosting() -> void:
 	codes()
 	check("no address is explained", await OnlinePlay.join(" ", PORT, "Me") == "address")
 	check("nobody there is explained", await OnlinePlay.join("127.0.0.1", PORT, "Me") == "offline" and not OnlinePlay.in_room())
@@ -113,12 +144,7 @@ func run() -> void:
 	check("the friend knows who is here", latest("welcome").get("players", []).size() == 1)
 	check("nobody is in a level yet", latest("p").get("d", {}).get("w") == "")
 
-	Global.current_campaign = "SMB1"
-	Global.current_game_mode = Global.GameMode.CAMPAIGN
-	Global.in_title_screen = false
-	Global.transition_to_scene(LEVEL)
-	await Global.transition_finished
-	await wait(1.5)
+	await start_level()
 	var state: Dictionary = latest("p").get("d", {})
 	check("my place in the level is sent", state.get("l", "").ends_with(LEVEL) and state.has("x"))
 	var id: int = OnlinePlay.players.keys()[0]
@@ -172,13 +198,18 @@ func run() -> void:
 	check("the others are told that the host stopped", not latest("bye").is_empty() and not OnlinePlay.in_room())
 	friend = null
 
-	# The other way around: another copy of the same code hosts.
+## The other way around: another copy of the same code hosts.
+func joining() -> void:
 	var other: Node = load("res://Scripts/Classes/Singletons/OnlinePlay.gd").new()
 	add_child(other)
+	# Only one of them gets the buttons.
+	other.set_process_unhandled_input(false)
 	check("another copy hosts", await other.host("Other", PORT) == "")
 	check("a used port is explained", await OnlinePlay.host("Me", PORT) == "port")
 	check("joining works", await OnlinePlay.join("127.0.0.1", PORT, "Me") == "" and OnlinePlay.name_of(1) == "Other" and OnlinePlay.my_id == 2)
 	await wait(0.6)
+	await saves_of_the_host(other)
+	await start_level()
 	check("both see each other in the level", OnlinePlay.players[1].stand_in != null and other.players[2].stand_in != null)
 	other.say("From the host")
 	OnlinePlay.say("From the guest")
@@ -210,6 +241,158 @@ func run() -> void:
 	other.leave()
 	await wait(0.5)
 	check("the host stopping ends it", not OnlinePlay.in_room() and not OnlinePlay.rejoining and latest_line(OnlinePlay, "THE HOST STOPPED THE GAME"))
+
+func title() -> TitleScreen:
+	return get_tree().current_scene as TitleScreen
+
+func go(path: String) -> void:
+	Global.transition_to_scene(path)
+	while Global.transitioning_scene:
+		await get_tree().process_frame
+	await wait(0.4)
+
+func press(action: String) -> void:
+	for pressed in [true, false]:
+		var event := InputEventAction.new()
+		event.action = action
+		event.pressed = pressed
+		Input.parse_input_event(event)
+		await wait(0.05)
+
+func press_key(key: Key, letter := 0) -> void:
+	for pressed in [true, false]:
+		var event := InputEventKey.new()
+		event.keycode = key
+		event.unicode = letter if pressed else 0
+		event.pressed = pressed
+		Input.parse_input_event(event)
+		await wait(0.05)
+
+func press_stick() -> void:
+	for pressed in [true, false]:
+		var event := InputEventJoypadButton.new()
+		event.button_index = JOY_BUTTON_RIGHT_STICK
+		event.pressed = pressed
+		Input.parse_input_event(event)
+		await wait(0.05)
+
+## At a place in the game's own pixels.
+func touch(at: Vector2) -> void:
+	for pressed in [true, false]:
+		var event := InputEventScreenTouch.new()
+		event.position = at
+		event.pressed = pressed
+		get_viewport().push_input(event, true)
+		await wait(0.05)
+	await wait(0.1)
+
+func chat_anywhere() -> void:
+	var box: OnlineChatBox = OnlinePlay.chat.typing
+	await press_key(KEY_T, 116)
+	check("T opens the chat in a level, which waits", box.visible and get_tree().paused)
+	await press_key(KEY_Y, 121)
+	await press_key(KEY_ENTER)
+	await wait(0.3)
+	check("the message arrives and the level goes on", latest("say").get("text") == "y" and not box.visible and not get_tree().paused)
+
+	await press("pause")
+	await wait(0.3)
+	var pause: Node = MenuMouse.open_menus(["StoryPause"])[0]
+	var before: int = pause.selected_index
+	await press_key(KEY_T, 116)
+	await press("ui_down")
+	check("the chat opens over the pause menu, which doesn't listen", box.visible and pause.selected_index == before)
+	await press_key(KEY_ESCAPE)
+	await wait(0.3)
+	check("closing it leaves the game paused", not box.visible and pause.visible and pause.active and get_tree().paused)
+	pause.close()
+
+	await go("res://Scenes/Levels/GameOver.tscn")
+	await press_key(KEY_T, 116)
+	check("the chat opens at Game Over", box.visible)
+	await press_key(KEY_ESCAPE)
+	await wait(0.3)
+	check("and Game Over is still there", not box.visible and OnlinePlay.in_room() and not Global.transitioning_scene)
+
+func saves_of_a_friend(id: int) -> void:
+	var game := {"c": "SMB1", "w": 2, "l": 1, "q": false, "n": 5, "o": 7, "s": 1200}
+	OnlinePlay.pick_game(OnlinePlay.my_game())
+	await go("res://Scenes/Levels/TitleScreen.tscn")
+	check("after a Game Over the room is open again, with everyone in it", OnlinePlay.players.has(id) and title().online_menu.visible and title().online_menu.page == "room")
+	check("and the save isn't played any more", OnlinePlay.game.is_empty() and latest("start").get("g") == {})
+	OnlinePlay.set_others_pick(false)
+	tell({"t": "start", "g": game})
+	await wait(0.3)
+	check("the others can't pick the save", OnlinePlay.game.is_empty())
+	OnlinePlay.set_others_pick(true)
+	await wait(0.2)
+	check("unless the host lets them", latest("rule").get("pick") == true)
+	for bad in [{"c": "SMB1", "w": 90, "l": 1, "n": 3, "o": 0, "s": 0}, {"c": "../x", "w": 1, "l": 1}, {"c": "SMB1", "w": "1"}, [], null]:
+		tell({"t": "start", "g": bad})
+	await wait(0.3)
+	check("a save that doesn't exist is ignored", OnlinePlay.game.is_empty() and OnlinePlay.in_room())
+	var save := FileAccess.get_file_as_string(SaveManager.save_path("SMB1"))
+	tell({"t": "start", "g": game})
+	await wait(4.0)
+	check("a friend's save starts for everyone in the room", OnlinePlay.game_by == id and Global.world_num == 2 and Global.lives == 5 and not Global.in_title_screen)
+	SaveManager.write_save()
+	check("and leaves my own save alone", FileAccess.get_file_as_string(SaveManager.save_path("SMB1")) == save)
+	OnlinePlay.set_others_pick(false)
+
+func saves_of_the_host(other: Node) -> void:
+	var game := {"c": "SMB1", "w": 1, "l": 3, "q": false, "n": 4, "o": 0, "s": 0}
+	other.others_pick = false
+	other.pass_on({"t": "rule", "pick": false})
+	await go("res://Scenes/Levels/TitleScreen.tscn")
+	var menu := title().online_menu
+	check("someone who joined waits in the room for the host", menu.visible and menu.row_index("MENU_ONLINE_PLAY") < 0 and menu.row_index("MENU_ONLINE_SAVE") < 0 and menu.row_index("MENU_ONLINE_LEAVE") >= 0)
+	menu.close()
+	await wait(0.2)
+	await press("ui_accept")
+	await wait(0.2)
+	check("the first menu leads back to the room", menu.visible and not title().get_node("CanvasLayer/SaveSlotSelect").visible)
+	OnlinePlay.chat.start_typing()
+	await wait(0.1)
+	check("the chat opens in the room", OnlinePlay.chat.typing.visible and menu.visible)
+	await press_key(KEY_ESCAPE)
+	await wait(0.3)
+	check("and the room is still there", menu.visible and not get_tree().paused)
+	await press_stick()
+	check("so it does with the right stick of a controller", OnlinePlay.chat.typing.visible)
+	var row: int = menu.selected_index
+	await press("ui_down")
+	check("where the room doesn't listen", menu.selected_index == row)
+	await press_key(KEY_ESCAPE)
+	await wait(0.3)
+	TouchControls.enabled = true
+	await wait(0.1)
+	check("fingers have a button for it", "chat" in TouchControls.shown_controls())
+	await touch(TouchControls.centre_of("chat"))
+	check("that opens the chat too", OnlinePlay.chat.typing.visible and TouchControls.shown_controls() == ["back"])
+	await touch(TouchControls.centre_of("back"))
+	await wait(0.3)
+	check("and Back only closes the chat", not OnlinePlay.chat.typing.visible and menu.visible and TouchControls.menu_open)
+	TouchControls.enabled = false
+	TouchControls.update_visibility()
+	menu.close()
+	await wait(0.2)
+	other.pick_game(game)
+	await wait(0.3)
+	check("who isn't in the room isn't dragged along", Global.in_title_screen and OnlinePlay.can_join_in())
+	menu.open()
+	check("but can join in later", menu.rows[0].text == "MENU_ONLINE_JOIN_IN")
+	menu.close()
+	await wait(0.2)
+	other.pick_game({})
+	await wait(0.2)
+	check("until the game is over", not OnlinePlay.can_join_in())
+	menu.open()
+	other.pick_game(game)
+	await wait(4.0)
+	check("the host's save starts for whoever is in the room", Global.level_num == 3 and Global.lives == 4 and not Global.in_title_screen and not SaveManager.saves_progress)
+	await go("res://Scenes/Levels/GameOver.tscn")
+	await go("res://Scenes/Levels/TitleScreen.tscn")
+	check("a Game Over leads back to the room", title().online_menu.visible and OnlinePlay.in_room() and OnlinePlay.can_join_in() and SaveManager.saves_progress)
 
 func latest_line(play: Node, text: String) -> bool:
 	return play.chat.lines.get_children().any(func(line): return line.text == text)

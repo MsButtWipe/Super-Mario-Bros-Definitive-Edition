@@ -2,11 +2,16 @@ extends Node
 ## Playing online, like Super Mario World Definitive Edition: one player hosts the game on their own device and
 ## the others join with a code made from that device's address (see HostCode). Everyone plays their own copy of the game, sees the others who
 ## are in the same level, and can chat.
-## Messages are JSON texts whose "t" says what they are. To the host: hello {game, name}, p {d}, say {text}.
-## From the host: welcome {id, players}, join {id, name}, leave {id}, p {id, d}, say {id, text}, full, bye.
+## The host picks the save that everyone plays, and can let the others pick too. Everyone else plays along
+## from the same place, without touching their own saves.
+## Messages are JSON texts whose "t" says what they are. To the host: hello {game, name}, p {d}, say {text}, start {g}.
+## From the host: welcome {id, players, pick, by, g}, join {id, name}, leave {id}, p {id, d}, say {id, text},
+## start {id, g}, rule {pick}, full, bye. A "g" is what "my_game" makes, or {} when that game is over.
 
 ## The game, or who is in it, changed.
 signal changed
+## Someone else picked the save to play.
+signal game_picked
 
 ## The same as Super Mario World Definitive Edition, so one router setting covers both.
 const DEFAULT_PORT := 25565
@@ -41,6 +46,11 @@ var my_name := ""
 var players: Dictionary[int, Dictionary] = {}
 ## True while trying to get back in after the connection was lost.
 var rejoining := false
+## Whether the host lets the others pick the save.
+var others_pick := false
+## The save being played, and who picked it. Empty while there is none.
+var game := {}
+var game_by := 0
 
 var peer: ENetMultiplayerPeer = null
 ## What the host knows about each connection: {id, since, second, count}. The id is 0 until it said hello.
@@ -100,6 +110,7 @@ func host(player_name: String, new_port := DEFAULT_PORT) -> String:
 	hosting = true
 	connected = true
 	port = new_port
+	others_pick = bool(Settings.file.game.get("online_others_pick", false))
 	my_id = HOST_ID
 	my_name = cleaned(player_name, NAME_LENGTH, "Host")
 	ask_router()
@@ -153,6 +164,8 @@ func close_connection() -> void:
 		peer = null
 		old.close()
 	my_id = 0
+	game = {}
+	game_by = 0
 	guests.clear()
 	last_sent = {}
 	for id in players.keys():
@@ -369,7 +382,7 @@ func hear_guest(guest: int, message: Variant) -> void:
 			var everyone := [{"id": my_id, "name": my_name}]
 			for other in players:
 				everyone.append({"id": other, "name": players[other].name})
-			send(guest, {"t": "welcome", "id": id, "players": everyone})
+			send(guest, {"t": "welcome", "id": id, "players": everyone, "pick": others_pick, "by": game_by, "g": game})
 			for other in players:
 				if not players[other].state.is_empty():
 					send(guest, {"t": "p", "id": other, "d": players[other].state})
@@ -388,6 +401,11 @@ func hear_guest(guest: int, message: Variant) -> void:
 				pass_on({"t": "say", "id": id, "text": text})
 				receive({"t": "say", "id": id, "text": text})
 
+		"start":
+			var picked := checked_game(message.get("g"))
+			if id != 0 and (game_by == id if picked.is_empty() else others_pick):
+				share_game(id, picked)
+
 # --- What happens in the game ---
 
 func receive(message: Dictionary) -> void:
@@ -397,6 +415,10 @@ func receive(message: Dictionary) -> void:
 			my_id = id
 			for player in message.get("players", []):
 				add_player(int(player.id), str(player.name))
+			# Hosts with an older version don't say, and leave everyone to themselves.
+			others_pick = bool(message.get("pick", true))
+			game = checked_game(message.get("g"))
+			game_by = int(message.get("by", 0))
 			changed.emit()
 		"join":
 			add_player(id, str(message.get("name", "")))
@@ -407,6 +429,19 @@ func receive(message: Dictionary) -> void:
 		"leave":
 			chat.add_notice(tr("MENU_ONLINE_LEFT").replace("{NAME}", name_of(id)))
 			remove_player(id, true)
+			if id == game_by:
+				game = {}
+				game_by = 0
+			changed.emit()
+		"start":
+			game = checked_game(message.get("g"))
+			game_by = id
+			changed.emit()
+			if not game.is_empty() and id != my_id:
+				chat.add_notice(tr("MENU_ONLINE_PICKED").replace("{NAME}", name_of(id)).replace("{WORLD}", "%d-%d" % [game.w, game.l]))
+				game_picked.emit()
+		"rule":
+			others_pick = bool(message.get("pick"))
 			changed.emit()
 		"p":
 			if players.has(id) and message.get("d") is Dictionary:
@@ -449,6 +484,72 @@ func name_of(id: int) -> String:
 
 func colour_of(id: int) -> Color:
 	return COLOURS[maxi(id - 1, 0) % COLOURS.size()]
+
+# --- Which save is played ---
+
+func may_pick() -> bool:
+	return hosting or others_pick
+
+func set_others_pick(allowed: bool) -> void:
+	others_pick = allowed
+	Settings.file.game.online_others_pick = allowed
+	Settings.save_settings()
+	pass_on({"t": "rule", "pick": allowed})
+	changed.emit()
+
+func level_path(campaign: String, world: int, level: int) -> String:
+	return "res://Scenes/Levels/%s/World%d/%d-%d.tscn" % [campaign, world, world, level]
+
+## Where the save that was just chosen on the title screen starts.
+func my_game() -> Dictionary:
+	return {"c": Global.current_campaign, "w": Global.world_num, "l": Global.level_num, "q": Global.second_quest,
+		"n": Global.lives, "o": Global.coins, "s": Global.score}
+
+## Only a game that this copy can play. It comes from someone else's.
+func checked_game(from: Variant) -> Dictionary:
+	if not from is Dictionary or not from.get("c") is String or not from.c in Global.CAMPAIGNS:
+		return {}
+	var checked := {"c": from.c, "q": from.get("q") is bool and from.q}
+	for key in ["w", "l", "n", "o", "s"]:
+		var number: Variant = from.get(key)
+		if not (number is float or number is int) or not is_finite(number):
+			return {}
+		checked[key] = clampi(int(number), 0, 99 if key != "s" else 9999999)
+	checked.n = maxi(checked.n, 1)
+	return checked if ResourceLoader.exists(level_path(checked.c, checked.w, checked.l)) else {}
+
+## The save I picked is the one everyone plays now, or with {} it's over.
+func pick_game(picked: Dictionary) -> void:
+	if hosting:
+		share_game(my_id, picked)
+	elif connected:
+		send(HOST_ID, {"t": "start", "g": picked})
+
+func share_game(id: int, picked: Dictionary) -> void:
+	pass_on({"t": "start", "id": id, "g": picked})
+	receive({"t": "start", "id": id, "g": picked})
+
+## Back on the title screen, for example after a Game Over. The room stays as it is.
+func back_in_lobby() -> void:
+	if game_by == my_id and not game.is_empty():
+		pick_game({})
+
+## Whether someone else's save is being played, which I can play along with.
+func can_join_in() -> bool:
+	return in_room() and not game.is_empty() and game_by != my_id
+
+## The game to play along with, at the level where whoever picked it is by now.
+func game_now() -> Dictionary:
+	var now := game.duplicate()
+	var state: Dictionary = players.get(game_by, {}).get("state", {})
+	var place := str(state.get("w", "")).split("-")
+	if place.size() == 2 and str(state.get("l", "")).begins_with(game.c + "|"):
+		var world := int(place[0])
+		var level := int(place[1])
+		if ResourceLoader.exists(level_path(game.c, world, level)):
+			now.w = world
+			now.l = level
+	return now
 
 # --- Where everyone is ---
 
@@ -514,16 +615,17 @@ func _physics_process(_delta: float) -> void:
 
 # --- Chat ---
 
+## Anywhere, except while typing something else.
 func can_chat() -> bool:
-	return in_room() and not rejoining and in_level() and not get_tree().paused and Global.can_pause \
-		and not Global.transitioning_scene and my_player() != null
+	return in_room() and not rejoining and not chat.typing.busy and not SelectableInputOption.rebinding_input \
+		and not TouchControls.editing and not MenuMouse.open_menus(MenuMouse.PANELS).any(func(menu): return menu.get("editing"))
 
 func _unhandled_input(event: InputEvent) -> void:
 	if not event.is_action_pressed(CHAT_ACTION) or not can_chat():
 		return
 	# Someone may have given the key to a move.
 	for action in LocalMultiplayer.ACTIONS:
-		if event.is_action("%s_%d" % [action, LocalMultiplayer.active_player()]):
+		if in_level() and not get_tree().paused and event.is_action("%s_%d" % [action, LocalMultiplayer.active_player()]):
 			return
 	get_viewport().set_input_as_handled()
 	chat.start_typing()

@@ -30,11 +30,15 @@ const TAP_DISTANCE := 6.0
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	get_tree().node_added.connect(node_added)
+	# The pause menus are part of the game's own screen, which was there first.
+	for node in get_tree().root.find_children("*", "", true, false):
+		node_added(node)
 	get_tree().node_removed.connect(func(node: Node): menus.erase(node))
 
 func node_added(node: Node) -> void:
 	var script: Script = node.get_script()
-	if script != null:
+	# Small scripts inside a scene go by that scene's name, which can be the same as a menu's.
+	if script != null and not "::" in script.resource_path:
 		var kind := script.resource_path.get_file().get_basename()
 		# The settings menu's input map helper has a script with the same name.
 		if kind == "SettingsMenu" and not node is Control:
@@ -46,7 +50,7 @@ func _input(event: InputEvent) -> void:
 	# Touching the screen always works, whatever the mouse is set to.
 	var options: Dictionary = Settings.file.mouse
 	var is_touch := event.device == InputEvent.DEVICE_ID_EMULATION
-	if TouchControls.editing:
+	if TouchControls.editing or OnlinePlay.chat.typing.busy:
 		return
 	if options.menus == 0 and not is_touch:
 		return

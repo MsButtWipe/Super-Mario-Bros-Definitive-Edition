@@ -22,6 +22,8 @@ var update_entry: Label = null
 var multiplayer_menu := MultiplayerMenu.new()
 var online_menu := OnlineMenu.new()
 var playing_online := false
+## The save is being picked from the online room, so that's where to go back to.
+var picking_save := false
 
 var star_offset_x := 0
 var star_offset_y := 0
@@ -30,9 +32,14 @@ func _enter_tree() -> void:
 	Global.current_room_type = room_type
 	check_for_unlocked_achievements()
 	Global.debugged_in = false
+	var campaign_before: String = Global.current_campaign
 	Global.current_campaign = Settings.file.game.campaign
 	if (Global.current_campaign in Global.CAMPAIGNS) == false:
 		Global.current_campaign = "SMB1"
+	if Global.current_campaign != campaign_before:
+		forget_looks()
+	# Someone else's save was only borrowed.
+	SaveManager.saves_progress = true
 	Global.in_title_screen = true
 	Global.current_game_mode = Global.GameMode.NONE
 	last_campaign = Global.current_campaign
@@ -62,6 +69,16 @@ func _ready() -> void:
 	setup_updates()
 	setup_multiplayer()
 	TouchMenuLayout.add_to_title(self)
+	if OnlinePlay.in_room():
+		OnlinePlay.back_in_lobby()
+		%Options1.active = false
+		open_lobby()
+
+## Pictures and sounds that belong to another game.
+func forget_looks() -> void:
+	ResourceSetter.cache.clear()
+	ResourceSetterNew.clear_cache()
+	ResourceGetter.cache.clear()
 
 func setup_multiplayer() -> void:
 	LocalMultiplayer.stop()
@@ -81,17 +98,85 @@ func setup_multiplayer() -> void:
 	multiplayer_menu.ready_to_play.connect(open_multiplayer_story)
 	online_menu.set_anchors_preset(Control.PRESET_FULL_RECT)
 	$CanvasLayer.add_child(online_menu)
-	multiplayer_menu.online_chosen.connect(online_menu.open)
-	online_menu.closed.connect(multiplayer_menu.open)
+	multiplayer_menu.online_chosen.connect(open_lobby)
+	online_menu.closed.connect(lobby_closed)
 	online_menu.ready_to_play.connect(open_online_story)
+	online_menu.save_wanted.connect(pick_save)
+	online_menu.joining_in.connect(join_online_game)
 
 ## The entries stay in view behind the menu, like behind the other ones.
 func open_multiplayer() -> void:
-	multiplayer_menu.open()
+	if OnlinePlay.in_room():
+		open_lobby()
+	else:
+		multiplayer_menu.open()
+
+func open_lobby() -> void:
+	# The room lets everyone choose a character, also their own ones.
+	$CanvasLayer/StoryMode/ContinueUnbeatenGame/CharacterSelect.get_custom_characters()
+	online_menu.open()
+
+func show_first_menu() -> void:
+	%Options2.close()
+	%Options1.show()
+	active_options = %Options1
+
+func lobby_closed() -> void:
+	if OnlinePlay.in_room() or active_options == %Options1:
+		%Options2.close()
+		%Options1.open()
+	else:
+		multiplayer_menu.open()
+
+## The first entry. In someone else's room, the save isn't ours to pick.
+func play_chosen() -> void:
+	if OnlinePlay.in_room() and not OnlinePlay.may_pick():
+		open_lobby()
+	else:
+		$CanvasLayer/SaveSlotSelect.open()
+
+func pick_save() -> void:
+	picking_save = true
+	show_first_menu()
+	$CanvasLayer/SaveSlotSelect.open()
+
+func save_slot_cancelled() -> void:
+	if picking_save:
+		picking_save = false
+		open_lobby()
+	else:
+		%Options1.open()
 
 func open_online_story() -> void:
+	# These have no story to continue.
+	if Global.current_campaign == "SMBANN" or Global.in_custom_campaign():
+		pick_save()
+		return
 	playing_online = true
+	%Options1.close()
 	open_multiplayer_story()
+
+## Plays along with the save that someone else in the room picked.
+func join_online_game() -> void:
+	var game := OnlinePlay.game_now()
+	while Global.transitioning_scene:
+		await get_tree().process_frame
+	if Global.current_campaign != game.c:
+		forget_looks()
+	Settings.file.visuals.resource_packs.erase(Global.custom_pack)
+	Global.custom_pack = ""
+	Global.current_custom_campaign = ""
+	Global.current_campaign = game.c
+	Global.current_game_mode = Global.GameMode.CAMPAIGN
+	Global.clear_saved_values()
+	Global.second_quest = game.q
+	Global.world_num = game.w
+	Global.level_num = game.l
+	Global.lives = game.n
+	Global.coins = game.o
+	Global.score = game.s
+	SaveManager.saves_progress = false
+	enter_level()
 
 func open_multiplayer_story() -> void:
 	%Options2.close()
@@ -198,10 +283,16 @@ func save_slot_selected() -> void:
 	%CampaignSelect.open()
 
 func campaign_selected() -> void:
-	$CanvasLayer/Options1.close()
+	var for_room: bool = picking_save and Global.current_campaign != "SMBANN"
+	picking_save = false
+	if not for_room:
+		$CanvasLayer/Options1.close()
 	if last_campaign != Global.current_campaign:
 		last_campaign = Global.current_campaign
 		await update_title()
+	if for_room:
+		open_lobby()
+		return
 	if Global.current_campaign == "SMBANN":
 		Global.current_game_mode = Global.GameMode.DISCO
 		$CanvasLayer/AllNightNippon/WorldSelect.open()
@@ -278,6 +369,17 @@ func go_back_to_first_level() -> void:
 	LevelTransition.level_to_transition_to = Level.get_scene_string(Global.world_num, Global.level_num)
 
 func start_game() -> void:
+	if OnlinePlay.in_room() and Global.current_game_mode == Global.GameMode.CAMPAIGN and not Global.in_custom_campaign():
+		if not OnlinePlay.may_pick():
+			# The host changed their mind meanwhile.
+			update_title()
+			show_first_menu()
+			open_lobby()
+			return
+		OnlinePlay.pick_game(OnlinePlay.my_game())
+	enter_level()
+
+func enter_level() -> void:
 	PipeCutscene.seen_cutscene = false
 	first_load = true
 	Global.reset_values()
@@ -304,6 +406,7 @@ func start_full_run() -> void:
 	Global.transition_to_scene("res://Scenes/Levels/LevelTransition.tscn")
 
 func open_custom_campaign() -> void:
+	picking_save = false
 	$CanvasLayer/StoryMode/CustomCampaign.open()
 	$CanvasLayer/StoryMode/CustomCampaign/HighScore.text = "TOP- " + str(Global.high_score).pad_zeros(6)
 	if (Global.score <= 0) == false:
@@ -407,9 +510,8 @@ func on_story_options_closed() -> void:
 	LocalMultiplayer.stop()
 	if playing_online:
 		playing_online = false
-		%Options2.show()
-		active_options = %Options2
-		online_menu.open()
+		show_first_menu()
+		open_lobby()
 		return
 	$CanvasLayer/Options2.open()
 

@@ -881,6 +881,9 @@ func nice_json_format(json_string := "") -> String:
 # Like Input.is_action_just_pressed, but it allows pressing
 # a button while another bind for it is already pressed.
 func multibind_action_just_pressed(action: StringName) -> bool:
+	# While a chat message is typed, no other menu listens.
+	if OnlinePlay.chat.typing.busy and not OnlinePlay.chat.typing.listening:
+		return false
 	if Engine.is_in_physics_frame():
 		return physics_multibind_pressed_buttons.get(action, -1) \
 			== Engine.get_physics_frames()

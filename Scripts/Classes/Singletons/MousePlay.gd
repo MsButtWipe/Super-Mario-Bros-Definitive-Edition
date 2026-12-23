@@ -50,6 +50,11 @@ func _input(event: InputEvent) -> void:
 	if event is InputEventMouse:
 		mouse = event.position
 		idle = 0.0
+	if event is InputEventMouseButton and event.pressed and OnlinePlay.chat.has_button_at(event.position):
+		get_viewport().set_input_as_handled()
+		if event.button_index == MOUSE_BUTTON_LEFT:
+			OnlinePlay.chat.start_typing()
+		return
 	if event is InputEventMouseButton:
 		if event.pressed and player() != null:
 			steering = true

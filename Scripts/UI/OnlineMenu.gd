@@ -2,11 +2,20 @@ class_name OnlineMenu
 extends FormMenu
 ## Hosting an online game or joining one with its code, and seeing who is in it.
 
+## To choose between a new game and going on with the save.
 signal ready_to_play
+signal save_wanted
+signal joining_in
+
+## What the rows of the room depend on, as they were built.
+var room_built := []
 
 func _ready() -> void:
 	super()
 	OnlinePlay.changed.connect(room_changed)
+	OnlinePlay.game_picked.connect(func():
+		if visible and page == "room" and not waiting and editing == "":
+			join_in())
 
 func home_page() -> String:
 	return "room" if OnlinePlay.in_room() else "start"
@@ -29,10 +38,19 @@ func room_changed() -> void:
 		go_to(home_page())
 		if page == "start":
 			show_error("lost")
-	elif page == "room" and editing == "" and needs_internet_address() != rows.any(func(row): return row.field == "internet"):
+	elif page == "room" and editing == "" and room_built != room_needs():
+		var selected: String = rows[selected_index].text
 		build()
+		selected_index = maxi(0, row_index(selected))
+		refresh()
 	else:
 		refresh()
+
+func room_needs() -> Array:
+	return [OnlinePlay.may_pick(), OnlinePlay.can_join_in(), needs_internet_address()]
+
+func row_index(text: String) -> int:
+	return rows.find_custom(func(row): return row.text == text)
 
 func build_page() -> void:
 	title.text = tr("MENU_MULTIPLAYER_ONLINE")
@@ -54,7 +72,17 @@ func build_page() -> void:
 			selected_index = 0 if values.get("address", "") == "" else 1
 		"room":
 			title.text = tr("MENU_ONLINE_HOSTING" if OnlinePlay.hosting else "MENU_MULTIPLAYER_ONLINE")
-			add_row("MENU_ONLINE_PLAY", play)
+			room_built = room_needs()
+			if OnlinePlay.can_join_in():
+				add_row("MENU_ONLINE_JOIN_IN", join_in)
+			if OnlinePlay.may_pick():
+				add_row("MENU_ONLINE_PLAY", play)
+				add_row("MENU_ONLINE_SAVE", pick_save)
+			if not OnlinePlay.hosting:
+				add_row("MENU_ONLINE_CHARACTER", change_character.bind(1))
+			add_row("MENU_ONLINE_CHAT", OnlinePlay.chat.start_typing)
+			if OnlinePlay.hosting:
+				add_row("MENU_ONLINE_OTHERS_PICK", change_others_pick)
 			if OnlinePlay.hosting:
 				add_row("MENU_ONLINE_INTERNET", copy_code.bind(true))
 				add_row("MENU_ONLINE_AT_HOME", copy_code.bind(false))
@@ -62,12 +90,20 @@ func build_page() -> void:
 					add_field("internet", "MENU_ONLINE_INTERNET_IP")
 			add_row("MENU_ONLINE_STOP" if OnlinePlay.hosting else "MENU_ONLINE_LEAVE", leave_game)
 	add_row("MENU_ACCOUNT_BACK", step_back)
+	# The host's room has a lot of rows, and the chat needs some space below it.
+	list.add_theme_constant_override("separation", 1 if rows.size() > 6 else 5)
 
 func row_text(row: Dictionary) -> String:
 	var code := ""
 	match row.text:
 		"MENU_ONLINE_INTERNET": code = "..." if OnlinePlay.asking_router else OnlinePlay.internet_code()
 		"MENU_ONLINE_AT_HOME": code = OnlinePlay.network_code()
+		"MENU_ONLINE_SAVE":
+			return "%s: %s %d %s %d-%d" % [tr(row.text), tr("MENU_SLOT_FILE"), SaveManager.current_slot, Global.current_campaign, Global.world_num, Global.level_num]
+		"MENU_ONLINE_CHARACTER":
+			return "%s: %s" % [tr(row.text), tr(Player.CHARACTER_NAMES[int(Global.player_characters[0])])]
+		"MENU_ONLINE_OTHERS_PICK":
+			return "%s: %s" % [tr(row.text), tr("SETTING_ON" if OnlinePlay.others_pick else "SETTING_OFF")]
 		_: return super(row)
 	return "%s: %s" % [tr(row.text), code if code != "" else "?"]
 
@@ -88,6 +124,8 @@ func room_note() -> String:
 	var text := "%s (%d/%d): %s" % [tr("MENU_ONLINE_PLAYERS"), names.size(), OnlinePlay.MAX_PLAYERS, ", ".join(names)]
 	if OnlinePlay.hosting and names.size() == 1:
 		text = tr("MENU_ONLINE_CODES_NOTE") + "\n" + text
+	elif not OnlinePlay.may_pick() and not OnlinePlay.can_join_in():
+		text = tr("MENU_ONLINE_WAITING") + "\n" + text
 	return text
 
 ## An address that made a code doesn't have to stay in sight.
@@ -180,7 +218,7 @@ func finish_editing() -> void:
 		selected_index = rows.find_custom(func(row): return row.field == "internet")
 		show_error("internet_ip")
 	else:
-		selected_index = 1
+		selected_index = row_index("MENU_ONLINE_INTERNET")
 		refresh()
 
 func select_row(index: int) -> void:
@@ -195,7 +233,33 @@ func leave_game() -> void:
 	waiting = false
 	go_to(home_page())
 
-func play() -> void:
+func step_sideways(direction: int) -> void:
+	match rows[selected_index].text:
+		"MENU_ONLINE_CHARACTER": change_character(direction)
+		"MENU_ONLINE_OTHERS_PICK": change_others_pick()
+
+func change_others_pick() -> void:
+	OnlinePlay.set_others_pick(not OnlinePlay.others_pick)
+
+func change_character(direction: int) -> void:
+	var chosen := wrapi(int(Global.player_characters[0]) + direction, 0, Player.CHARACTERS.size())
+	Global.player_characters[0] = chosen
+	# Added characters aren't remembered, like when choosing one for a story.
+	if chosen < 4:
+		Settings.file.game.characters = Global.player_characters
+		Settings.save_settings()
+	refresh()
+
+func go_on(next: Signal) -> void:
 	hide()
 	TouchControls.hide_for_menu(false)
-	ready_to_play.emit()
+	next.emit()
+
+func play() -> void:
+	go_on(ready_to_play)
+
+func pick_save() -> void:
+	go_on(save_wanted)
+
+func join_in() -> void:
+	go_on(joining_in)

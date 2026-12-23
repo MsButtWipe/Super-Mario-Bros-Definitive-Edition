@@ -1729,9 +1729,9 @@ metadata/_custom_type_script = "uid://cbal8ms2oe1ik"
 
 [connection signal="closed" from="CanvasLayer/Options1" to="CanvasLayer/Options1" method="show"]
 [connection signal="closed" from="CanvasLayer/Options1" to="CanvasLayer/QuitDialog" method="start"]
-[connection signal="option_1_selected" from="CanvasLayer/Options1" to="CanvasLayer/SaveSlotSelect" method="open"]
+[connection signal="option_1_selected" from="CanvasLayer/Options1" to="." method="play_chosen"]
 [connection signal="selected" from="CanvasLayer/SaveSlotSelect" to="." method="save_slot_selected"]
-[connection signal="cancelled" from="CanvasLayer/SaveSlotSelect" to="CanvasLayer/Options1" method="open"]
+[connection signal="cancelled" from="CanvasLayer/SaveSlotSelect" to="." method="save_slot_cancelled"]
 [connection signal="option_2_selected" from="CanvasLayer/Options1" to="." method="open_options"]
 [connection signal="option_3_selected" from="CanvasLayer/Options1" to="CanvasLayer/Options1" method="close"]
 [connection signal="option_3_selected" from="CanvasLayer/Options1" to="CanvasLayer/Extras" method="open"]

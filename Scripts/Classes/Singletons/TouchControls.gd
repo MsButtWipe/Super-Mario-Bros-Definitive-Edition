@@ -78,7 +78,8 @@ func _ready() -> void:
 
 ## For menus where every part can be tapped directly.
 func hide_for_menu(hidden: bool) -> void:
-	menu_open = hidden
+	# The chat box can be open over another menu, which may close first.
+	menu_open = hidden or OnlinePlay.chat.typing.visible
 	update_visibility()
 
 func in_level() -> bool:
@@ -224,12 +225,15 @@ func centre_of(control: String) -> Vector2:
 func shown_controls() -> Array:
 	if editing:
 		return [DPAD] + shown_buttons()
+	if OnlinePlay.chat.typing.visible:
+		return [BACK]
+	var chat := ["chat"] if OnlinePlay.can_chat() else []
 	if in_level() and not preview:
-		return [DPAD] + shown_buttons() if options.show != 0 else ["pause"]
-	var back := [] if first_menu else [BACK]
+		return [DPAD] + shown_buttons() if options.show != 0 else ["pause"] + chat
+	var back := chat if first_menu else [BACK] + chat
 	if menu_open or big_buttons or options.show == 0 or (options.menus == 0 and not preview):
 		return back
-	return [DPAD] + shown_buttons() + back
+	return [DPAD] + shown_buttons().filter(func(control): return control != "chat") + back
 
 ## The chat button is only there while playing online.
 func shown_buttons() -> Array:
