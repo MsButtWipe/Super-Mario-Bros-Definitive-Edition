@@ -98,6 +98,10 @@ func _ready() -> void:
 	add_child(chat)
 	add_child(wifi)
 	changed.connect(TouchControls.pad.queue_redraw)
+	add_chat_action()
+
+## The settings also call this, because loading the controls again forgets actions that were added later.
+func add_chat_action() -> void:
 	if InputMap.has_action(CHAT_ACTION):
 		return
 	InputMap.add_action(CHAT_ACTION)

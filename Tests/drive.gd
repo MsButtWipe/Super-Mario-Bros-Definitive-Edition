@@ -73,6 +73,15 @@ func run() -> void:
 					TouchControls.enabled = true
 					Settings.file.touch.show = 2
 					TouchControls.refresh()
+				"tap":
+					# tap:chat touches one of the on-screen buttons, if it is there
+					print("TAP %s: %s" % [parts[1], TouchControls.visible and parts[1] in TouchControls.shown_controls()])
+					for down in [true, false]:
+						var touch := InputEventScreenTouch.new()
+						touch.position = TouchControls.centre_of(parts[1]) + TouchControls.origin
+						touch.pressed = down
+						get_viewport().push_input(touch, true)
+						await get_tree().create_timer(0.15).timeout
 				"finger":
 					# A real touch, in the game's own pixels
 					var at := parts[1].split_floats(",")
@@ -137,6 +146,34 @@ func run() -> void:
 				"lang":
 					Settings.file.game.lang = parts[1]
 					TranslationServer.set_locale(parts[1])
+				"wifi":
+					# wifi:host or wifi:join, from the title screen, like choosing it in the menus
+					var menu: OnlineMenu = get_tree().current_scene.online_menu
+					get_tree().current_scene.get_node("%Options1").close()
+					get_tree().current_scene.choose_online(true)
+					if parts[1] == "host":
+						await menu.host_over_wifi()
+					else:
+						while menu.finder.games.is_empty():
+							await get_tree().process_frame
+						await menu.join_over_wifi(menu.finder.games.keys()[0])
+				"freeze":
+					# freeze:12 stops the whole game for that long, like slow loading or a phone with the game in the background
+					get_tree().root.propagate_notification(NOTIFICATION_APPLICATION_PAUSED)
+					OS.delay_msec(int(float(parts[1]) * 1000))
+					get_tree().root.propagate_notification(NOTIFICATION_APPLICATION_RESUMED)
+				"option":
+					# option:touch,run=1 as in the settings
+					var pair := parts[1].split("=")
+					Settings.file[pair[0].get_slice(",", 0)][pair[0].get_slice(",", 1)] = str_to_var(pair[1])
+					TouchControls.refresh()
+				"join":
+					# join:192.168.1.5 joins the game on another device
+					get_tree().current_scene.get_node("%Options1").close()
+					get_tree().current_scene.choose_online(true)
+					await get_tree().current_scene.online_menu.enter(OnlinePlay.join.bind(parts[1], OnlinePlay.DEFAULT_PORT, "PC", true))
+				"buttons":
+					print("BUTTONS %s: visible=%s in_level=%s menu_open=%s show=%s shown=%s alpha=%.1f pads=%s | connected=%s hosting=%s rejoining=%s players=%d paused=%s" % [parts[1], TouchControls.visible, TouchControls.in_level(), TouchControls.menu_open, TouchControls.options.show, TouchControls.shown_controls(), TouchControls.pad.modulate.a, Input.get_connected_joypads(), OnlinePlay.connected, OnlinePlay.hosting, OnlinePlay.rejoining, OnlinePlay.players.size(), get_tree().paused])
 				"split":
 					# split:2 as in the settings
 					Settings.file.gameplay.split_screen = int(parts[1])
@@ -248,7 +285,8 @@ func send(action: String, pressed: bool) -> void:
 
 func _input(event: InputEvent) -> void:
 	# A real controller that someone is playing with must not steer the test.
-	if not event.has_meta("test") and (event is InputEventJoypadButton or event is InputEventJoypadMotion):
+	# The on-screen buttons send the same events, so without a controller they all go through.
+	if not Input.get_connected_joypads().is_empty() and not event.has_meta("test") and (event is InputEventJoypadButton or event is InputEventJoypadMotion):
 		get_viewport().set_input_as_handled()
 	elif event.is_pressed() and event.is_action_type():
 		print("%d input: %s" % [Time.get_ticks_msec(), event.as_text()])

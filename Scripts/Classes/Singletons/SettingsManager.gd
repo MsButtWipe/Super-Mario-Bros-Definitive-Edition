@@ -254,6 +254,7 @@ func use_new_values() -> void:
 	# In a multiplayer game the controls are shared out, so they come back afterwards.
 	if Global.connected_players == 1:
 		InputMap.load_from_project_settings()
+		get_node("/root/OnlinePlay").add_chat_action()
 		apply_deadzone()
 	get_tree().call_group("Options", "update_starting_values")
 	save_settings()

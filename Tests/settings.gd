@@ -40,6 +40,7 @@ func _ready() -> void:
 	check("lives are reset", Settings.file.difficulty.inf_lives == 0)
 	check("the deadzone is reset and used", Settings.file.controller.deadzone == 5 and is_equal_approx(InputMap.action_get_deadzone("move_left_0"), 0.5))
 	check("keys are reset", Settings.file.keyboard.jump == Settings.defaults.keyboard.jump)
+	check("the chat still has its key and button", InputMap.has_action(OnlinePlay.CHAT_ACTION) and InputMap.action_get_events(OnlinePlay.CHAT_ACTION).size() == 2)
 	check("the language stays", Settings.file.game.lang == "fr")
 	check("resource packs stay on", Settings.file.visuals.resource_packs == ["Mine"])
 	Settings.file.audio.music = 2
