@@ -12,10 +12,40 @@ const SLACK := 6.0
 const EDGE := 7.0
 ## The score is at the top of the screen.
 const BELOW_SCORE := 46.0
-const ROW := 12.0
+const ROW := 13.0
 const ARROW := 5.0
+## To the right, and down to the right. X is the outline, h the light side, o the player's colour and s the dark side.
+const STRAIGHT := [
+	".....XX....",
+	".....XhX...",
+	".....XohX..",
+	"XXXXXXoohX.",
+	"XhhhhhooohX",
+	"XoooooooooX",
+	"XsssssooosX",
+	"XXXXXXoosX.",
+	".....XosX..",
+	".....XsX...",
+	".....XX....",
+]
+const SLANTED := [
+	"XXX........",
+	"XhhX.......",
+	"XhooX....XX",
+	".XoooX..XhX",
+	"..XoooXXhoX",
+	"...XooohooX",
+	"....XoooooX",
+	"...XooooosX",
+	"..XoooooosX",
+	"..XsssssssX",
+	"..XXXXXXXXX",
+]
+## The arrow nudges forward by a pixel, this often.
+const NUDGE_TIME := 0.3
 
 var board := Control.new()
+var arrows := {}
 
 func _init() -> void:
 	name = "OffCameraMarkers"
@@ -26,6 +56,7 @@ func _init() -> void:
 func _ready() -> void:
 	board.set_anchors_preset(Control.PRESET_FULL_RECT)
 	board.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	board.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	board.draw.connect(draw_markers)
 	add_child(board)
 
@@ -93,12 +124,43 @@ func point_to(found: Array[Dictionary], feet: Vector2, view: Rect2, text: String
 	found.append(marker)
 
 func draw_markers() -> void:
+	var nudge := float(int(Time.get_ticks_msec() / 1000.0 / NUDGE_TIME) % 2)
 	for marker in markers():
-		var way: Vector2 = marker.way.normalized()
-		var side := way.orthogonal()
-		var tip: Vector2 = marker.at + way * ARROW
-		var back: Vector2 = marker.at - way * (ARROW - 1)
-		board.draw_colored_polygon([tip + way * 2, back + side * (ARROW + 2) - way, back - side * (ARROW + 2) - way], Color.BLACK)
-		board.draw_colored_polygon([tip, back + side * ARROW, back - side * ARROW], marker.colour)
-		board.draw_rect(marker.area, Color(0, 0, 0, 0.6))
-		board.draw_string(FONT, marker.area.position + Vector2(1, 1 + FONT.get_ascent(FONT_SIZE)) - FONT_EDGE, marker.text, HORIZONTAL_ALIGNMENT_LEFT, -1, FONT_SIZE, marker.colour)
+		var corner: Vector2 = marker.at.round() - Vector2(5, 5)
+		board.draw_texture(arrow(marker.way, marker.colour), corner + marker.way * nudge)
+		var place: Vector2 = marker.area.position.round() + Vector2(1, 1 + FONT.get_ascent(FONT_SIZE)) - FONT_EDGE
+		# The letters get the same outline as the arrow.
+		for x in [-1, 0, 1]:
+			for y in [-1, 0, 1]:
+				if x != 0 or y != 0:
+					write(marker.text, place + Vector2(x, y), Color.BLACK)
+		write(marker.text, place, marker.colour)
+
+func write(text: String, place: Vector2, colour: Color) -> void:
+	board.draw_string(FONT, place, text, HORIZONTAL_ALIGNMENT_LEFT, -1, FONT_SIZE, colour)
+
+func arrow(way: Vector2, colour: Color) -> ImageTexture:
+	var key := [way, colour]
+	if not arrows.has(key):
+		arrows[key] = ImageTexture.create_from_image(draw_arrow(way, colour))
+	return arrows[key]
+
+func draw_arrow(way: Vector2, colour: Color) -> Image:
+	var rows: Array = SLANTED if way.x != 0 and way.y != 0 else STRAIGHT
+	var colours := {"X": Color.BLACK, "h": colour.lightened(0.6), "o": colour, "s": colour.darkened(0.35)}
+	var image := Image.create_empty(11, 11, false, Image.FORMAT_RGBA8)
+	for y in 11:
+		for x in 11:
+			# Up and down are the arrow to the right on its side.
+			var from := Vector2i(y, x) if way.x == 0 else Vector2i(x, y)
+			if way.x < 0:
+				from.x = 10 - from.x
+			if way.y < 0:
+				if way.x == 0:
+					from.x = 10 - from.x
+				else:
+					from.y = 10 - from.y
+			var letter: String = rows[from.y][from.x]
+			if letter != ".":
+				image.set_pixel(x, y, colours[letter])
+	return image
