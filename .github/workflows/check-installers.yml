@@ -1,5 +1,5 @@
 name: "check installers"
-# Installs the latest release on real Linux and Mac machines, and starts it.
+# Installs the latest release on real Linux and Mac machines, and starts it. Run it by hand after each release.
 on:
   workflow_dispatch:
 
