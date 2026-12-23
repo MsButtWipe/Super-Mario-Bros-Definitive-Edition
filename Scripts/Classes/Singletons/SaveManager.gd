@@ -255,8 +255,8 @@ func apply_save(json := {}) -> void:
 	SpeedrunHandler.marathon_best_any_time = json.get("BestAnyTime", -1)
 	SpeedrunHandler.marathon_best_warpless_time = json.get("BestWarplessTime", -1.0)
 	Global.high_score = json["HighScore"]
-	if json.has("Ranks"):
-		DiscoLevel.level_ranks = json.get("Ranks")
+	# Without this, ranks from a game that isn't saved would end up in this one.
+	DiscoLevel.level_ranks = json.get("Ranks", "Z".repeat(DiscoLevel.level_ranks.length()))
 	if json.has("BooBestTimes"):
 		BooRaceHandler.best_times = json.get("BooBestTimes").duplicate()
 	Global.custom_level_idx = json.get("LevelIdx", 0)

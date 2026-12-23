@@ -101,6 +101,9 @@ func row_text(row: Dictionary) -> String:
 	match row.text:
 		"MENU_ONLINE_INTERNET": code = "..." if OnlinePlay.asking_router else OnlinePlay.internet_code()
 		"MENU_ONLINE_AT_HOME": code = OnlinePlay.network_code()
+		"MENU_ONLINE_SAVE" when Global.current_campaign == "SMBANN":
+			# Its levels are chosen one by one.
+			return "%s: %s %d %s" % [tr(row.text), tr("MENU_SLOT_FILE"), SaveManager.current_slot, Global.current_campaign]
 		"MENU_ONLINE_SAVE":
 			return "%s: %s %d %s %d-%d" % [tr(row.text), tr("MENU_SLOT_FILE"), SaveManager.current_slot, Global.current_campaign, Global.world_num, Global.level_num]
 		"MENU_ONLINE_PLAY":

@@ -36,7 +36,7 @@ func run_player_check(player: Player) -> void:
 		Global.reset_values()
 		Level.first_load = true
 		has_warped = true
-		if Global.current_game_mode == Global.GameMode.CUSTOM_LEVEL:
+		if Global.current_game_mode in [Global.GameMode.CUSTOM_LEVEL, Global.GameMode.DISCO]:
 			LocalMultiplayer.end_level(player, true)
 		player.enter_pipe(self, 
 		Global.current_game_mode != Global.GameMode.MARATHON_PRACTICE and Global.current_campaign != "SMBANN",

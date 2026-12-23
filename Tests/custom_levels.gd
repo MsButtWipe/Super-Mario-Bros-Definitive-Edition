@@ -32,6 +32,12 @@ func _ready() -> void:
 	reparent(get_tree().root)
 	get_tree().current_scene = null
 	JSONParser.save_to_file(level("My Level"), home.path_join("custom_levels/one.lvl"))
+	await run(part)
+	SaveManager.delete_folder(home)
+	print("FAILURES: %d" % failures)
+	get_tree().quit(failures)
+
+func run(part: String) -> void:
 	if part in ["", "1"]:
 		await together()
 	if part in ["", "2"]:
@@ -41,9 +47,6 @@ func _ready() -> void:
 	if part in ["", "4"]:
 		await a_friends_level()
 		await joining()
-	SaveManager.delete_folder(home)
-	print("FAILURES: %d" % failures)
-	get_tree().quit(failures)
 
 ## Flat ground with nothing on it, and a second area just like it.
 func level(title: String) -> Dictionary:

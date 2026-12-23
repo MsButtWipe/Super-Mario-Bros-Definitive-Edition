@@ -23,6 +23,8 @@ var update_menu := UpdateMenu.new()
 var update_entry: Label = null
 var multiplayer_menu := MultiplayerMenu.new()
 var online_menu := OnlineMenu.new()
+## All Night Nippon only has levels to choose from, so its menu is shorter than "Options2".
+var disco_options: TitleScreenOptions = null
 var playing_online := false
 ## The save is being picked from the online room, so that's where to go back to.
 var picking_save := false
@@ -100,9 +102,10 @@ func setup_multiplayer() -> void:
 	%Options2.add_theme_constant_override("separation", -4)
 	%Options2.option_1_selected.connect(LocalMultiplayer.stop)
 	%Options2.option_4_selected.connect(open_multiplayer)
+	setup_disco_options()
 	multiplayer_menu.set_anchors_preset(Control.PRESET_FULL_RECT)
 	$CanvasLayer.add_child(multiplayer_menu)
-	multiplayer_menu.closed.connect(%Options2.open)
+	multiplayer_menu.closed.connect(func(): (disco_options if Global.current_campaign == "SMBANN" else %Options2).open())
 	multiplayer_menu.ready_to_play.connect(open_multiplayer_story)
 	online_menu.set_anchors_preset(Control.PRESET_FULL_RECT)
 	$CanvasLayer.add_child(online_menu)
@@ -112,6 +115,41 @@ func setup_multiplayer() -> void:
 	online_menu.save_wanted.connect(pick_save)
 	online_menu.joining_in.connect(join_online_game)
 	online_menu.level_wanted.connect(Global.transition_to_scene.bind("res://Scenes/Levels/CustomLevelMenu.tscn"))
+
+func setup_disco_options() -> void:
+	disco_options = %Options2.duplicate(Node.DUPLICATE_SCRIPTS)
+	disco_options.name = "DiscoOptions"
+	for entry in ["Challenges", "Marathon"]:
+		disco_options.get_node(entry).free()
+	%Options2.add_sibling(disco_options)
+	disco_options.title_screen_parent = self
+	disco_options.options.assign([disco_options.get_node("Story"), disco_options.get_node("Multiplayer")])
+	disco_options.options[0].text = "MENU_ONLINE_PLAY"
+	disco_options.alignment = BoxContainer.ALIGNMENT_BEGIN
+	disco_options.add_theme_constant_override("separation", 0)
+	disco_options.closed.connect(%Options1.open)
+	disco_options.option_1_selected.connect(func():
+		LocalMultiplayer.stop()
+		open_disco_levels())
+	disco_options.option_2_selected.connect(open_multiplayer)
+	$CanvasLayer/AllNightNippon/WorldSelect.cancelled.disconnect(%Options1.open)
+	$CanvasLayer/AllNightNippon/WorldSelect.cancelled.connect(disco_levels_closed)
+
+func open_disco_levels() -> void:
+	Global.current_game_mode = Global.GameMode.DISCO
+	Global.second_quest = false
+	show_first_menu()
+	$CanvasLayer/AllNightNippon/WorldSelect.open()
+
+func disco_levels_closed() -> void:
+	Global.current_game_mode = Global.GameMode.NONE
+	LocalMultiplayer.stop()
+	if playing_online:
+		playing_online = false
+		open_lobby()
+	else:
+		%Options1.close()
+		disco_options.open()
 
 ## The entries stay in view behind the menu, like behind the other ones.
 func open_multiplayer() -> void:
@@ -127,6 +165,7 @@ func open_lobby() -> void:
 
 func show_first_menu() -> void:
 	%Options2.close()
+	disco_options.close()
 	%Options1.show()
 	active_options = %Options1
 
@@ -135,6 +174,7 @@ func lobby_closed() -> void:
 		OnlinePlay.chosen_level = {}
 	if OnlinePlay.in_room() or active_options == %Options1:
 		%Options2.close()
+		disco_options.close()
 		%Options1.open()
 	else:
 		multiplayer_menu.open()
@@ -167,7 +207,7 @@ func open_online_story() -> void:
 			open_lobby()
 		return
 	# These have no story to continue.
-	if Global.current_campaign == "SMBANN" or Global.in_custom_campaign():
+	if Global.in_custom_campaign():
 		pick_save()
 		return
 	playing_online = true
@@ -188,7 +228,7 @@ func join_online_game() -> void:
 	Global.custom_pack = ""
 	Global.current_custom_campaign = ""
 	Global.current_campaign = game.c
-	Global.current_game_mode = Global.GameMode.CAMPAIGN
+	Global.current_game_mode = Global.GameMode.DISCO if game.c == "SMBANN" else Global.GameMode.CAMPAIGN
 	Global.clear_saved_values()
 	Global.second_quest = game.q
 	Global.world_num = game.w
@@ -200,6 +240,9 @@ func join_online_game() -> void:
 	enter_level()
 
 func open_multiplayer_story() -> void:
+	if Global.current_campaign == "SMBANN":
+		open_disco_levels()
+		return
 	%Options2.close()
 	get_highscore()
 	%StoryOptions.open()
@@ -315,7 +358,7 @@ func save_slot_selected() -> void:
 	%CampaignSelect.open()
 
 func campaign_selected() -> void:
-	var for_room: bool = picking_save and Global.current_campaign != "SMBANN"
+	var for_room := picking_save
 	picking_save = false
 	if not for_room:
 		$CanvasLayer/Options1.close()
@@ -326,9 +369,7 @@ func campaign_selected() -> void:
 		open_lobby()
 		return
 	if Global.current_campaign == "SMBANN":
-		Global.current_game_mode = Global.GameMode.DISCO
-		$CanvasLayer/AllNightNippon/WorldSelect.open()
-		$%Options1.show()
+		disco_options.open()
 		return
 	$CanvasLayer/Options2.open()
 
@@ -401,7 +442,7 @@ func go_back_to_first_level() -> void:
 	LevelTransition.level_to_transition_to = Level.get_scene_string(Global.world_num, Global.level_num)
 
 func start_game() -> void:
-	if OnlinePlay.in_room() and Global.current_game_mode == Global.GameMode.CAMPAIGN and not Global.in_custom_campaign():
+	if OnlinePlay.in_room() and Global.current_game_mode in [Global.GameMode.CAMPAIGN, Global.GameMode.DISCO] and not Global.in_custom_campaign():
 		if not OnlinePlay.may_pick():
 			# The host changed their mind meanwhile.
 			update_title()
