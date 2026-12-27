@@ -164,7 +164,6 @@ func _ready() -> void:
 	menu.leave_chosen.connect(quit)
 	OnlinePlay.changed.connect(room_changed)
 
-## The settings also call this, because loading the controls again forgets actions that were added later.
 func add_actions() -> void:
 	for action: String in ACTIONS:
 		if InputMap.has_action(action):

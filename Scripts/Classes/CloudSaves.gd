@@ -112,7 +112,7 @@ static func use_settings() -> void:
 			var value: Variant = from[section][key]
 			var normal: Variant = Settings.defaults[section].get(key)
 			# A key can be one button or a list of them. Anything else keeps its kind.
-			if normal == null or typeof(value) == typeof(normal) or (section in ["keyboard", "controller"] and key != "deadzone"):
+			if normal == null or typeof(value) == typeof(normal) or ((section.begins_with("keyboard") or section.begins_with("controller")) and key != "deadzone"):
 				Settings.file[section][key] = value
 	if Settings.file != before:
 		Settings.use_new_values()

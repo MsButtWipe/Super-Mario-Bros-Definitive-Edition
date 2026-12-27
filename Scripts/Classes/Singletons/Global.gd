@@ -206,7 +206,13 @@ var current_campaign := "SMB1"
 ## The stories of mari0 are played in the levels of these campaigns, but each has a save of its own.
 const PORTAL_GAMES := {"MARI0": "SMB1", "MARI0LL": "SMBLL", "MARI0S": "SMBS"}
 const PORTAL_GAME := "MARI0"
-var portal_game := false
+var portal_game := false:
+	set(value):
+		if portal_game == value:
+			return
+		portal_game = value
+		if Settings != null and Settings.is_inside_tree():
+			Settings.change_profile()
 ## Which of its test chambers this is, or 0.
 var portal_chamber := 0
 

@@ -181,6 +181,13 @@ func run() -> void:
 					# together:3 starts with that many players, who all hold something else
 					var devices: Array[String] = ["keys", "keys2", "pad0", "pad1", "pad2", "pad3", "pad4", "pad5"]
 					LocalMultiplayer.start(LocalMultiplayer.Mode.COOP, devices.slice(0, int(parts[1])))
+				"controls":
+					# controls:1,0 opens the settings with mari0's controls, and the controller with controls:1,1
+					var settings: Control = get_tree().current_scene.get_node("CanvasLayer/SettingsMenu")
+					settings.open()
+					while settings.current_container.name != ["KeyboardControls", "Controller"][int(parts[1].get_slice(",", 1))]:
+						settings.change_category(1)
+					settings.current_container.get_node("InputMapSaving").choose_profile(int(parts[1].get_slice(",", 0)))
 				"battlemenu":
 					# battlemenu:3 opens the menu of Super Mario Bros. 35 with that choice of levels
 					Settings.file.game["battle_levels"] = int(parts[1])

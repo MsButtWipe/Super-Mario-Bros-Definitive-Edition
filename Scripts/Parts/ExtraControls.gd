@@ -8,9 +8,9 @@ const CONTROLS := {
 	"portal_blue": [KEY_V, [JOY_AXIS_TRIGGER_LEFT]],
 	"portal_orange": [KEY_B, [JOY_AXIS_TRIGGER_RIGHT]],
 	"portal_reset": [KEY_R, [JOY_BUTTON_LEFT_STICK]],
+	"portal_use": [KEY_E, []],
 }
 
-## Loading the controls again forgets these, so this is called every time.
 static func add_controls() -> void:
 	for control: String in CONTROLS:
 		for id in ["0", "1", "2", "3", "s"]:

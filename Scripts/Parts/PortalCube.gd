@@ -13,6 +13,7 @@ const PUSHED := 60.0
 ## The parts that hear about it when the cube is lost.
 var outs := []
 var held_by: Player = null
+static var last_use := -1
 
 func _ready() -> void:
 	# Players stand on it, and portals carry it like an item. Shots go past it.
@@ -39,12 +40,13 @@ func _physics_process(delta: float) -> void:
 			let_go()
 		else:
 			global_position = in_hands()
-			if Global.player_action_just_pressed("move_down", held_by.player_id):
+			if wants(held_by, "move_down"):
 				put_down()
 		return
 	for player in near_players():
-		if Global.player_action_just_pressed("move_up", player.player_id) and not get_tree().get_nodes_in_group("PortalCubes").any(func(cube): return cube.held_by == player):
+		if wants(player, "move_up") and not get_tree().get_nodes_in_group("PortalCubes").any(func(cube): return cube.held_by == player):
 			held_by = player
+			last_use = Engine.get_physics_frames()
 			collision_layer = 0
 			AudioManager.play_sfx("shell_spin", global_position)
 			return
@@ -60,6 +62,10 @@ func _physics_process(delta: float) -> void:
 func _process(_delta: float) -> void:
 	queue_redraw()
 
+## The button for cubes, or up and down for whoever has none. One press never puts one down and takes the next.
+func wants(player: Player, direction: String) -> bool:
+	return Engine.get_physics_frames() != last_use and (Global.player_action_just_pressed("portal_use", player.player_id) or Global.player_action_just_pressed(direction, player.player_id))
+
 func near_players() -> Array:
 	return get_tree().get_nodes_in_group("Players").filter(func(player):
 		return player is Player and not player.is_dead and player.state_machine.state.name == "Normal" and player.global_position.distance_to(global_position) < REACH)
@@ -74,6 +80,7 @@ func let_go() -> void:
 ## In front of the player, or where they stand if there is a wall.
 func put_down() -> void:
 	var player := held_by
+	last_use = Engine.get_physics_frames()
 	var from := player.global_position - Vector2(0, 1)
 	var place := from + Vector2(player.direction * 15, 0)
 	global_position = from if test_move(Transform2D(0, from), place - from) else place

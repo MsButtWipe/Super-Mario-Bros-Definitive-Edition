@@ -96,7 +96,8 @@ The rest depends on the game.
 - **Controller** starts with **Deadzone**, 0 to 10, default 5 (half way), saved as `controller/deadzone`. Even at 0, a resting stick must never count as held.
 - Then one row per action. Each has **two** slots; left and right choose the slot, accept starts listening, and Escape clears it.
 - For a platform game, in this order: Jump, Run, Action, Left, Right, Up, Down, Accept, Back, Pause. Other games list their own actions and end with Accept, Back, Pause.
-- The last row is **Reset bindings**. It only resets the section it is in. F5 does the same.
+- The first row is **Profile**, for a mode that comes from another game with other controls, such as mari0. It starts with the controls of the current game, and switching it changes which ones the page shows. Choosing a game switches to its controls by itself. They are saved as `keyboard_mari0` and `controller_mari0`, and the deadzone is the same for all.
+- The last row is **Reset bindings**. It only resets the section and the profile it is in. F5 does the same.
 - Show button names for the connected controller: Xbox, Nintendo or PlayStation.
 
 | Action | Keyboard | Controller |
@@ -106,6 +107,20 @@ The rest depends on the game.
 | Action | X | X, Y |
 | Left, Right, Up, Down | arrow keys | left stick |
 | Accept | Z | A |
+| Back | X | B |
+| Pause | Escape | Start |
+
+mari0 starts with what the original has:
+
+| Action | Keyboard | Controller |
+|---|---|---|
+| Jump | Space | A |
+| Run and Action | Shift | X |
+| Left, Right, Up, Down | A, D, W, S | directional pad, left stick |
+| Blue and orange portal | left and right mouse button | LB, RB |
+| Close portals | R | Y |
+| Take cube | E | B |
+| Accept | Space, Z | A |
 | Back | X | B |
 | Pause | Escape | Start |
 

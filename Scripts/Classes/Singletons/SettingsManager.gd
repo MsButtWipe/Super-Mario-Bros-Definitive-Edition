@@ -59,6 +59,7 @@ var file := {
 		"portal_blue": "V",
 		"portal_orange": "B",
 		"portal_reset": "R",
+		"portal_use": "E",
 		"move_left": "Left",
 		"move_right": "Right",
 		"move_up": "Up",
@@ -77,6 +78,7 @@ var file := {
 		"portal_blue": "4,1",
 		"portal_orange": "5,1",
 		"portal_reset": 7,
+		"portal_use": [],
 		"move_left": "0,-1",
 		"move_right": "0,1",
 		"move_up": "1,-1",
@@ -84,6 +86,44 @@ var file := {
 		"ui_accept": 0,
 		"ui_back": 1,
 		"pause": 6
+	},
+	# The defaults of mari0. Its mouse buttons are always there, so the portals need no keys. The menus also keep Z.
+	"keyboard_mari0":
+	{
+		"jump": ["Space"],
+		"run": ["Shift"],
+		"action": ["Shift"],
+		"spin_jump": ["C"],
+		"portal_blue": [],
+		"portal_orange": [],
+		"portal_reset": ["R"],
+		"portal_use": ["E"],
+		"move_left": ["A"],
+		"move_right": ["D"],
+		"move_up": ["W"],
+		"move_down": ["S"],
+		"ui_accept": ["Space", "Z"],
+		"ui_back": ["X"],
+		"pause": ["Escape"]
+	},
+	# With the stick next to the directional pad, which is all that mari0 uses.
+	"controller_mari0":
+	{
+		"jump": [0],
+		"run": [2],
+		"action": [2],
+		"spin_jump": ["4,1", "5,1"],
+		"portal_blue": [9],
+		"portal_orange": [10],
+		"portal_reset": [3],
+		"portal_use": [1],
+		"move_left": [13, "0,-1"],
+		"move_right": [14, "0,1"],
+		"move_up": [11, "1,-1"],
+		"move_down": [12, "1,1"],
+		"ui_accept": [0],
+		"ui_back": [1],
+		"pause": [6]
 	},
 	"mouse":
 	{
@@ -181,6 +221,18 @@ var file := {
 
 const ExtraControls := preload("res://Scripts/Parts/ExtraControls.gd")
 
+const DEVICES := ["keyboard", "controller"]
+## What each set of controls adds to the names above: the one for most games, and the one for mari0.
+const PROFILES := ["", "_mari0"]
+## In the font of the game, mari0 alone looks like Mario.
+const PROFILE_NAMES := ["Super Mario Bros.", "mari0 (Portal)"]
+const MENU_DIRECTIONS := ["ui_left", "ui_right", "ui_up", "ui_down"]
+
+## The set that the settings menu shows, or -1 for the one of the current game.
+var shown_profile := -1
+## What the project itself has for each action.
+var first_events := {}
+
 ## What a new player starts with, for resetting.
 var defaults := {}
 
@@ -195,8 +247,11 @@ func _enter_tree() -> void:
 		file.video.size = Global.RESOLUTIONS.size() - 1
 		file.video.scaling = 1
 	defaults = file.duplicate_deep()
+	for action: String in file.keyboard.keys().map(action_of) + MENU_DIRECTIONS:
+		first_events[action] = InputMap.action_get_events(action)
 	DirAccess.make_dir_absolute(Global.config_path.path_join("resource_packs"))
 	load_settings()
+	use_controls()
 	await get_tree().physics_frame
 	apply_settings()
 	TranslationServer.set_locale(Settings.file.game.lang)
@@ -250,13 +305,98 @@ func apply_deadzone() -> void:
 	for action in InputMap.get_actions():
 		InputMap.action_set_deadzone(action, deadzone)
 
-## The controls that the game starts with. Loading them forgets every control that was added later.
-func load_first_controls() -> void:
-	InputMap.load_from_project_settings()
-	ExtraControls.add_controls()
-	get_node("/root/OnlinePlay").add_chat_action()
-	get_node("/root/Battle").add_actions()
-	apply_deadzone()
+# --- Controls ---
+
+func action_of(control: String) -> String:
+	return control if control.begins_with("ui_") or control == "pause" else control + "_0"
+
+func profile() -> int:
+	return shown_profile if shown_profile >= 0 else int(Global.portal_game)
+
+func section_of(device: String) -> String:
+	return device + PROFILES[profile()]
+
+## Makes the chosen buttons work. With several players on one device, they are shared out again.
+func use_controls() -> void:
+	var together := get_node_or_null("/root/LocalMultiplayer")
+	var is_shared: bool = together != null and not together.original_controls.is_empty()
+	if is_shared:
+		together.restore_controls()
+	for action: String in MENU_DIRECTIONS:
+		set_events(action, first_events[action])
+	for control: String in file.keyboard:
+		var action := action_of(control)
+		if not first_events.has(action):
+			continue
+		var events := []
+		for device: String in DEVICES:
+			events.append_array(chosen_events(device, control, first_events[action].filter(is_from.bind(device))))
+		set_events(action, events)
+	if is_shared:
+		together.apply_controls()
+
+func set_events(action: String, events: Array) -> void:
+	InputMap.action_erase_events(action)
+	for event: InputEvent in events:
+		InputMap.action_add_event(action, event)
+
+func is_from(event: InputEvent, device: String) -> bool:
+	return event is InputEventKey if device == "keyboard" else event is InputEventJoypadButton or event is InputEventJoypadMotion
+
+## A list is everything there is. A single one only takes the place of the first.
+func chosen_events(device: String, control: String, first: Array) -> Array:
+	var value: Variant = file[section_of(device)].get(control)
+	if value is Array:
+		return value.map(event_from.bind(device)).filter(func(event: Variant): return event != null)
+	var event: InputEvent = event_from(value, device)
+	if event != null:
+		return [event] + first.slice(1)
+	return first.slice(1) if value is String else first
+
+func event_from(value: Variant, device: String) -> InputEvent:
+	if device == "keyboard":
+		if value is String and value != "":
+			var key := InputEventKey.new()
+			key.keycode = OS.find_keycode_from_string(value)
+			return key
+	elif value is String and value.contains(","):
+		var stick := InputEventJoypadMotion.new()
+		stick.axis = int(value.get_slice(",", 0)) as JoyAxis
+		stick.axis_value = int(value.get_slice(",", 1))
+		return stick
+	elif value is int:
+		var button := InputEventJoypadButton.new()
+		button.button_index = value as JoyButton
+		return button
+	return null
+
+## Remembers what the player chose in the settings menu.
+func keep_controls(device: String) -> void:
+	# In a multiplayer game the controls are shared out, which is not what the player chose.
+	if Global.connected_players > 1:
+		return
+	for control: String in defaults.keyboard:
+		file[section_of(device)][control] = InputMap.action_get_events(action_of(control)).filter(is_from.bind(device)).map(name_of)
+
+func name_of(event: InputEvent) -> Variant:
+	if event is InputEventKey:
+		return OS.get_keycode_string(event.keycode)
+	return event.button_index if event is InputEventJoypadButton else "%d,%d" % [event.axis, signf(event.axis_value)]
+
+func reset_controls(device: String) -> void:
+	var section := section_of(device)
+	for control: String in defaults[section]:
+		if control != "deadzone":
+			file[section][control] = defaults[section][control].duplicate() if defaults[section][control] is Array else defaults[section][control]
+	use_controls()
+	save_settings()
+
+## Another game was chosen, and it may have its own controls.
+func change_profile() -> void:
+	use_controls()
+	# The button that chose it would count as held until it is pressed again.
+	for action: String in first_events:
+		Input.action_release(action)
 
 func apply_settings() -> void:
 	for i in file.video.keys():
@@ -287,9 +427,7 @@ func use_new_values() -> void:
 	TranslationServer.set_locale(file.game.lang)
 	get_node("/root/MousePlay").update_cursor()
 	get_node("/root/TouchControls").refresh()
-	# In a multiplayer game the controls are shared out, so they come back afterwards.
-	if Global.connected_players == 1:
-		load_first_controls()
+	use_controls()
 	get_tree().call_group("Options", "update_starting_values")
 	save_settings()
 

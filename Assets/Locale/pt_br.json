@@ -1452,5 +1452,7 @@
 	"PORTAL_SPECIAL": "Special",
 	"ACTION_PORTAL_RESET": "Fechar portais",
 	"BATTLE_LEVELS": "Fases",
-	"BATTLE_LEVELS_ALL": "Todos os jogos"
+	"BATTLE_LEVELS_ALL": "Todos os jogos",
+	"CONTROLS_PROFILE": "Perfil",
+	"ACTION_PORTAL_USE": "Pegar cubo"
 }

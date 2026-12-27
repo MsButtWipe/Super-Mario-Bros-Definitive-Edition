@@ -25,6 +25,7 @@ func run(part: String) -> void:
 			like_the_original()
 			await rules()
 			await aiming()
+		"24": await own_controls()
 		_: await solve(int(part))
 
 ## Counted in steps of the game instead of seconds, so that every run is the same, however busy the computer is.
@@ -278,6 +279,75 @@ func like_the_original() -> void:
 		if goal.at.distance_to(vector.call(case.end) * 16) > 0.25 or speed.distance_to(vector.call(case.fast)) > 0.01 or absf(angle_difference(goal.turn, case.turn)) > 0.01 or goal.flips != case.flips:
 			wrong[case.way] = [goal, speed, case]
 	check("all %d ways through portals are those of the original %s" % [cases.size(), wrong], cases.size() == 48 and wrong.is_empty())
+
+func type_key(code: Key, pressed: bool) -> void:
+	var event := InputEventKey.new()
+	event.keycode = code
+	event.physical_keycode = code
+	event.pressed = pressed
+	Input.parse_input_event(event)
+
+func type(code: Key) -> void:
+	type_key(code, true)
+	await wait(0.1)
+	type_key(code, false)
+	await wait(0.2)
+
+## The settings menu shows and changes the controls of either game, and they work in a level.
+func own_controls() -> void:
+	Settings.reset()
+	Global.set_game("SMB1")
+	var menu: Control = scene().get_node("CanvasLayer/SettingsMenu")
+	menu.open()
+	await wait(0.3)
+	var page: Control = menu.get_node("PanelContainer/MarginContainer/VBoxContainer/KeyboardControls")
+	var pads: Control = menu.get_node("PanelContainer/MarginContainer/VBoxContainer/Controller")
+	while menu.current_container != page:
+		menu.change_category(1)
+	await wait(0.2)
+	var row: Control = page.options[0]
+	var jump: Control = page.options[1]
+	check("the profile is on top", row.name == "Profile" and row.selected_index == 0 and jump.input_events[0].keycode == KEY_Z)
+	await type(KEY_DOWN)
+	await type(KEY_RIGHT)
+	check("the other one is mari0's", row.selected and Settings.profile() == 1 and jump.input_events[0].keycode == KEY_SPACE and pads.options[0].selected_index == 1)
+	await type(KEY_DOWN)
+	await type(KEY_SPACE)
+	await wait(0.3)
+	await type(KEY_J)
+	await wait(0.3)
+	check("a button can be changed", jump.input_events[0].keycode == KEY_J)
+	await type(KEY_UP)
+	await type(KEY_LEFT)
+	check("only there", row.selected_index == 0 and jump.input_events[0].keycode == KEY_Z and Settings.file.keyboard_mari0.jump == ["J"])
+	menu.close()
+	await wait(0.3)
+	check("the game keeps its own", Settings.shown_profile == -1 and Settings.file.keyboard.jump == ["Z"] and Settings.file.keyboard_mari0.jump == ["J"])
+	Settings.reset()
+	await enter(1)
+	mario().global_position = spot(36, 13) - Vector2(0, 1)
+	await wait(0.3)
+	var before: float = mario().global_position.x
+	type_key(KEY_D, true)
+	await wait(0.2)
+	type_key(KEY_D, false)
+	check("D walks", mario().global_position.x > before + 2)
+	await wait(0.4)
+	type_key(KEY_SPACE, true)
+	await wait(0.15)
+	type_key(KEY_SPACE, false)
+	check("Space jumps", not on_ground())
+	await until(on_ground, 2.0)
+	var cubes: Array = scene().cubes()
+	cubes[0].global_position = mario().global_position + Vector2(8, -1)
+	await wait(0.2)
+	await type(KEY_E)
+	check("E takes a cube", held())
+	await type(KEY_SHIFT)
+	check("Shift doesn't drop it", held())
+	await type(KEY_E)
+	check("E puts it down", not held())
+	Global.set_game("SMB1")
 
 func rules() -> void:
 	await enter(1)

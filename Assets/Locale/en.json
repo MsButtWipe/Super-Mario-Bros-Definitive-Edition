@@ -1452,5 +1452,7 @@
 	"PORTAL_SPECIAL": "Special",
 	"ACTION_PORTAL_RESET": "Close portals",
 	"BATTLE_LEVELS": "Levels",
-	"BATTLE_LEVELS_ALL": "All games"
+	"BATTLE_LEVELS_ALL": "All games",
+	"CONTROLS_PROFILE": "Profile",
+	"ACTION_PORTAL_USE": "Take cube"
 }

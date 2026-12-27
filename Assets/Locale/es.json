@@ -1452,5 +1452,7 @@
 	"PORTAL_SPECIAL": "Especial",
 	"ACTION_PORTAL_RESET": "Cerrar portales",
 	"BATTLE_LEVELS": "Niveles",
-	"BATTLE_LEVELS_ALL": "Todos los juegos"
+	"BATTLE_LEVELS_ALL": "Todos los juegos",
+	"CONTROLS_PROFILE": "Perfil",
+	"ACTION_PORTAL_USE": "Tomar cubo"
 }

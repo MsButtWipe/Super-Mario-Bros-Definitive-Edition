@@ -1452,5 +1452,7 @@
 	"PORTAL_SPECIAL": "スペシャル",
 	"ACTION_PORTAL_RESET": "ポータルをけす",
 	"BATTLE_LEVELS": "コース",
-	"BATTLE_LEVELS_ALL": "すべてのゲーム"
+	"BATTLE_LEVELS_ALL": "すべてのゲーム",
+	"CONTROLS_PROFILE": "プロファイル",
+	"ACTION_PORTAL_USE": "キューブをもつ"
 }

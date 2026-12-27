@@ -23,6 +23,7 @@ static func add_to(menu: Control) -> void:
 	for page in ["KeyboardControls", "Controller"]:
 		var section := sections.get_node(page)
 		section.get_node("Label").hide()
+		add_profiles(section)
 		add_button(section, "SETTINGS_RESET_BINDINGS", section.get_node("InputMapSaving").reset_inputs)
 	var data := sections.get_node("Data")
 	var backup := add_button(data, "DATA_BACK_UP", Callable())
@@ -34,7 +35,23 @@ static func add_to(menu: Control) -> void:
 	# A half-finished question or an old answer shouldn't be there the next time.
 	menu.closed.connect(func():
 		backup.title = "DATA_BACK_UP"
-		reset.title = "DATA_RESET_SETTINGS")
+		reset.title = "DATA_RESET_SETTINGS"
+		# Both sections are saved by now, so the game goes back to its own controls.
+		Settings.shown_profile = -1
+		Settings.use_controls())
+
+## Which game's controls the section shows. It starts with the ones of the current game.
+static func add_profiles(section: Control) -> void:
+	var option := OPTION.instantiate()
+	option.name = "Profile"
+	option.title = "CONTROLS_PROFILE"
+	option.values = Settings.PROFILE_NAMES
+	option.settings_category = ""
+	option.selected_index = Settings.profile()
+	option.value_changed.connect(section.get_node("InputMapSaving").choose_profile)
+	section.options.front().add_sibling(option)
+	option.get_parent().move_child(option, 0)
+	section.options.push_front(option)
 
 static func add_switch(section: Control, category: String, key: String, title: String, action: Callable, after: Control = null) -> void:
 	if after == null:

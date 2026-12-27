@@ -1452,5 +1452,7 @@
 	"PORTAL_SPECIAL": "Special",
 	"ACTION_PORTAL_RESET": "Isara ang portal",
 	"BATTLE_LEVELS": "Level",
-	"BATTLE_LEVELS_ALL": "Lahat ng laro"
+	"BATTLE_LEVELS_ALL": "Lahat ng laro",
+	"CONTROLS_PROFILE": "Profile",
+	"ACTION_PORTAL_USE": "Kunin ang cube"
 }

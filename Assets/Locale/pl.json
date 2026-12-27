@@ -1452,5 +1452,7 @@
 	"PORTAL_SPECIAL": "Specjał",
 	"ACTION_PORTAL_RESET": "Zamknij portale",
 	"BATTLE_LEVELS": "Poziomy",
-	"BATTLE_LEVELS_ALL": "Wszystkie gry"
+	"BATTLE_LEVELS_ALL": "Wszystkie gry",
+	"CONTROLS_PROFILE": "Profil",
+	"ACTION_PORTAL_USE": "Weź kostkę"
 }

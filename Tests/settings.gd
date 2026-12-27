@@ -66,6 +66,57 @@ func _ready() -> void:
 	f11.physical_keycode = KEY_F11
 	check("F11 is full screen", InputMap.event_is_action(f11, "fullscreen_toggle"))
 
+	profiles()
+
 	SaveManager.delete_folder(home)
 	print("FAILURES: ", failures)
 	get_tree().quit(failures)
+
+func key_event(key: Key) -> InputEventKey:
+	var event := InputEventKey.new()
+	event.keycode = key
+	return event
+
+func button_event(button: JoyButton) -> InputEventJoypadButton:
+	var event := InputEventJoypadButton.new()
+	event.button_index = button
+	return event
+
+func keys(what: Dictionary) -> bool:
+	return what.keys().all(func(action: String): return InputMap.event_is_action(key_event(what[action]), action))
+
+## mari0 has controls of its own.
+func profiles() -> void:
+	Settings.reset()
+	var normal := {"jump_0": KEY_Z, "run_0": KEY_X, "move_left_0": KEY_LEFT, "ui_left": KEY_LEFT, "ui_accept": KEY_Z, "portal_blue_0": KEY_V}
+	var original := {"jump_0": KEY_SPACE, "run_0": KEY_SHIFT, "action_0": KEY_SHIFT, "move_left_0": KEY_A, "move_right_0": KEY_D, "move_up_0": KEY_W, "move_down_0": KEY_S,
+		"portal_use_0": KEY_E, "portal_reset_0": KEY_R, "ui_left": KEY_LEFT, "ui_accept": KEY_SPACE, "pause": KEY_ESCAPE}
+	check("the usual controls", keys(normal))
+	Global.set_game("MARI0")
+	check("mari0 has those of the original", keys(original) and not InputMap.event_is_action(key_event(KEY_Z), "jump_0") and not InputMap.event_is_action(key_event(KEY_LEFT), "move_left_0"))
+	var pad := {"jump_0": JOY_BUTTON_A, "run_0": JOY_BUTTON_X, "portal_blue_0": JOY_BUTTON_LEFT_SHOULDER, "portal_orange_0": JOY_BUTTON_RIGHT_SHOULDER, "portal_reset_0": JOY_BUTTON_Y, "portal_use_0": JOY_BUTTON_B, "move_left_0": JOY_BUTTON_DPAD_LEFT}
+	check("also on a controller", pad.keys().all(func(action): return InputMap.event_is_action(button_event(pad[action]), action)) and InputMap.action_get_events("move_left_0").any(func(event): return event is InputEventJoypadMotion))
+	Settings.file.keyboard_mari0.jump = ["J"]
+	Settings.use_controls()
+	check("changing them works", keys({"jump_0": KEY_J}) and not InputMap.event_is_action(key_event(KEY_SPACE), "jump_0"))
+	LocalMultiplayer.start(LocalMultiplayer.Mode.COOP, ["keys", "pad0"] as Array[String])
+	check("so does sharing them", keys({"jump_0": KEY_J}) and InputMap.event_is_action(button_event(JOY_BUTTON_Y), "portal_reset_1") and not InputMap.event_is_action(button_event(JOY_BUTTON_Y), "portal_reset_0"))
+	Global.set_game("SMB1")
+	check("another game changes them for everyone", keys({"jump_0": KEY_Z}) and not InputMap.event_is_action(button_event(JOY_BUTTON_Y), "portal_reset_1") and InputMap.event_is_action(button_event(JOY_BUTTON_LEFT_STICK), "portal_reset_1"))
+	LocalMultiplayer.stop()
+	check("the others stay as they were", keys(normal))
+	Settings.keep_controls("keyboard")
+	Settings.keep_controls("controller")
+	var kept: Dictionary = Settings.file.duplicate_deep()
+	Settings.save_settings()
+	Settings.load_settings()
+	Settings.use_controls()
+	check("and after saving", keys(normal) and Settings.file.keyboard_mari0.jump == ["J"] and Settings.file == kept)
+	Settings.keep_controls("controller")
+	check("nothing changes by itself: %s" % [Settings.file.controller], Settings.file.controller == kept.controller)
+	Settings.shown_profile = 1
+	Settings.reset_controls("keyboard")
+	check("resetting only the shown ones", Settings.file.keyboard_mari0 == Settings.defaults.keyboard_mari0 and Settings.file.keyboard == kept.keyboard and keys(original))
+	Settings.shown_profile = -1
+	Settings.use_controls()
+	check("the account takes them along", CloudSaves.shared_settings().has("keyboard_mari0") and CloudSaves.shared_settings().keyboard_mari0.jump == ["Space"])

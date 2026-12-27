@@ -70,6 +70,14 @@ func update_value() -> void:
 		else:
 			$Value.text = " " + get_event_string(input_events[0]) + " ,(" + get_event_string(input_events[1]) + ")"
 
+## What the buttons are now.
+func show_events() -> void:
+	var action: String = Settings.action_of(action_names[0])
+	var events: Array = InputMap.action_get_events(action).filter(Settings.is_from.bind(["keyboard", "controller"][type]))
+	for i in input_events.size():
+		input_events[i] = events[i] if i < events.size() else null
+	update_value()
+
 func handle_inputs() -> void:
 	if can_remap:
 		if selected:

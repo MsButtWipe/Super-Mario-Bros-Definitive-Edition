@@ -41,105 +41,38 @@ grow_end = -2.0
 [sub_resource type="GDScript" id="GDScript_ksnto"]
 script/source = "extends Node
 
-var input_nodes := []
-
-var actions := [\"jump\", \"run\", \"action\", \"spin_jump\", \"portal_blue\", \"portal_orange\", \"portal_reset\", \"move_left\", \"move_right\", \"move_up\", \"move_down\", \"ui_accept\", \"ui_back\", \"pause\"]
-
 @export_enum(\"Keyboard\", \"Controller\") var type := 0
 
 func _ready() -> void:
-	get_input_nodes()
-	load_inputs()
-
-func get_input_nodes() -> void:
-	input_nodes.clear()
-	for i in get_parent().options:
-		if i is SelectableInputOption:
-			input_nodes.append(i)
+	update_starting_values()
 
 func _process(_delta: float) -> void:
 	if get_parent().active and Global.multibind_action_just_pressed(\"ui_reset_keybindings\"):
 		reset_inputs()
 
-# Only resets the keyboard or the controller, whichever this is.
+# Only resets the keyboard or the controller, whichever this is, and only the profile that is shown.
 func reset_inputs() -> void:
 	if Global.connected_players > 1:
 		return
-	Settings.load_first_controls()
-	save_inputs()
-	Settings.save_settings()
+	Settings.reset_controls(Settings.DEVICES[type])
 	get_tree().call_group(\"Options\", \"update_starting_values\")
 
-func load_inputs() -> void:
-	for i in input_nodes:
-		for action_name in i.action_names:
-			var action = action_name
-			var value = Settings.file[[\"keyboard\", \"controller\"][type]].get(action, null)
-			if value == null:
-				continue
-			if value is Array:
-				if value.size() < 2:
-					value.append(null)
-				var idx := 0
-				for x in value:
-					bind_value_to_event(i, x, idx)
-					idx += 1
-			else:
-				bind_value_to_event(i, value, 0)
-		i.update_value()
-
-func bind_value_to_event(input_node, value, idx := 0) -> void:
-	var event: InputEvent = null
-	if value == null:
-		return
-	if value is String:
-		if value == \"\":
-			input_node.map_event_to_action(null, idx)
-			return
-	if type == 0:
-		event = InputEventKey.new()
-		event.keycode = OS.find_keycode_from_string(value)
-	elif type == 1:
-		if value is String:
-			var array = value.split(\",\")
-			event = InputEventJoypadMotion.new()
-			event.axis = int(array[0])
-			event.axis_value = int(array[1])
-		elif value is int:
-			event = InputEventJoypadButton.new()
-			event.button_index = value
-	input_node.map_event_to_action(event, idx)
-
 func update_starting_values() -> void:
-	load_inputs()
- 
-func save_inputs() -> void:
-	# In a multiplayer game the controls are shared out, which is not what the player chose.
-	if Global.connected_players > 1:
-		return
-	for i in actions:
-		var event = null
-		var events := []
-		if i.contains(\"ui\") or i == \"pause\":
-			event = InputMap.action_get_events(i)
-		else:
-			event = InputMap.action_get_events(i + \"_0\")
-		for x in event:
-			if type == 0 and x is InputEventKey:
-				events.append(get_str_for_event(x))
-			elif type == 1 and (x is InputEventJoypadButton or x is InputEventJoypadMotion):
-				events.append(get_str_for_event(x))
-		Settings.file[[\"keyboard\", \"controller\"][type]][i] = events
+	Settings.use_controls()
+	for option in get_parent().options:
+		if option is SelectableInputOption:
+			option.show_events()
+		elif option.name == \"Profile\":
+			option.selected_index = Settings.profile()
 
-func get_str_for_event(event: InputEvent):
-	var rep = \"\"
-	if event is InputEventKey:
-		rep = OS.get_keycode_string(event.keycode)
-	elif event is InputEventJoypadButton:
-		rep = event.button_index
-	elif event is InputEventJoypadMotion:
-		rep = str(event.axis) + \",\" + str(event.axis_value)
-	return rep
+func save_inputs() -> void:
+	Settings.keep_controls(Settings.DEVICES[type])
+
+func choose_profile(index: int) -> void:
+	for device in Settings.DEVICES:
+		Settings.keep_controls(device)
+	Settings.shown_profile = index
+	get_tree().call_group(\"Options\", \"update_starting_values\")
 
 func set_deadzone(new_idx := 0) -> void:
 	Settings.file.controller.deadzone = int(new_idx)
@@ -913,7 +846,7 @@ size_flags_vertical = 3
 theme_override_constants/separation = -4
 script = ExtResource("4_avtty")
 category_name = "SETTINGS_KEYBOARD"
-options = [NodePath("ScrollContainer/VBoxContainer/Jump"), NodePath("ScrollContainer/VBoxContainer/Run"), NodePath("ScrollContainer/VBoxContainer/Action"), NodePath("ScrollContainer/VBoxContainer/SpinJump"), NodePath("ScrollContainer/VBoxContainer/PortalBlue"), NodePath("ScrollContainer/VBoxContainer/PortalOrange"), NodePath("ScrollContainer/VBoxContainer/Left"), NodePath("ScrollContainer/VBoxContainer/Right"), NodePath("ScrollContainer/VBoxContainer/Up"), NodePath("ScrollContainer/VBoxContainer/Down"), NodePath("ScrollContainer/VBoxContainer/Accept"), NodePath("ScrollContainer/VBoxContainer/Back"), NodePath("ScrollContainer/VBoxContainer/Pause")]
+options = [NodePath("ScrollContainer/VBoxContainer/Jump"), NodePath("ScrollContainer/VBoxContainer/Run"), NodePath("ScrollContainer/VBoxContainer/Action"), NodePath("ScrollContainer/VBoxContainer/SpinJump"), NodePath("ScrollContainer/VBoxContainer/PortalBlue"), NodePath("ScrollContainer/VBoxContainer/PortalOrange"), NodePath("ScrollContainer/VBoxContainer/PortalReset"), NodePath("ScrollContainer/VBoxContainer/PortalUse"), NodePath("ScrollContainer/VBoxContainer/Left"), NodePath("ScrollContainer/VBoxContainer/Right"), NodePath("ScrollContainer/VBoxContainer/Up"), NodePath("ScrollContainer/VBoxContainer/Down"), NodePath("ScrollContainer/VBoxContainer/Accept"), NodePath("ScrollContainer/VBoxContainer/Back"), NodePath("ScrollContainer/VBoxContainer/Pause")]
 scroll_container = NodePath("ScrollContainer")
 
 [node name="Control" type="Control" parent="PanelContainer/MarginContainer/VBoxContainer/KeyboardControls" unique_id=415842357]
@@ -965,6 +898,11 @@ title = "ACTION_PORTAL_ORANGE"
 layout_mode = 2
 action_names = ["portal_reset"]
 title = "ACTION_PORTAL_RESET"
+
+[node name="PortalUse" parent="PanelContainer/MarginContainer/VBoxContainer/KeyboardControls/ScrollContainer/VBoxContainer" unique_id=790007 groups=["Options"] instance=ExtResource("9_ksnto")]
+layout_mode = 2
+action_names = ["portal_use"]
+title = "ACTION_PORTAL_USE"
 
 [node name="Left" parent="PanelContainer/MarginContainer/VBoxContainer/KeyboardControls/ScrollContainer/VBoxContainer" unique_id=462908559 groups=["Options"] instance=ExtResource("9_ksnto")]
 layout_mode = 2
@@ -1018,7 +956,7 @@ size_flags_vertical = 3
 theme_override_constants/separation = -4
 script = ExtResource("4_avtty")
 category_name = "SETTINGS_CONTROLLER"
-options = [NodePath("ScrollContainer/VBoxContainer/Deadzone"), NodePath("ScrollContainer/VBoxContainer/Jump"), NodePath("ScrollContainer/VBoxContainer/Run"), NodePath("ScrollContainer/VBoxContainer/Action"), NodePath("ScrollContainer/VBoxContainer/SpinJump"), NodePath("ScrollContainer/VBoxContainer/PortalBlue"), NodePath("ScrollContainer/VBoxContainer/PortalOrange"), NodePath("ScrollContainer/VBoxContainer/Left"), NodePath("ScrollContainer/VBoxContainer/Right"), NodePath("ScrollContainer/VBoxContainer/Up"), NodePath("ScrollContainer/VBoxContainer/Down"), NodePath("ScrollContainer/VBoxContainer/Accept"), NodePath("ScrollContainer/VBoxContainer/Back"), NodePath("ScrollContainer/VBoxContainer/Pause")]
+options = [NodePath("ScrollContainer/VBoxContainer/Deadzone"), NodePath("ScrollContainer/VBoxContainer/Jump"), NodePath("ScrollContainer/VBoxContainer/Run"), NodePath("ScrollContainer/VBoxContainer/Action"), NodePath("ScrollContainer/VBoxContainer/SpinJump"), NodePath("ScrollContainer/VBoxContainer/PortalBlue"), NodePath("ScrollContainer/VBoxContainer/PortalOrange"), NodePath("ScrollContainer/VBoxContainer/PortalReset"), NodePath("ScrollContainer/VBoxContainer/PortalUse"), NodePath("ScrollContainer/VBoxContainer/Left"), NodePath("ScrollContainer/VBoxContainer/Right"), NodePath("ScrollContainer/VBoxContainer/Up"), NodePath("ScrollContainer/VBoxContainer/Down"), NodePath("ScrollContainer/VBoxContainer/Accept"), NodePath("ScrollContainer/VBoxContainer/Back"), NodePath("ScrollContainer/VBoxContainer/Pause")]
 scroll_container = NodePath("ScrollContainer")
 
 [node name="Control" type="Control" parent="PanelContainer/MarginContainer/VBoxContainer/Controller" unique_id=1430586928]
@@ -1089,6 +1027,13 @@ layout_mode = 2
 settings_category = "controller"
 action_names = ["portal_reset"]
 title = "ACTION_PORTAL_RESET"
+type = 1
+
+[node name="PortalUse" parent="PanelContainer/MarginContainer/VBoxContainer/Controller/ScrollContainer/VBoxContainer" unique_id=790107 groups=["Options"] instance=ExtResource("9_ksnto")]
+layout_mode = 2
+settings_category = "controller"
+action_names = ["portal_use"]
+title = "ACTION_PORTAL_USE"
 type = 1
 
 [node name="Left" parent="PanelContainer/MarginContainer/VBoxContainer/Controller/ScrollContainer/VBoxContainer" unique_id=1304857299 groups=["Options"] instance=ExtResource("9_ksnto")]

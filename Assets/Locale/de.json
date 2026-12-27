@@ -1452,5 +1452,7 @@
 	"PORTAL_SPECIAL": "Special",
 	"ACTION_PORTAL_RESET": "Portale schließen",
 	"BATTLE_LEVELS": "Level",
-	"BATTLE_LEVELS_ALL": "Alle Spiele"
+	"BATTLE_LEVELS_ALL": "Alle Spiele",
+	"CONTROLS_PROFILE": "Profil",
+	"ACTION_PORTAL_USE": "Würfel nehmen"
 }
