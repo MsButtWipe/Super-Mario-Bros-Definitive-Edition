@@ -74,7 +74,8 @@ const LEVEL_THEMES := {
 	"SMB1": SMB1_LEVEL_THEMES,
 	"SMBLL": SMB1_LEVEL_THEMES,
 	"SMBANN": SMB1_LEVEL_THEMES,
-	"SMBS": SMBS_LEVEL_THEMES
+	"SMBS": SMBS_LEVEL_THEMES,
+	"SMB35": SMB1_LEVEL_THEMES
 }
 
 var custom_campaigns := []
@@ -117,14 +118,26 @@ var score := 0:
 var coins := 0:
 	set(value):
 		coins = value
+		# There they buy items instead.
+		if current_game_mode == GameMode.BATTLE:
+			coins = clampi(coins, 0, 999)
+			return
 		if coins >= 100:#
 			if not Modifiers.has_infinite_lives() and (current_game_mode != GameMode.CHALLENGE and current_campaign != "SMBANN"):
 				lives += floor(coins / 100.0)
 				AudioManager.play_sfx("1_up", get_viewport().get_camera_2d().get_screen_center_position())
 			coins = coins % 100
 var time := 300
+## Super Mario Bros. 35 (see Battle.gd). The scripts of the player and the enemies use this, because naming it would load everything in a circle.
+var battle: Node = null
 var inf_time := false
-var lives := 3
+var lives := 3:
+	set(value):
+		# Nobody has lives there, so an extra one is worth some time.
+		if current_game_mode == GameMode.BATTLE and value > lives:
+			Global.battle.extra_life()
+			return
+		lives = value
 var world_num := 1:
 	set(value):
 		world_num = value
@@ -170,7 +183,7 @@ var player_power_states := "0000"
 
 var connected_players := 1
 
-const CAMPAIGNS := ["SMB1", "SMBLL", "SMBS", "SMBANN"]
+const CAMPAIGNS := ["SMB1", "SMBLL", "SMBS", "SMBANN", "SMB35"]
 
 var player_characters := [0, 1, 2, 3]:
 	set(value):
@@ -197,9 +210,9 @@ var can_pause := true
 
 var fade_transition := false
 
-enum GameMode{NONE, CAMPAIGN, BOO_RACE, CHALLENGE, MARATHON, MARATHON_PRACTICE, LEVEL_EDITOR, CUSTOM_LEVEL, DISCO}
+enum GameMode{NONE, CAMPAIGN, BOO_RACE, CHALLENGE, MARATHON, MARATHON_PRACTICE, LEVEL_EDITOR, CUSTOM_LEVEL, DISCO, BATTLE}
 
-const game_mode_strings := ["Default", "Campaign", "BooRace", "Challenge", "Marathon", "MarathonPractice", "LevelEditor", "CustomLevel", "Disco"]
+const game_mode_strings := ["Default", "Campaign", "BooRace", "Challenge", "Marathon", "MarathonPractice", "LevelEditor", "CustomLevel", "Disco", "Battle"]
 
 var current_game_mode: GameMode = GameMode.NONE
 
@@ -572,6 +585,12 @@ func player_action_just_released(action := "", player_id = 0) -> bool:
 func tally_time() -> void:
 	if tallying_score:
 		return
+	# The time is what everyone fights for there. It stays, and there is some more for the level.
+	if current_game_mode == GameMode.BATTLE:
+		Global.battle.level_finished()
+		await get_tree().process_frame
+		score_tally_finished.emit()
+		return
 	$ScoreTally.play()
 	tallying_score = true
 	var target_score = score + (time * 50)
@@ -595,6 +614,10 @@ func cancel_score_tally() -> void:
 		time_tween.kill()
 	tallying_score = false
 	$ScoreTally.stop()
+
+## Whether the music should go faster.
+func is_hurrying() -> bool:
+	return time <= (Global.battle.HURRY_TIME if current_game_mode == GameMode.BATTLE else 100)
 
 func activate_p_switch() -> void:
 	if p_switch_active == false:

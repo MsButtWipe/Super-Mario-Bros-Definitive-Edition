@@ -13,6 +13,8 @@ var ignore_flag_die := false
 
 func _enter_tree() -> void:
 	add_to_group("Enemies")
+	if Global.current_game_mode == Global.GameMode.BATTLE:
+		Global.battle.watch(self)
 
 func damage_player(player: Player, type: String = "Normal") -> void:
 	player.damage(type if type != "Normal" else "")

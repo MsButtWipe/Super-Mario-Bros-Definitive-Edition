@@ -56,6 +56,9 @@ func _input(event: InputEvent) -> void:
 		if event.button_index == MOUSE_BUTTON_LEFT:
 			OnlinePlay.chat.start_typing()
 		return
+	if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT and Battle.use_hud(event.position):
+		get_viewport().set_input_as_handled()
+		return
 	# With a portal gun, clicking shoots until the wheel is pressed. Then the mouse walks, and turning the wheel shoots.
 	if event is InputEventMouseButton and event.pressed and not steering and event.button_index != MOUSE_BUTTON_MIDDLE and shoot(event.button_index):
 		return

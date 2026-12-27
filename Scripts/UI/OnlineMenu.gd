@@ -143,12 +143,12 @@ func row_text(row: Dictionary) -> String:
 	var code := ""
 	if finder.games.has(row.text):
 		var found: Dictionary = finder.games[row.text].game
-		return "%s: %s %d/%d" % [tr("MENU_WIFI_JOIN"), found.name, found.players, OnlinePlay.MAX_PLAYERS]
+		return "%s: %s %d/%d" % [tr("MENU_WIFI_JOIN"), found.name, found.players, found.most]
 	match row.text:
 		"MENU_ONLINE_ROOM_CODE": code = OnlinePlay.Room.shown(OnlinePlay.room_code)
 		"MENU_ONLINE_AT_HOME": code = OnlinePlay.network_code()
-		"MENU_ONLINE_SAVE" when Global.current_campaign == "SMBANN":
-			# Its levels are chosen one by one.
+		"MENU_ONLINE_SAVE" when Global.current_campaign in ["SMBANN", "SMB35"]:
+			# Those have no level where the save goes on.
 			return "%s: %s %d %s" % [tr(row.text), tr("MENU_SLOT_FILE"), SaveManager.current_slot, Global.current_campaign]
 		"MENU_ONLINE_SAVE":
 			return "%s: %s %d %s %d-%d" % [tr(row.text), tr("MENU_SLOT_FILE"), SaveManager.current_slot, Global.current_campaign, Global.world_num, Global.level_num]
@@ -182,7 +182,7 @@ func room_note() -> String:
 		var player := OnlinePlay.players[id]
 		var world := str(player.state.get("w", "")).left(10).strip_edges()
 		names.append(player.name + ("" if world == "" else " " + world))
-	var text := "%s (%d/%d): %s" % [tr("MENU_ONLINE_PLAYERS"), names.size(), OnlinePlay.MAX_PLAYERS, ", ".join(names)]
+	var text := "%s (%d/%d): %s" % [tr("MENU_ONLINE_PLAYERS"), names.size(), OnlinePlay.limit, ", ".join(names)]
 	if OnlinePlay.hosting and names.size() == 1:
 		text = tr("MENU_WIFI_HOST_NOTE" if OnlinePlay.over_wifi else "MENU_ONLINE_CODES_NOTE")
 	elif not OnlinePlay.may_pick() and not OnlinePlay.can_join_in():

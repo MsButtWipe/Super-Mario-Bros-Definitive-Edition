@@ -5,7 +5,8 @@ const PIPE_CUTSCENE_LEVELS := {
 	"SMB1": [[1, 2], [2, 2], [4, 2], [7, 2]],
 	"SMBLL": [[1, 2], [3, 2], [5, 2], [6, 2], [10, 2], [11, 2]],
 	"SMBS": [[1, 2], [2, 2], [3, 1], [7, 2], [8, 3]],
-	"SMBANN": [[1, 2], [2, 2], [4, 2], [7, 2]]
+	"SMBANN": [[1, 2], [2, 2], [4, 2], [7, 2]],
+	"SMB35": []
 	}
 
 const PIPE_CUTSCENE_OVERRIDE := {
@@ -57,6 +58,9 @@ func _ready() -> void:
 		%LivesCount.text = "* " + (str(Global.lives).lpad(2, " "))
 	else:
 		%LivesCount.text = "*  ♕"
+	if Global.current_game_mode == Global.GameMode.BATTLE:
+		%LivesCount.text = Global.battle.left_text()
+		$Timer.wait_time = 1.0
 	%DeathCount.text = "☠* " + str(Global.total_deaths).lpad(2, " ")
 	if Global.current_game_mode == Global.GameMode.CHALLENGE:
 		handle_challenge_mode_transition()

@@ -1340,6 +1340,8 @@ func die(pit: bool = false, type: String = "") -> void:
 	is_dead = true
 	visible = not pit
 	dead.emit()
+	if Global.current_game_mode == Global.GameMode.BATTLE:
+		Global.battle.i_am_out()
 	AudioManager.play_sfx("die_sting", global_position)
 	if LocalMultiplayer.has_partner(self):
 		LocalMultiplayer.lose_player(self, pit)
@@ -1371,6 +1373,9 @@ func die(pit: bool = false, type: String = "") -> void:
 func fire_die() -> void: die(false, "Fire")
 
 func death_load() -> void:
+	if Global.current_game_mode == Global.GameMode.BATTLE:
+		Global.battle.death_shown()
+		return
 	if LocalMultiplayer.has_partner(self):
 		return
 	power_state = get_node("PowerStates/" + physics_params("STARTING_POWER_STATE", POWER_PARAMETERS))
@@ -1475,6 +1480,8 @@ func get_power_up(power_name := "", give_points := true) -> void:
 		can_hurt = false
 		await power_up_animation(power_name)
 	else:
+		if Global.current_game_mode == Global.GameMode.BATTLE:
+			Global.battle.power_up_to_spare()
 		return
 	power_state = new_power_state
 	Global.player_power_states[player_id] = str(power_state.get_index())

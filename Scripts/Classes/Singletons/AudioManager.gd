@@ -282,7 +282,7 @@ func handle_music() -> void:
 			current_music_override = MUSIC_OVERRIDES.NONE
 			music_player.play()
 		if music_player.stream is AudioStreamInteractive and music_player.is_playing():
-			if Global.time <= 100:
+			if Global.is_hurrying():
 				if music_player.get_stream_playback().get_current_clip_index() != 1:
 					music_player.get_stream_playback().switch_to_clip(1)
 			elif music_player.get_stream_playback().get_current_clip_index() != 0:
@@ -290,7 +290,7 @@ func handle_music() -> void:
 
 func handle_music_override() -> void:
 	if music_override_player.stream is AudioStreamInteractive and music_override_player.is_playing():
-		if Global.time <= 100:
+		if Global.is_hurrying():
 			if music_override_player.get_stream_playback().get_current_clip_index() != 1:
 				music_override_player.get_stream_playback().switch_to_clip(1)
 		elif music_override_player.get_stream_playback().get_current_clip_index() != 0:

@@ -29,6 +29,7 @@ var file := {
 	},
 	"game": {
 		"campaign": "SMB1",
+		"battle_level": 1,
 		"save_slot": 1,
 		"lang": "en",
 	},
@@ -205,7 +206,7 @@ func save_settings() -> void:
 		for key in file_to_save[section].keys():
 			cfg_file.set_value(section, key, file_to_save[section][key])
 	cfg_file.set_value("game", "seen_disclaimer", true)
-	cfg_file.set_value("game", "campaign", Global.current_campaign)
+	cfg_file.set_value("game", "campaign", "SMB35" if Global.current_game_mode == Global.GameMode.BATTLE else Global.current_campaign)
 	cfg_file.save(SETTINGS_DIR)
 	saved.emit()
 
@@ -242,6 +243,7 @@ func load_first_controls() -> void:
 	InputMap.load_from_project_settings()
 	ExtraControls.add_controls()
 	get_node("/root/OnlinePlay").add_chat_action()
+	get_node("/root/Battle").add_actions()
 	apply_deadzone()
 
 func apply_settings() -> void:

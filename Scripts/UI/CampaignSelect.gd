@@ -11,9 +11,15 @@ var active := false
 
 var old_campaign := ""
 
-@export var campaign := ["SMB1", "SMBLL", "SMBS", "SMBANN", "Custom"]
+@export var campaign := ["SMB1", "SMBLL", "SMBS", "SMBANN", "SMB35", "Custom"]
 
 var campaign_jsons := {}
+
+## Where Super Mario Bros. 35 and Custom Levels are in the list. The level packs follow.
+const BATTLE := 4
+const CUSTOM := 5
+const ICONS := preload("res://Assets/Sprites/UI/CampaignIcons.png")
+const ICON_WIDTH := 68
 
 static var custom_pack := ""
 
@@ -30,7 +36,12 @@ func _ready() -> void:
 func update() -> void:
 	for icon in campaign_icons:
 		if icon is AtlasTexture:
-			icon.atlas = ResourceSetter.get_resource(load("res://Assets/Sprites/UI/CampaignIcons.png"), null, false, false)
+			icon.atlas = ResourceSetter.get_resource(ICONS, null, false, false)
+	# Resource packs made for older versions have one picture less.
+	var is_older: bool = campaign_icons[CUSTOM].atlas.get_width() < ICONS.get_width()
+	if is_older:
+		campaign_icons[BATTLE].atlas = ICONS
+	campaign_icons[CUSTOM].region.position.x = ICON_WIDTH * (CUSTOM - int(is_older))
 
 func _process(_delta: float) -> void:
 	if active:
@@ -63,7 +74,7 @@ func get_level_packs() -> void:
 		# A pack without a picture gets the one of Custom Levels.
 		var icon_path: String = packs_path.path_join(i).path_join("icon.png")
 		var icon := Image.load_from_file(icon_path) if FileAccess.file_exists(icon_path) else null
-		campaign_icons.append(ImageTexture.create_from_image(icon) if icon != null else campaign_icons[4])
+		campaign_icons.append(ImageTexture.create_from_image(icon) if icon != null else campaign_icons[CUSTOM])
 		var title: Label = %Custom.duplicate()
 		var pack_name = "???" if !json.has("name") else json["name"]
 		var pack_author = "UNKNOWN" if !json.has("author") else json["author"]
@@ -76,8 +87,8 @@ func get_level_packs() -> void:
 		%CampaignNames.add_child(title)
 
 func handle_visuals() -> void:
-	%Left.texture = campaign_icons[wrap(selected_index - 1, 0, choices())]
-	%Right.texture = campaign_icons[wrap(selected_index + 1, 0, choices())]
+	%Left.texture = campaign_icons[next_to(selected_index, -1)]
+	%Right.texture = campaign_icons[next_to(selected_index, 1)]
 	%Middle.texture = campaign_icons[selected_index]
 	%BarLabel.text = generate_text()
 	for i in %CampaignNames.get_child_count():
@@ -86,7 +97,7 @@ func handle_visuals() -> void:
 func generate_text() -> String:
 	var string := ""
 	string += "◄"
-	for i in choices():
+	for i in range(choices()).filter(can_choose):
 		if i == selected_index:
 			string += "┼"
 		else:
@@ -109,28 +120,35 @@ func open() -> void:
 	hide()
 
 func get_starting_position() -> void:
-	if CustomLevelMenu.has_entered or selected_index == 4:
-		selected_index = 4
+	if CustomLevelMenu.has_entered or selected_index == CUSTOM:
+		selected_index = CUSTOM
 	elif Global.in_custom_campaign():
 		selected_index = campaign.find(Global.current_custom_campaign)
 	else:
 		selected_index = campaign.find(Global.current_campaign)
-	if selected_index >= choices():
+	if selected_index < 0 or selected_index >= choices() or not can_choose(selected_index):
 		selected_index = 0
 
 func choices() -> int:
-	return campaign.size() if with_packs else mini(campaign.size(), 5)
+	return campaign.size() if with_packs else mini(campaign.size(), CUSTOM + 1)
+
+## The battle is not for several players on one device.
+func can_choose(index: int) -> bool:
+	return with_packs or index != BATTLE
+
+func next_to(index: int, direction: int) -> int:
+	index = wrapi(index + direction, 0, choices())
+	return index if can_choose(index) else wrapi(index + direction, 0, choices())
 
 func handle_input() -> void:
 	if Global.multibind_action_just_pressed("ui_left"):
-		selected_index -= 1
+		selected_index = next_to(selected_index, -1)
 		if Settings.file.audio.extra_sfx == 1:
 			AudioManager.play_global_sfx("menu_move")
 	if Global.multibind_action_just_pressed("ui_right"):
-		selected_index += 1
+		selected_index = next_to(selected_index, 1)
 		if Settings.file.audio.extra_sfx == 1:
 			AudioManager.play_global_sfx("menu_move")
-	selected_index = wrap(selected_index, 0, choices())
 	Global.current_campaign = campaign[selected_index]
 	if Global.multibind_action_just_pressed("ui_accept"):
 		select()
@@ -148,16 +166,16 @@ func select() -> void:
 		if i == Global.custom_pack:
 			Settings.file.visuals.resource_packs.remove_at(idx)
 		idx += 1
-	if selected_index == 4:
+	if selected_index == CUSTOM:
 		Global.current_campaign = "SMB1"
 		Global.transition_to_scene("res://Scenes/Levels/CustomLevelMenu.tscn")
 		return
-	elif selected_index > 4:
+	elif selected_index > CUSTOM:
 		Global.current_custom_campaign = campaign[selected_index]
 	active = false
 	Settings.file.game.campaign = Global.current_campaign
 	SaveManager.apply_save(SaveManager.load_save(campaign[selected_index]))
-	if Global.current_campaign != "SMBANN" and Global.in_custom_campaign() == false:
+	if not Global.current_campaign in ["SMBANN", "SMB35"] and Global.in_custom_campaign() == false:
 		SpeedrunHandler.load_best_times()
 	Settings.save_settings()
 	var changed := old_campaign != Global.current_campaign

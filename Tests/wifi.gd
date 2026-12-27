@@ -72,7 +72,7 @@ func run(_part: String) -> void:
 	add_child(finder)
 	finder.look()
 	await until(func(): return not finder.games.is_empty())
-	check("and others find it", finder.games.size() == 1 and finder.games.values()[0].game == {"name": "Me", "players": 1, "address": "127.0.0.1", "port": OnlinePlay.port})
+	check("and others find it", finder.games.size() == 1 and finder.games.values()[0].game == {"name": "Me", "players": 1, "most": 8, "address": "127.0.0.1", "port": OnlinePlay.port})
 	await go("res://Scenes/Levels/TitleScreen.tscn")
 	check("after a level it's still the room for Wi-Fi", menu().page == "room" and menu().over_wifi)
 	menu().leave_game()

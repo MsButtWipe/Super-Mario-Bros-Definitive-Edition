@@ -88,6 +88,9 @@ func run_player_check(player: Player) -> void:
 			LevelTransition.level_to_transition_to = Level.get_scene_string(Global.world_num, Global.level_num)
 			return
 		await owner.tree_exiting
+		if Global.current_game_mode == Global.GameMode.BATTLE:
+			Global.battle.warped()
+			return
 		if Global.current_game_mode != Global.GameMode.MARATHON_PRACTICE:
 			Global.level_num = level_num
 			Global.world_num = world_num

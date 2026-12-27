@@ -35,6 +35,7 @@ var star_offset_x := 0
 var star_offset_y := 0
 
 func _enter_tree() -> void:
+	Battle.leave()
 	Global.current_room_type = room_type
 	check_for_unlocked_achievements()
 	Global.debugged_in = false
@@ -77,6 +78,7 @@ func _ready() -> void:
 	setup_account()
 	setup_updates()
 	setup_multiplayer()
+	setup_battle()
 	TouchMenuLayout.add_to_title(self)
 	if OnlinePlay.in_room():
 		OnlinePlay.back_in_lobby()
@@ -112,6 +114,23 @@ func setup_multiplayer() -> void:
 	$CanvasLayer/AllNightNippon/WorldSelect.cancelled.disconnect(%Options1.open)
 	$CanvasLayer/AllNightNippon/WorldSelect.cancelled.connect(disco_levels_closed)
 
+## The number that makes the logo the one of Super Mario Bros. 35.
+var battle_logo := Sprite2D.new()
+
+func setup_battle() -> void:
+	battle_logo.texture = preload("res://Assets/Sprites/UI/Title35.png")
+	battle_logo.position = Vector2(58, -30)
+	$Logo.add_child(battle_logo)
+	battle_logo.visible = Global.current_campaign == Battle.CAMPAIGN
+	Battle.menu.closed.connect(battle_closed)
+
+func open_battle() -> void:
+	show_first_menu()
+	Battle.menu.open()
+
+func battle_closed() -> void:
+	%Options1.open()
+
 func open_disco_levels() -> void:
 	Global.current_game_mode = Global.GameMode.DISCO
 	Global.second_quest = false
@@ -130,6 +149,8 @@ func disco_levels_closed() -> void:
 		%Options1.open()
 
 func open_lobby() -> void:
+	if OnlinePlay.hosting:
+		OnlinePlay.tell_rules()
 	# The room lets everyone choose a character, also their own ones.
 	$CanvasLayer/StoryMode/ContinueUnbeatenGame/CharacterSelect.get_custom_characters()
 	online_menu.open()
@@ -188,6 +209,11 @@ func open_online_story() -> void:
 	# These have no story to continue.
 	if Global.in_custom_campaign():
 		pick_save()
+		return
+	if Global.current_campaign == Battle.CAMPAIGN:
+		Battle.begin()
+		if not OnlinePlay.hosting:
+			open_lobby()
 		return
 	playing_online = true
 	%Options1.close()
@@ -307,6 +333,7 @@ func look() -> Array:
 		Settings.file.visuals.resource_packs.duplicate(), hash(ResourceSetterNew.pack_configs)]
 
 func update_title() -> void:
+	battle_logo.visible = Global.current_campaign == Battle.CAMPAIGN
 	SaveManager.apply_save(SaveManager.load_save(Global.current_campaign))
 	level_id = Global.level_num - 1
 	world_id = Global.world_num
@@ -362,6 +389,9 @@ func campaign_selected() -> void:
 	if playing_local:
 		show_first_menu()
 		multiplayer_menu.open_modes()
+		return
+	if Global.current_campaign == Battle.CAMPAIGN:
+		open_battle()
 		return
 	# It only has levels to choose from.
 	if Global.current_campaign == "SMBANN":

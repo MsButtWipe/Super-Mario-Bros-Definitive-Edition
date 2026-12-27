@@ -47,7 +47,7 @@ func answer(new_about: Callable) -> bool:
 	answering = only_list or socket.bind(port, "127.0.0.1" if only_here() else "*") == OK
 	open_list(func():
 		var answer: Dictionary = about.call()
-		return {"id": id, "room": answer.room, "name": answer.name, "n": answer.n})
+		return {"id": id, "room": answer.room, "name": answer.name, "n": answer.n, "max": answer.max})
 	return answering
 
 func look() -> void:
@@ -148,18 +148,23 @@ func receive(message: Dictionary, from: Array) -> void:
 	if before.address != from[0]:
 		return
 	var game := {"name": OnlinePlay.cleaned(str(message.get("name", "")), OnlinePlay.NAME_LENGTH, "Host"),
-		"players": clampi(int(message.n), 1, OnlinePlay.MAX_PLAYERS), "address": from[0], "port": int(message.port)}
+		"players": clampi(int(message.n), 1, OnlinePlay.MAX_IN_BATTLE), "most": most_in(message), "address": from[0], "port": int(message.port)}
 	var is_news: bool = game != before.get("game")
 	games[message.id] = {"address": from[0], "game": game, "seen": Time.get_ticks_msec()}
 	if is_news:
 		changed.emit()
+
+## How many have a place there. Older versions don't say.
+static func most_in(message: Dictionary) -> int:
+	var most: Variant = message.get("max")
+	return clampi(int(most), 1, OnlinePlay.MAX_IN_BATTLE) if (most is float or most is int) and is_finite(most) else OnlinePlay.MAX_PLAYERS
 
 func found_on_list(message: Dictionary) -> void:
 	var before: Dictionary = games.get(message.id, {})
 	if before.get("address", "") != "" or (before.is_empty() and games.size() >= MAX_GAMES):
 		return
 	var game := {"name": OnlinePlay.cleaned(str(message.get("name", "")), OnlinePlay.NAME_LENGTH, "Host"),
-		"players": clampi(int(message.n), 1, OnlinePlay.MAX_PLAYERS), "room": message.room}
+		"players": clampi(int(message.n), 1, OnlinePlay.MAX_IN_BATTLE), "most": most_in(message), "room": message.room}
 	games[message.id] = {"address": "", "game": game, "seen": Time.get_ticks_msec()}
 	if game != before.get("game"):
 		changed.emit()

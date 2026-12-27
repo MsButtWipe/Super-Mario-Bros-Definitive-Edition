@@ -20,6 +20,8 @@ const Room := preload("res://Scripts/Classes/OnlineRoom.gd")
 const DEFAULT_PORT := 25565
 const PORTS_TO_TRY := 4
 const MAX_PLAYERS := 8
+## Super Mario Bros. 35 has room for more, because nobody sees the others move there.
+const MAX_IN_BATTLE := 35
 const GAME := "smb"
 const HOST_ID := 1
 const SENDS_PER_SECOND := 10.0
@@ -58,6 +60,8 @@ var players: Dictionary[int, Dictionary] = {}
 var rejoining := false
 ## Whether the host lets the others pick the save.
 var others_pick := false
+## How many fit into this room, as the host says.
+var limit := MAX_PLAYERS
 ## The save being played, and who picked it. Empty while there is none.
 var game := {}
 var game_by := 0
@@ -138,7 +142,7 @@ func host(player_name: String, new_port := DEFAULT_PORT, for_wifi := false) -> S
 	if OS.get_cmdline_user_args().has("--online-here"):
 		# For tests: only reachable from this computer, so the firewall has nothing to ask.
 		server.set_bind_ip("127.0.0.1")
-	if server.create_server(new_port, MAX_PLAYERS) != OK:
+	if server.create_server(new_port, MAX_IN_BATTLE) != OK:
 		return "port"
 	port = new_port
 	start_hosting(server, player_name, for_wifi)
@@ -201,7 +205,7 @@ func host_over_wifi(player_name: String) -> String:
 	return error
 
 func about_wifi_game() -> Dictionary:
-	return {"name": my_name, "port": port, "n": players.size() + 1, "room": side_room.code if side != null else room_code}
+	return {"name": my_name, "port": port, "n": players.size() + 1, "max": room_limit(), "room": side_room.code if side != null else room_code}
 
 ## Without internet this fails quietly, and everyone who isn't in a browser can still join.
 func let_browsers_in() -> void:
@@ -407,6 +411,12 @@ func pass_on(message: Dictionary, except := 0) -> void:
 		if guests[guest].id != 0 and guest != except:
 			send_in_order(guest, message)
 
+## From the host to one player.
+func send_to(id: int, message: Dictionary) -> void:
+	for guest in guests:
+		if guests[guest].id == id:
+			send(guest, message)
+
 ## Nothing overtakes the pieces of a level that are still waiting.
 func send_in_order(target: int, message: Dictionary) -> void:
 	if waiting_to_send.has(target) and message.t in ["level", "start"]:
@@ -482,7 +492,8 @@ func _process(delta: float) -> void:
 	send_pieces(delta)
 	send_wait -= delta
 	if send_wait <= 0:
-		send_wait = 1.0 / SENDS_PER_SECOND
+		# With a lot of players, all of that together would be too much for the host.
+		send_wait = maxf(1.0, players.size() / float(MAX_PLAYERS)) / SENDS_PER_SECOND
 		send_state()
 
 func hear_from(way: MultiplayerPeer) -> void:
@@ -550,7 +561,7 @@ func hear_guest(guest: int, message: Variant) -> void:
 			id = 2
 			while players.has(id):
 				id += 1
-			if id > MAX_PLAYERS:
+			if id > room_limit():
 				send(guest, {"t": "full"})
 				drop(guest)
 				return
@@ -558,7 +569,7 @@ func hear_guest(guest: int, message: Variant) -> void:
 			for other in players:
 				everyone.append({"id": other, "name": players[other].name})
 			var is_custom: bool = game.get("c") == CUSTOM
-			send(guest, {"t": "welcome", "id": id, "players": everyone, "pick": others_pick, "by": game_by, "g": {} if is_custom else game, "levels": true})
+			send(guest, {"t": "welcome", "id": id, "players": everyone, "pick": others_pick, "by": game_by, "g": {} if is_custom else game, "levels": true, "max": room_limit()})
 			if is_custom:
 				send_level(guest, game_by)
 				send_in_order(guest, {"t": "start", "id": game_by, "g": game, "late": true})
@@ -579,6 +590,9 @@ func hear_guest(guest: int, message: Variant) -> void:
 			if id != 0 and text != "":
 				pass_on({"t": "say", "id": id, "text": text})
 				receive({"t": "say", "id": id, "text": text})
+		"b":
+			if id != 0:
+				Global.battle.hear(id, message)
 		"level":
 			if id != 0 and others_pick:
 				collect(id, message)
@@ -598,6 +612,7 @@ func receive(message: Dictionary) -> void:
 				add_player(int(player.id), str(player.name))
 			# Hosts with an older version don't say, and leave everyone to themselves.
 			others_pick = bool(message.get("pick", true))
+			hear_limit(message)
 			host_takes_levels = message.get("levels") == true
 			game = checked_game(message.get("g"))
 			game_by = int(message.get("by", 0))
@@ -628,6 +643,7 @@ func receive(message: Dictionary) -> void:
 			collect(id, message)
 		"rule":
 			others_pick = bool(message.get("pick"))
+			hear_limit(message)
 			changed.emit()
 		"p":
 			if players.has(id) and message.get("d") is Dictionary:
@@ -639,6 +655,8 @@ func receive(message: Dictionary) -> void:
 					changed.emit()
 		"say":
 			chat.add_message(name_of(id), str(message.get("text", "")), colour_of(id))
+		"b":
+			Global.battle.hear(HOST_ID, message)
 		"full":
 			refusal = "full"
 		"bye":
@@ -680,8 +698,23 @@ func set_others_pick(allowed: bool) -> void:
 	others_pick = allowed
 	Settings.file.game.online_others_pick = allowed
 	Settings.save_settings()
-	pass_on({"t": "rule", "pick": allowed})
+	tell_rules()
 	changed.emit()
+
+func tell_rules() -> void:
+	limit = room_limit()
+	pass_on({"t": "rule", "pick": others_pick, "max": limit})
+
+## How many the room I host has places for.
+func room_limit() -> int:
+	return MAX_IN_BATTLE if Global.current_campaign == Global.battle.CAMPAIGN or Global.battle.active else MAX_PLAYERS
+
+func hear_limit(message: Dictionary) -> void:
+	limit = clampi(int(message.max), 1, MAX_IN_BATTLE) if message.get("max") is float else MAX_PLAYERS
+
+## Whether I can be called into a match, and don't have to be taken out of something else.
+func is_waiting_in_lobby() -> bool:
+	return in_room() and Global.in_title_screen and not Global.transitioning_scene
 
 func level_path(campaign: String, world: int, level: int) -> String:
 	return "res://Scenes/Levels/%s/World%d/%d-%d.tscn" % [campaign, world, world, level]
@@ -695,7 +728,7 @@ func my_game() -> Dictionary:
 func checked_game(from: Variant) -> Dictionary:
 	if from is Dictionary and from.get("c") is String and from.c == CUSTOM:
 		return {"c": CUSTOM, "h": from.h, "w": 1, "l": 1} if from.get("h") is String and from.h == shared_level.get("h") else {}
-	if not from is Dictionary or not from.get("c") is String or not from.c in Global.CAMPAIGNS:
+	if not from is Dictionary or not from.get("c") is String or not from.c in Global.CAMPAIGNS or from.c == Global.battle.CAMPAIGN:
 		return {}
 	var checked := {"c": from.c, "q": from.get("q") is bool and from.q}
 	for key in ["w", "l", "n", "o", "s"]:
@@ -827,6 +860,8 @@ func my_player() -> Player:
 	return null
 
 func my_state() -> Dictionary:
+	if Global.battle.playing:
+		return {"w": str(Global.battle.PLACES)}
 	if not in_level():
 		return {"w": ""}
 	var place := cleaned(LevelEditor.level_name, NAME_LENGTH, "Custom") if in_custom_level() else "%d-%d" % [Global.world_num, Global.level_num]

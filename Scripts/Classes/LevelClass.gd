@@ -18,14 +18,16 @@ static var WORLD_COUNTS := {
 	"SMB1": 8,
 	"SMBLL": 13,
 	"SMBS": 8,
-	"SMBANN": 8
+	"SMBANN": 8,
+	"SMB35": 8
 }
 
 static var WORLD_THEMES := {
 	"SMB1": SMB1_THEMES,
 	"SMBLL": SMB1_THEMES,
 	"SMBS": SMBS_THEMES,
-	"SMBANN": SMB1_THEMES
+	"SMBANN": SMB1_THEMES,
+	"SMB35": SMB1_THEMES
 }
 
 const SMB1_THEMES := {
@@ -94,7 +96,8 @@ func _enter_tree() -> void:
 	Global.stop_all_timers()
 	if can_set_time:
 		can_set_time = false
-		Global.time = time_limit
+		if Global.current_game_mode != Global.GameMode.BATTLE:
+			Global.time = time_limit
 	if first_load:
 		start_level_path = scene_file_path
 		Global.can_time_tick = true
@@ -192,6 +195,9 @@ static func get_world_count() -> int:
 	return WORLD_COUNTS[Global.current_campaign]
 
 func transition_to_next_level() -> void:
+	if Global.current_game_mode == Global.GameMode.BATTLE:
+		Global.battle.next_level()
+		return
 	if Global.current_game_mode == Global.GameMode.CHALLENGE:
 		Global.transition_to_scene("res://Scenes/Levels/ChallengeModeResults.tscn")
 		return

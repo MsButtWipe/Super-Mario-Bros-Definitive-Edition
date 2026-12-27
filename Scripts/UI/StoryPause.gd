@@ -17,6 +17,7 @@ const CHARACTER_SELECT := preload("res://Scenes/Prefabs/UI/CharacterSelect.tscn"
 ## The rows that aren't part of the scene, and what each one does.
 var extras: Dictionary[Label, Callable] = {}
 var modifiers_row: Label = null
+var restart_row: Label = null
 var character_select: Control = null
 var modifiers_menu: ModifiersMenu = null
 var big_buttons: TouchMenuLayout = null
@@ -30,6 +31,8 @@ signal closed
 
 func _ready() -> void:
 	if has_extras:
+		restart_row = options[1]
+		add_to_group("StoryPauses")
 		add_extra("PAUSE_CHARACTER", open_character_select)
 		modifiers_row = add_extra("PAUSE_MODIFIERS", open_modifiers)
 	big_buttons = TouchMenuLayout.add_to_pause(self)
@@ -46,6 +49,14 @@ func add_extra(text: String, action: Callable) -> Label:
 
 ## The modifiers only have a row once the game's levels are all done.
 func update_extras() -> void:
+	var can_restart: bool = Global.current_game_mode != Global.GameMode.BATTLE
+	if restart_row != null and can_restart != options.has(restart_row):
+		restart_row.visible = can_restart
+		options.erase(restart_row)
+		if can_restart:
+			options.insert(1, restart_row)
+		if big_buttons != null:
+			big_buttons.start_over()
 	if modifiers_row == null:
 		return
 	var shown := Modifiers.can_use()
@@ -85,7 +96,9 @@ func option_selected() -> void:
 		extras[row].call()
 		return
 	var own := options.filter(func(option: Label): return not extras.has(option))
-	emit_signal("option_" + str(own.find(row) + 1) + "_selected")
+	# The rows after the hidden one keep their numbers.
+	var number := own.find(row) + 1 + int(restart_row != null and not options.has(restart_row) and row != options[0])
+	emit_signal("option_" + str(number) + "_selected")
 
 func open_settings() -> void:
 	active = false

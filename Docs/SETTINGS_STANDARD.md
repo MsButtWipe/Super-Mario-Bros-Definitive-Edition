@@ -84,6 +84,7 @@ Only for games with lives.
 | Join in a level | Off, On | Off | `gameplay/join_in_level` 0-1 |
 
 - **Skip cutscenes** leaves out scenes between and after levels, but never the credits, and never in a timed mode, where it would change the times.
+- **Computer** (Easy, Normal, Hard, default Normal, saved as `game/battle_level` 0-2) is only in the menu of Super Mario Bros. 35 and says how well the computer players do.
 - **Join in a level** is for games with several players on one device: pressing Jump on a controller or keyboard side that nobody uses adds that player next to the others, as co-op.
 
 The rest depends on the game.

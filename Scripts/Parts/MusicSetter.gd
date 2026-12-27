@@ -4,7 +4,8 @@ const MUSIC := {
 	"SMB1": SMB1_BGM,
 	"SMBLL": SMB1_BGM,
 	"SMBS": SMBS_BGM,
-	"SMBANN": SMB1_BGM
+	"SMBANN": SMB1_BGM,
+	"SMB35": SMB1_BGM
 }
 
 const SMBS_BGM := {

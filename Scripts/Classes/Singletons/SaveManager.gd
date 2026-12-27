@@ -117,6 +117,8 @@ func slot_is_empty(slot: int) -> bool:
 				# LevelsVisited is skipped, because a fresh save can start with either of two values.
 				if not key in ["LevelsVisited", "Modified"] and save.get(key, SAVE_TEMPLATE[key]) != SAVE_TEMPLATE[key]:
 					return false
+			if save.has("Battle"):
+				return false
 			if str(save.get("Ranks", "")).replace("Z", "") != "":
 				return false
 	return slot_achievements(slot).count("1") == 0

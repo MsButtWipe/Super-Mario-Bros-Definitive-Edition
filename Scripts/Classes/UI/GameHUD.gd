@@ -31,6 +31,7 @@ func handle_main_hud() -> void:
 	$Main/CoinCount.show()
 	%IGT.hide()
 	%Combo.hide()
+	var in_battle: bool = Global.current_game_mode == Global.GameMode.BATTLE
 	$Timer.paused = Settings.file.difficulty.time_limit == 2
 	$%Time.show()
 	%Stopwatch.hide()
@@ -55,10 +56,14 @@ func handle_main_hud() -> void:
 	%LevelNum.text = world_num + "-" + str(Global.level_num)
 	%Crown.visible = Global.second_quest
 	%Time.text = " " + str(Global.time).pad_zeros(3)
-	if Settings.file.difficulty.time_limit == 0 or Global.inf_time:
+	if (Settings.file.difficulty.time_limit == 0 or Global.inf_time) and not in_battle:
 		%Time.text = " ---"
 	%Time.visible = get_tree().get_first_node_in_group("Players") != null
 	handle_modern_hud()
+	if in_battle:
+		%Time.modulate = Global.battle.time_colour()
+		%ModernTime.modulate = %Time.modulate
+		$ModernHUD/TopLeft/LifeCount.hide()
 	if Global.current_game_mode == Global.GameMode.CHALLENGE:
 		handle_challenge_mode_hud()
 	
@@ -92,7 +97,7 @@ func handle_modern_hud() -> void:
 		$ModernHUD/TopLeft/LifeCount.show()
 		%DeathCountLabel.hide()
 		%ModernLifeCount.text = "*" + (str(Global.lives).pad_zeros(2) if not Modifiers.has_infinite_lives() else "∞")
-	if get_tree().get_first_node_in_group("Players") == null or Settings.file.difficulty.time_limit == 0 or Global.inf_time:
+	if get_tree().get_first_node_in_group("Players") == null or ((Settings.file.difficulty.time_limit == 0 or Global.inf_time) and Global.current_game_mode != Global.GameMode.BATTLE):
 		%ModernTime.text = "⏲---"
 
 func handle_disco_combo() -> void:
@@ -232,6 +237,9 @@ func activate_pause_menu() -> void:
 const HURRY_UP = preload("res://Assets/Audio/BGM/HurryUp.mp3")
 
 func on_timeout() -> void:
+	# Battle has a clock of its own.
+	if Global.current_game_mode == Global.GameMode.BATTLE:
+		return
 	match Modifiers.value("time"):
 		1: return
 		2: count_down()

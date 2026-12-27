@@ -82,12 +82,17 @@ func summon_shell(flipped := false, launch := false) -> void:
 	if is_queued_for_deletion():
 		return
 	DiscoLevel.combo_amount += 1
+	# Before the copy that comes back out of the shell, so that it only counts once.
+	if Global.current_game_mode == Global.GameMode.BATTLE:
+		Global.battle.enemy_defeated(self)
 	var shell = load(shell_scene).instantiate()
 	%SpriteSetter.copy_meta(shell.get_node("%ResourceSetter"))
 	shell.flipped = flipped
 	shell.times_kicked = times_kicked
 	shell.old_entity = self.duplicate()
 	shell.direction = direction
+	if Global.current_game_mode == Global.GameMode.BATTLE:
+		Global.battle.pass_marks(self, shell)
 	if launch:
 		AudioManager.play_sfx("kick", global_position)
 		shell.can_air_kick = true

@@ -116,7 +116,7 @@ func refresh() -> void:
 		var stars := SaveManager.slot_achievements(i + 1).count("1")
 		var status := tr("MENU_SLOT_EMPTY") if empty else "%d/%d" % [stars, Global.achievements.length()]
 		rows[i].text = "%s %s %d - %s" % ["►" if i == selected_index else " ", tr("MENU_SLOT_FILE"), i + 1, status]
-		details[i].text = "" if empty else "    " + campaign_summary(i + 1)
+		details[i].text = "" if empty else "  " + campaign_summary(i + 1)
 	var erase_row := rows[SaveManager.SLOT_COUNT]
 	erase_row.visible = not erasing
 	erase_row.text = "%s %s" % ["►" if selected_index == SaveManager.SLOT_COUNT else " ", tr("MENU_SLOT_ERASE")]
@@ -128,4 +128,9 @@ func campaign_summary(slot: int) -> String:
 		if FileAccess.file_exists(path):
 			var save := JSONParser.parse_to_dict(path)
 			parts.append("%s:%d-%d" % [CAMPAIGN_LABELS[campaign], save.get("World", 1), save.get("Level", 1)])
-	return "  ".join(parts)
+	# It has no level where it goes on, only the best place.
+	var record_path := SaveManager.save_path("SMB35", slot)
+	var battles: Variant = JSONParser.parse_to_dict(record_path).get("Battle") if FileAccess.file_exists(record_path) else null
+	if battles is Dictionary and int(battles.get("best", 0)) > 0:
+		parts.append("35:%d" % int(battles.best))
+	return " ".join(parts)
