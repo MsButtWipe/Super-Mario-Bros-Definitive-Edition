@@ -22,6 +22,9 @@ func _ready() -> void:
 	SaveManager.delete_folder("user://test_updates")
 	Updater.platform = "Windows"
 	Updater.has_rom = false
+	# The first frame counts the whole start as its time, which can be longer than a request may take.
+	for i in 3:
+		await get_tree().process_frame
 	await run()
 	SaveManager.delete_folder("user://test_updates")
 	print("FAILURES: %d" % failures)
@@ -30,7 +33,9 @@ func _ready() -> void:
 func run() -> void:
 	check("1.10 is newer than 1.9", Updater.is_newer("v1.10.0", "1.9.9") and not Updater.is_newer("1.9.9", "1.10"))
 	check("the same version isn't newer", not Updater.is_newer("v1.0", "1.0.0") and not Updater.is_newer("nonsense", "1.0.0"))
-	check("finds a newer version", await look("new") == "available" and Updater.release.version == "99.0.0")
+	var began := Time.get_ticks_msec()
+	var found := await look("new")
+	check("finds a newer version: %s %s after %d ms" % [found, Updater.release, Time.get_ticks_msec() - began], found == "available" and Updater.release.version == "99.0.0")
 	check("takes the file for this system", Updater.release.file == "SMB-Windows-Setup.exe" and not Updater.uses_browser())
 	check("downloads and checks it", await Updater.fetch() == "" and FileAccess.get_file_as_string(Updater.file_path()) == "windows")
 	check("doesn't ask again by itself", await stays_quiet())

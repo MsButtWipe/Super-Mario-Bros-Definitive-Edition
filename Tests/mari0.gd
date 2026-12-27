@@ -15,7 +15,10 @@ func run(part: String) -> void:
 	Engine.max_fps = 0
 	DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_DISABLED)
 	await go("res://Scenes/Levels/TitleScreen.tscn")
-	await until(at_title)
+	# Loading takes real time, and steps go by faster than that.
+	var began := Time.get_ticks_msec()
+	while not at_title() and Time.get_ticks_msec() - began < 40000:
+		await get_tree().process_frame
 	await wait(0.5)
 	match part:
 		"20": await its_own_game()
