@@ -11,6 +11,9 @@ class StandIn extends Node:
 	var lines: Array[Dictionary] = []
 	var heard: Array = []
 	var beats := 0
+	## Leaves only the relay as a way to each other.
+	var relay_only := false
+	var relays := 0
 
 	func _ready() -> void:
 		process_mode = Node.PROCESS_MODE_ALWAYS
@@ -46,7 +49,15 @@ class StandIn extends Node:
 						beats += 1
 					"broadcast":
 						heard.append(frame[4].payload)
+						if relay_only and frame[4].payload.has("sdp"):
+							keep_relay(frame[4].payload)
 						tell(frame[2], frame[4].payload, line)
+
+	func keep_relay(payload: Dictionary) -> void:
+		payload.ice = payload.ice.filter(func(ice): return "typ relay" in ice[2])
+		relays += payload.ice.size()
+		var lines_left := Array(payload.sdp.split("\n")).filter(func(line): return not line.begins_with("a=candidate") or "typ relay" in line)
+		payload.sdp = "\n".join(lines_left)
 
 	func tell(topic: String, payload: Variant, except: Variant = null) -> void:
 		for line in lines:
@@ -64,6 +75,9 @@ func copy() -> Node:
 	return other
 
 func run(part: String) -> void:
+	if part == "15":
+		await over_the_relay()
+		return
 	if part in ["13", "14"]:
 		await with_someone(part)
 		return
@@ -206,3 +220,21 @@ func with_someone(part: String) -> void:
 		print("CHAT ", line.text)
 	OnlinePlay.leave()
 	await wait(1.0)
+
+## With the real relay: --part=15 --room-server=ws://127.0.0.1:26190
+func over_the_relay() -> void:
+	var stand_in := StandIn.new()
+	add_child(stand_in)
+	stand_in.start()
+	stand_in.relay_only = true
+	var other := copy()
+	check("hosting", await other.host_room("Other") == "")
+	var started := Time.get_ticks_msec()
+	check("joining over nothing but the relay", await OnlinePlay.join_room(other.room_code, "Me") == "")
+	print("JOINED AFTER ", Time.get_ticks_msec() - started, " ms, RELAY CANDIDATES ", stand_in.relays)
+	OnlinePlay.say("Over the relay")
+	await wait(1.5)
+	check("chat gets through", latest_line(other, "ME: OVER THE RELAY"))
+	OnlinePlay.leave()
+	other.leave()
+	await wait(0.5)
