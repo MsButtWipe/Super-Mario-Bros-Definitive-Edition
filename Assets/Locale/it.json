@@ -1372,9 +1372,9 @@
 	"DESC_PORTAL_0": "Nessun portale",
 	"DESC_PORTAL_1": "Due portali su muri, pavimenti e soffitti. Senza record né obiettivi",
 	"MENU_ONLINE_ROOM_CODE": "Codice stanza",
-	"MENU_ONLINE_CODES_NOTE": "Dai questo codice agli altri. Sceglilo per copiarlo. I giochi si collegano direttamente, quindi qualcuno potrebbe scoprire il tuo IP",
 	"MENU_ONLINE_JOIN_NOTE": "Scrivi o incolla il codice di chi ospita",
 	"MENU_ONLINE_ERROR_ROOMS": "Le stanze online non sono raggiungibili ora. Riprova più tardi",
 	"MENU_ONLINE_ERROR_NO_ROOM": "Nessuna stanza ha quel codice. Controllalo, e che la partita sia aperta",
-	"MENU_ONLINE_ERROR_NO_WAY": "Stanza trovata, ma connessione fallita. Riprova, o usa un'altra rete"
+	"MENU_ONLINE_ERROR_NO_WAY": "Stanza trovata, ma connessione fallita. Riprova, o usa un'altra rete",
+	"MENU_ONLINE_CODES_NOTE": "Dai questo codice agli altri. Sceglilo per copiarlo. Gli altri potrebbero scoprire il tuo IP"
 }

@@ -12,6 +12,14 @@ It is separate from the releases. In `Server`: run the tests, then `npx wrangler
 
 Google Drive needs a Google Cloud project with the Drive API and a "Web application" client. Its redirect address is `https://msbuttwipe.pages.dev/v1/drive/callback`. The client ID goes in `wrangler.jsonc`, the secret in `wrangler secret put GOOGLE_CLIENT_SECRET`. Without them the games just don't offer Google Drive.
 
+## Online rooms
+
+`Scripts/Classes/OnlineRoom.gd` has the address and public key of a free Supabase project and the login of a free relay (ExpressTURN). Both are made for being readable in a public game. Supabase only carries the few messages that bring players together. Never put a secret key, the service role or a database password in the game. The game reads the small `keepalive` table when someone hosts, so that the free project doesn't pause. `Tools/rooms_test.sh real` checks all of it.
+
+## The browser version
+
+`Tools/build_standard.sh "Web"` puts it in `Exports/Web`. It needs no special headers, so any place for static files works. It never contains the ROM. Accounts only work in it once a server with the headers for browsers (`FOR_BROWSERS` in `Server/src/index.js`) is deployed.
+
 ## How the updater finds it
 
 `Scripts/Classes/Singletons/UpdateManager.gd` asks GitHub for the latest release and compares its tag with `EDITION_VERSION`. It picks the file by the end of its name:

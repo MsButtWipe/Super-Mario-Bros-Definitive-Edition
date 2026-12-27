@@ -1372,9 +1372,9 @@
 	"DESC_PORTAL_0": "No portals",
 	"DESC_PORTAL_1": "Two portals on walls, floors and ceilings. No high scores or achievements",
 	"MENU_ONLINE_ROOM_CODE": "Room Code",
-	"MENU_ONLINE_CODES_NOTE": "Give this code to the others. Choose it to copy it. The games connect directly, so someone determined could find your IP",
 	"MENU_ONLINE_JOIN_NOTE": "Type or paste the code from the player who hosts",
 	"MENU_ONLINE_ERROR_ROOMS": "Online rooms can't be reached right now. Try again later",
 	"MENU_ONLINE_ERROR_NO_ROOM": "No room has that code. Check it, and that the game is being hosted",
-	"MENU_ONLINE_ERROR_NO_WAY": "Found the room, but could not connect. Try again, or another network"
+	"MENU_ONLINE_ERROR_NO_WAY": "Found the room, but could not connect. Try again, or another network",
+	"MENU_ONLINE_CODES_NOTE": "Give this code to the others. Choose it to copy it. Other players could find out your IP"
 }

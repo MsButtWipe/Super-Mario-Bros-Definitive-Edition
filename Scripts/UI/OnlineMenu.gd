@@ -191,7 +191,7 @@ func join_game() -> void:
 		return
 	# Only the room codes work from a page.
 	if OS.has_feature("web"):
-		show_error("code")
+		show_error("code" if values.address != "" else "address")
 		return
 	# The longer codes of older versions and of Wi-Fi rooms, which stand for an address.
 	var place := HostCode.read(values.address)

@@ -146,7 +146,7 @@ func host_room(player_name: String) -> String:
 	leave()
 	finish_goodbye(true)
 	var new_room := open_room()
-	var error := await new_room.host()
+	var error: String = await new_room.host()
 	if room != new_room:
 		return "offline"
 	if error != "":
@@ -269,7 +269,7 @@ func connect_to_host() -> String:
 	var attempt: MultiplayerPeer
 	if room_code != "":
 		var new_room := open_room()
-		var error := await new_room.join(room_code)
+		var error: String = await new_room.join(room_code)
 		if room != new_room:
 			return "offline"
 		attempt = room.peer

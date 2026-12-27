@@ -37,7 +37,7 @@ class H(http.server.BaseHTTPRequestHandler):
             elif '/Mod/5/' in p: answer=None
             else: i=int(p.split('/Mod/')[1].split('/')[0])-100; answer={"_idRow":100+i,"_sName":FILES[i][0],"_sDescription":"A test","_aFiles":[files[list(FILES).index(i)]]}
             body=json.dumps(answer or {"_idRow":5,"_sName":"All: of/it","_aFiles":files}).encode(); kind='application/json'
-        self.send_response(200); self.send_header('Content-Type',kind); self.send_header('Content-Length',str(len(body))); self.end_headers()
+        self.send_response(200); self.send_header('Content-Type',kind); self.send_header('Content-Length',str(len(body))); self.send_header('Access-Control-Allow-Origin','*'); self.end_headers()
         try:
             if p=='/dl/20':
                 for at in range(0,len(body),20000): self.wfile.write(body[at:at+20000]); self.wfile.flush(); time.sleep(0.15)

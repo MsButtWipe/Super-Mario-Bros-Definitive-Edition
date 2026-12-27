@@ -1372,9 +1372,9 @@
 	"DESC_PORTAL_0": "Tanpa portal",
 	"DESC_PORTAL_1": "Dua portal di dinding, lantai, dan atap. Tanpa rekor dan achievement",
 	"MENU_ONLINE_ROOM_CODE": "Kode ruang",
-	"MENU_ONLINE_CODES_NOTE": "Berikan kode ini ke yang lain. Pilih untuk menyalin. Game terhubung langsung, jadi seseorang bisa saja menemukan IP kamu",
 	"MENU_ONLINE_JOIN_NOTE": "Ketik atau tempel kode dari tuan rumah",
 	"MENU_ONLINE_ERROR_ROOMS": "Ruang online tidak bisa dijangkau sekarang. Coba lagi nanti",
 	"MENU_ONLINE_ERROR_NO_ROOM": "Tidak ada ruang dengan kode itu. Periksa kodenya, dan apakah game dibuka",
-	"MENU_ONLINE_ERROR_NO_WAY": "Ruang ditemukan, tapi gagal terhubung. Coba lagi, atau pakai jaringan lain"
+	"MENU_ONLINE_ERROR_NO_WAY": "Ruang ditemukan, tapi gagal terhubung. Coba lagi, atau pakai jaringan lain",
+	"MENU_ONLINE_CODES_NOTE": "Berikan kode ini ke yang lain. Pilih untuk menyalin. Pemain lain bisa menemukan IP kamu"
 }

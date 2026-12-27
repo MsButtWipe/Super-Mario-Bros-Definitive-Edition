@@ -1372,9 +1372,9 @@
 	"DESC_PORTAL_0": "Bez portali",
 	"DESC_PORTAL_1": "Dwa portale na ścianach, podłogach i sufitach. Bez rekordów i osiągnięć",
 	"MENU_ONLINE_ROOM_CODE": "Kod pokoju",
-	"MENU_ONLINE_CODES_NOTE": "Podaj ten kod innym. Wybierz go, aby skopiować. Gry łączą się bezpośrednio, więc ktoś mógłby poznać twoje IP",
 	"MENU_ONLINE_JOIN_NOTE": "Wpisz lub wklej kod od gospodarza",
 	"MENU_ONLINE_ERROR_ROOMS": "Pokoje online są teraz niedostępne. Spróbuj później",
 	"MENU_ONLINE_ERROR_NO_ROOM": "Żaden pokój nie ma tego kodu. Sprawdź go, i czy gra jest otwarta",
-	"MENU_ONLINE_ERROR_NO_WAY": "Pokój znaleziony, ale brak połączenia. Spróbuj ponownie lub zmień sieć"
+	"MENU_ONLINE_ERROR_NO_WAY": "Pokój znaleziony, ale brak połączenia. Spróbuj ponownie lub zmień sieć",
+	"MENU_ONLINE_CODES_NOTE": "Podaj ten kod innym. Wybierz go, aby skopiować. Inni gracze mogliby poznać twoje IP"
 }

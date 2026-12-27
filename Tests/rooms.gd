@@ -63,7 +63,10 @@ func copy() -> Node:
 	other.set_process_unhandled_input(false)
 	return other
 
-func run(_part: String) -> void:
+func run(part: String) -> void:
+	if part in ["13", "14"]:
+		await with_someone(part)
+		return
 	var is_real := not OS.get_cmdline_user_args().has("--online-here")
 	var stand_in := StandIn.new()
 	add_child(stand_in)
@@ -174,3 +177,32 @@ func custom_level_over(other: Node) -> void:
 
 func latest_line(play: Node, text: String) -> bool:
 	return play.chat.lines.get_children().any(func(line): return line.text == text)
+
+## For trying two devices: --part=13 hosts a real room and says its code, and --part=14 --code=ABC234 joins one.
+## Either plays 1-1 as soon as someone is there, for a minute and a half.
+func with_someone(part: String) -> void:
+	if part == "13":
+		check("hosting", await OnlinePlay.host_room("Windows") == "")
+		print("CODE ", OnlinePlay.room_code)
+	else:
+		for argument in OS.get_cmdline_user_args():
+			if argument.begins_with("--code="):
+				check("joining", await OnlinePlay.join_room(argument.trim_prefix("--code="), "Windows") == "")
+	await until(func(): return not OnlinePlay.players.is_empty(), 60.0)
+	print("PLAYERS ", OnlinePlay.players.values().map(func(player): return player.name))
+	await wait(1.0)
+	OnlinePlay.say("Hello from Windows")
+	Global.current_campaign = "SMB1"
+	Global.current_game_mode = Global.GameMode.CAMPAIGN
+	Global.in_title_screen = false
+	await go("res://Scenes/Levels/SMB1/World1/1-1.tscn")
+	for i in 30:
+		await wait(3.0)
+		if OnlinePlay.players.is_empty():
+			break
+		var other = OnlinePlay.players.values()[0]
+		print("STATE ", other.state, " SEEN ", other.stand_in != null)
+	for line in OnlinePlay.chat.lines.get_children():
+		print("CHAT ", line.text)
+	OnlinePlay.leave()
+	await wait(1.0)

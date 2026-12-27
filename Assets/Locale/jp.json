@@ -1372,9 +1372,9 @@
 	"DESC_PORTAL_0": "ポータルなし",
 	"DESC_PORTAL_1": "かべ ゆか てんじょうに ふたつの ポータル。きろくは のこりません",
 	"MENU_ONLINE_ROOM_CODE": "ルームコード",
-	"MENU_ONLINE_CODES_NOTE": "この コードを みんなに おしえてください。えらぶと コピーします。ちょくせつ つながるので IPを しられる ことが あります",
 	"MENU_ONLINE_JOIN_NOTE": "ホストの コードを にゅうりょく するか はりつけてください",
 	"MENU_ONLINE_ERROR_ROOMS": "いま オンラインルームに つながりません。あとで ためしてください",
 	"MENU_ONLINE_ERROR_NO_ROOM": "その コードの ルームは ありません。コードを たしかめてください",
-	"MENU_ONLINE_ERROR_NO_WAY": "ルームは ありましたが つながりません。もういちど ためしてください"
+	"MENU_ONLINE_ERROR_NO_WAY": "ルームは ありましたが つながりません。もういちど ためしてください",
+	"MENU_ONLINE_CODES_NOTE": "この コードを みんなに おしえてください。えらぶと コピー。IPを しられる ことが あります"
 }

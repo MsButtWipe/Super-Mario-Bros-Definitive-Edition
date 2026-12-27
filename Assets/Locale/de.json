@@ -1372,9 +1372,9 @@
 	"DESC_PORTAL_0": "Keine Portale",
 	"DESC_PORTAL_1": "Zwei Portale an Wänden, Böden und Decken. Ohne Rekorde und Erfolge",
 	"MENU_ONLINE_ROOM_CODE": "Raumcode",
-	"MENU_ONLINE_CODES_NOTE": "Gib den anderen diesen Code. Auswählen kopiert ihn. Die Spiele verbinden sich direkt, daher könnte jemand deine IP herausfinden",
 	"MENU_ONLINE_JOIN_NOTE": "Tippe oder füge den Code des Gastgebers ein",
 	"MENU_ONLINE_ERROR_ROOMS": "Online-Räume sind gerade nicht erreichbar. Versuche es später",
 	"MENU_ONLINE_ERROR_NO_ROOM": "Kein Raum hat diesen Code. Prüfe ihn, und ob das Spiel läuft",
-	"MENU_ONLINE_ERROR_NO_WAY": "Raum gefunden, aber keine Verbindung. Versuche es erneut oder ein anderes Netz"
+	"MENU_ONLINE_ERROR_NO_WAY": "Raum gefunden, aber keine Verbindung. Versuche es erneut oder ein anderes Netz",
+	"MENU_ONLINE_CODES_NOTE": "Gib den anderen diesen Code. Auswählen kopiert ihn. Mitspieler könnten deine IP herausfinden"
 }

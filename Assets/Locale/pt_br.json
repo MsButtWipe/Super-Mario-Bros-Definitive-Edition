@@ -1372,9 +1372,9 @@
 	"DESC_PORTAL_0": "Sem portais",
 	"DESC_PORTAL_1": "Dois portais em paredes, chão e teto. Sem recordes nem conquistas",
 	"MENU_ONLINE_ROOM_CODE": "Código da sala",
-	"MENU_ONLINE_CODES_NOTE": "Passe este código aos outros. Escolha para copiar. Os jogos se conectam diretamente, então alguém pode descobrir seu IP",
 	"MENU_ONLINE_JOIN_NOTE": "Digite ou cole o código do anfitrião",
 	"MENU_ONLINE_ERROR_ROOMS": "As salas online estão fora do ar agora. Tente mais tarde",
 	"MENU_ONLINE_ERROR_NO_ROOM": "Nenhuma sala tem esse código. Confira, e se o jogo está aberto",
-	"MENU_ONLINE_ERROR_NO_WAY": "Sala encontrada, mas sem conexão. Tente de novo, ou use outra rede"
+	"MENU_ONLINE_ERROR_NO_WAY": "Sala encontrada, mas sem conexão. Tente de novo, ou use outra rede",
+	"MENU_ONLINE_CODES_NOTE": "Passe este código aos outros. Escolha para copiar. Outros jogadores podem descobrir seu IP"
 }

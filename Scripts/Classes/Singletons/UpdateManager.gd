@@ -136,7 +136,7 @@ func fetch() -> String:
 	DirAccess.make_dir_recursive_absolute(folder())
 	download = HTTPRequest.new()
 	download.download_file = file_path()
-	download.use_threads = true
+	download.use_threads = not OS.has_feature("web")
 	add_child(download)
 	var answer := [HTTPRequest.RESULT_CANT_CONNECT, 0]
 	if download.request(release.url) == OK:

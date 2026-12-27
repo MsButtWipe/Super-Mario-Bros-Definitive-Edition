@@ -193,7 +193,7 @@ func install(mod: Dictionary, file: Dictionary, allow_code := false) -> String:
 func download_file(url: String, path: String, checksum: String) -> String:
 	download = HTTPRequest.new()
 	download.download_file = path
-	download.use_threads = true
+	download.use_threads = not OS.has_feature("web")
 	add_child(download)
 	var answer := [HTTPRequest.RESULT_CANT_CONNECT, 0]
 	download.request_completed.connect(func(result: int, code: int, _headers, _body): download_ended.emit([result, code]))

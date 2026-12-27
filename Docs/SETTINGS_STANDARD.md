@@ -76,7 +76,17 @@ Saved as `visuals/resource_packs`, a list of folder names with the strongest fir
 |---|---|---|---|
 | Infinite Lives | Off, On | Off | `difficulty/inf_lives` 0-1 |
 
-Only for games with lives. The rest depends on the game.
+Only for games with lives.
+
+| Name | Choices | Default | Saved as |
+|---|---|---|---|
+| Skip cutscenes | Off, On | Off | `gameplay/skip_cutscenes` 0-1 |
+| Join in a level | Off, On | Off | `gameplay/join_in_level` 0-1 |
+
+- **Skip cutscenes** leaves out scenes between and after levels, but never the credits, and never in a timed mode, where it would change the times.
+- **Join in a level** is for games with several players on one device: pressing Jump on a controller or keyboard side that nobody uses adds that player next to the others, as co-op.
+
+The rest depends on the game.
 
 ## Keyboard and Controller
 
@@ -143,6 +153,7 @@ Only on phones and tablets, in place of Mouse.
 | Layout | Right-handed, Left-handed | Right-handed | `touch/side` 0-1 |
 | Swap A and B | Off, On | Off | `touch/swap` 0-1 |
 | Run | Hold, Tap on or off, Always | Hold | `touch/run` 0-2 |
+| Run/walk button | Off, On | Off | `touch/run_button` 0-1 |
 | Jump by tapping | The button, Half the screen | The button | `touch/jump_area` 0-1 |
 | Slide A to B | Off, On | On | `touch/slide` 0-1 |
 | Diagonals | Off, Normal, Easy | Normal | `touch/diagonals` 0-2 |
@@ -164,6 +175,7 @@ How it behaves:
 - **Menu layout** puts the title screen's logo on one side and its entries on the other, as buttons at least 30 pixels high in the 8-bit games. The pause menu gets big buttons too. Centre is the original look.
 - **Floating stick** appears under the thumb anywhere on its half of the screen, and follows a thumb that goes too far. In menus it stays in its place.
 - **Run: Always** and **Tap on or off** only run. B still does its other action, such as throwing.
+- **Run/walk button** adds a button of its own that switches between running and walking, for games where one button both runs and does something else.
 - **Every menu has a Back button** in the top corner, on every touch device, even with Show buttons or Show in menus off. Only the first menu has none, because there is nothing to go back to. It goes away when a controller is connected.
 - iPhones and iPads have no Back button or gesture, so the pause button always stays on the screen in levels there, even with Show buttons off.
 - Buttons and menus stay clear of a notch or camera on both iOS and Android.
@@ -192,6 +204,7 @@ F11 or Alt+Enter: Fullscreen. F5 in Keyboard or Controller: Reset bindings.
 ## When to leave something out
 
 - **Phones and tablets:** Mode, Audio when not focused, the Mouse section and Open data folder.
+- **Browsers:** Mode and window size, Open data folder and updates. Back up saves becomes a download, folders for packs and levels become a file to choose, and Wi-Fi play is left out, because a page can't look for other devices.
 - **No pixel art:** Rendering and Scaling.
 - **No lives, no mods, one language, no ROM:** the option or section for it.
 - **A patched original game that can't do something safely:** leave it out and write down why in that project.

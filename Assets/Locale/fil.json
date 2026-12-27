@@ -1372,9 +1372,9 @@
 	"DESC_PORTAL_0": "Walang portal",
 	"DESC_PORTAL_1": "Dalawang portal sa pader, sahig at kisame. Walang high score o tropeo",
 	"MENU_ONLINE_ROOM_CODE": "Code ng kwarto",
-	"MENU_ONLINE_CODES_NOTE": "Ibigay ang code na ito sa iba. Piliin para kopyahin. Direktang kumokonekta ang mga laro, kaya maaaring makita ng iba ang IP mo",
 	"MENU_ONLINE_JOIN_NOTE": "I-type o i-paste ang code mula sa host",
 	"MENU_ONLINE_ERROR_ROOMS": "Hindi maabot ang mga online na kwarto ngayon. Subukan mamaya",
 	"MENU_ONLINE_ERROR_NO_ROOM": "Walang kwarto na may ganyang code. Suriin ito, at kung bukas ang laro",
-	"MENU_ONLINE_ERROR_NO_WAY": "Nakita ang kwarto, pero hindi makakonekta. Subukan muli, o sa ibang network"
+	"MENU_ONLINE_ERROR_NO_WAY": "Nakita ang kwarto, pero hindi makakonekta. Subukan muli, o sa ibang network",
+	"MENU_ONLINE_CODES_NOTE": "Ibigay ang code na ito sa iba. Piliin para kopyahin. Maaaring makita ng iba ang IP mo"
 }
