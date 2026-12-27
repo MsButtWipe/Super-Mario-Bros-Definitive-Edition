@@ -2,7 +2,8 @@ class_name NearbyCopy
 extends Node
 ## Copies one file straight between two devices of the same player on the same network. Nothing in between sees it.
 ## Both sides look for each other, asking every address of the network, because that opens the way back through
-## most firewalls and works on phones, where asking everyone at once isn't allowed.
+## most firewalls and works on phones, where asking everyone at once isn't always allowed. Where it is, that is done
+## too, for larger networks and for two computers with a cable between them.
 ## Every message is encrypted and signed with the key that only this account's devices know. Anything else is ignored.
 ## To the device with the file: find, want {n}, thanks. From it: here {size}, piece {n, d}. Each names the game.
 
@@ -55,6 +56,7 @@ func start(new_keys: Array[PackedByteArray]) -> bool:
 	# A second copy of the game on this device gets another port, and finds the first one through the usual port.
 	if keys.is_empty() or (socket.bind(PORT) != OK and socket.bind(0) != OK):
 		return false
+	socket.set_broadcast_enabled(true)
 	set_process(true)
 	return true
 
@@ -103,7 +105,7 @@ func look_around(delta: float) -> void:
 	look_wait -= delta
 	if look_wait <= 0.0 and to_ask.is_empty():
 		look_wait = LOOK_EVERY
-		to_ask = addresses_nearby(IP.get_local_addresses())
+		to_ask = places_nearby(IP.get_local_addresses())
 	for i in mini(ADDRESSES_PER_FRAME, to_ask.size()):
 		var address: String = to_ask.pop_back()
 		for key in keys:
@@ -126,6 +128,33 @@ static func addresses_nearby(own: PackedStringArray) -> Array[String]:
 		for i in range(1, 255):
 			found.append("%s.%d" % [network, i])
 	return found
+
+## The same, and everyone at once. Those are last, which is where asking starts.
+## How large a network is isn't known, so every possible size is asked. The one address for all networks isn't enough,
+## because Windows only sends that through one of them, which can be a virtual machine's.
+static func places_nearby(own: PackedStringArray) -> Array[String]:
+	var found := addresses_nearby(own)
+	if OS.has_feature("ios"):
+		return found
+	var everyone: Array[String] = []
+	for address in own:
+		if not HostCode.is_ip(address) or address.begins_with("127."):
+			continue
+		# Computers without a router make up an address that starts like this.
+		var no_router := address.begins_with("169.254.")
+		if not no_router and HostCode.is_public(address):
+			continue
+		var numbers := address.split(".")
+		var number := (int(numbers[0]) << 24) | (int(numbers[1]) << 16) | (int(numbers[2]) << 8) | int(numbers[3])
+		var most: int = {"10": 24, "172": 20}.get(numbers[0], 16)
+		for bits in range(16 if no_router else 8, most + 1):
+			var all := number | ((1 << bits) - 1)
+			var place := "%d.%d.%d.%d" % [all >> 24, (all >> 16) & 255, (all >> 8) & 255, all & 255]
+			if not place in everyone:
+				everyone.append(place)
+	if not everyone.is_empty():
+		everyone.append("255.255.255.255")
+	return found + everyone
 
 # --- Messages ---
 

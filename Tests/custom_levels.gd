@@ -111,7 +111,7 @@ func open_level() -> void:
 	await wait(0.2)
 
 func button() -> Control:
-	return scene().get_node("%Play").get_parent().get_node("Multiplayer")
+	return scene().get_node("%Play")
 
 ## Everyone takes the character that is already selected.
 func choose_characters(count: int) -> void:
@@ -126,6 +126,7 @@ func play(mode: LocalMultiplayer.Mode, devices: Array[String]) -> void:
 	var menu: MultiplayerMenu = scene().multiplayer_menu
 	menu.show_modes()
 	menu.selected_index = MultiplayerMenu.MODES.values().find(mode)
+	menu.player_count = devices.size()
 	menu.show_joining()
 	menu.devices = devices
 	menu.start()
@@ -137,14 +138,25 @@ func play(mode: LocalMultiplayer.Mode, devices: Array[String]) -> void:
 
 func together() -> void:
 	await open_level()
-	check("there is a button for it next to Play", button().visible and scene().get_node("%Play").visible)
+	check("there is one button for playing", button().visible and scene().get_node("%Play").get_parent().get_node_or_null("Multiplayer") == null)
 	button().get_node("Button").pressed.emit()
 	await wait(0.1)
 	var menu: MultiplayerMenu = scene().multiplayer_menu
-	check("it asks for Local or Online", menu.visible and menu.choosing_place)
+	check("it asks for Solo, Local or Online", menu.visible and menu.choosing_place and menu.rows.size() == 4)
 	await press("ui_back")
 	await wait(0.2)
 	check("going back leads to the level", not menu.visible and scene().get_node("%LevelInfo").visible and get_viewport().gui_get_focus_owner() != null)
+	button().get_node("Button").pressed.emit()
+	await wait(0.1)
+	menu.activate_row(MultiplayerMenu.SOLO)
+	await choose_characters(1)
+	await until(func(): return settled() and scene().name == "LevelTransition" and scene().can_transition)
+	await press("ui_accept")
+	await until(in_custom)
+	await wait(0.3)
+	check("Solo plays alone", in_custom() and players().size() == 1 and LocalMultiplayer.mode == LocalMultiplayer.Mode.SINGLE)
+	CustomLevelMenu.leave_level()
+	await until(in_menu)
 
 	await play(LocalMultiplayer.Mode.COOP, ["keys", "keys2", "pad0"])
 	check("three play together", in_custom() and players().size() == 3 and Global.current_game_mode == Global.GameMode.CUSTOM_LEVEL)
@@ -261,7 +273,7 @@ func online() -> void:
 	await open_level()
 	button().get_node("Button").pressed.emit()
 	await wait(0.1)
-	scene().multiplayer_menu.activate_row(2)
+	scene().multiplayer_menu.activate_row(MultiplayerMenu.ONLINE)
 	await until(at_title)
 	await wait(0.4)
 	check("Online leads to the online menu", at_title() and scene().online_menu.visible and OnlinePlay.name_of_level(OnlinePlay.chosen_level) == "My Level")

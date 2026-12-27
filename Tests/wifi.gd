@@ -14,7 +14,9 @@ func open_wifi() -> void:
 	await go("res://Scenes/Levels/TitleScreen.tscn")
 	menu().finder.port = WIFI_PORT
 	title().multiplayer_menu.open()
-	title().multiplayer_menu.activate_row(MultiplayerMenu.WIFI)
+	title().multiplayer_menu.activate_row(MultiplayerMenu.ONLINE)
+	check("Online has Code and Wi-Fi", menu().page == "ways" and menu().rows.size() == 3)
+	menu().rows[1].action.call()
 	await wait(0.4)
 
 func throw(text: String) -> void:
@@ -87,7 +89,7 @@ func run(_part: String) -> void:
 	await open_level()
 	button().get_node("Button").pressed.emit()
 	await wait(0.1)
-	scene().multiplayer_menu.activate_row(MultiplayerMenu.WIFI)
+	scene().multiplayer_menu.activate_row(MultiplayerMenu.ONLINE)
 	await until(at_title)
 	await wait(0.4)
-	check("a custom level can be taken there", at_title() and menu().page == "wifi" and OnlinePlay.name_of_level(OnlinePlay.chosen_level) == "My Level")
+	check("a custom level can be taken there", at_title() and menu().page == "ways" and OnlinePlay.name_of_level(OnlinePlay.chosen_level) == "My Level")

@@ -363,15 +363,16 @@ func rejoin() -> void:
 ## The addresses this device has, for telling to someone on the same network.
 func my_addresses() -> Array[String]:
 	var found: Array[String] = []
+	var without_router: Array[String] = []
 	for network in IP.get_local_interfaces():
 		var label := str(network.get("friendly", "")).to_lower()
 		# These, and VirtualBox's 192.168.56, lead to programs on this computer, not to other people.
 		if ["vethernet", "wsl", "virtualbox", "vmware", "docker"].any(func(word): return word in label):
 			continue
 		for place: String in network.addresses:
-			if place.count(".") == 3 and not place.begins_with("127.") and not place.begins_with("192.168.56.") and not place.begins_with("169.254.") and not place in found:
-				found.append(place)
-	return found
+			if place.count(".") == 3 and not place.begins_with("127.") and not place.begins_with("192.168.56.") and not place in found:
+				(without_router if place.begins_with("169.254.") else found).append(place)
+	return found if not found.is_empty() else without_router
 
 ## The code for someone on the same network, or "".
 func network_code() -> String:

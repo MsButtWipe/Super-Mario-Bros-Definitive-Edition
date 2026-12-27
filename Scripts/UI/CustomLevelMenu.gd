@@ -92,43 +92,14 @@ func setup_multiplayer() -> void:
 	add_child(multiplayer_menu)
 	multiplayer_menu.closed.connect(multiplayer_closed)
 	multiplayer_menu.ready_to_play.connect(play_together)
+	multiplayer_menu.solo_chosen.connect(play_alone)
 	multiplayer_menu.online_chosen.connect(choose_for_room)
-	multiplayer_menu.wifi_chosen.connect(choose_for_room.bind(true))
 	$CharacterSelect.selected.connect(start_level)
 	$LSSCharacterSelect.selected.connect(start_level)
 	$CharacterSelect.cancelled.connect(LocalMultiplayer.stop)
 	$LSSCharacterSelect.cancelled.connect(LocalMultiplayer.stop)
-	var button: Control = load(%Play.scene_file_path).instantiate()
-	button.name = "Multiplayer"
-	button.get_node("Label").text = "MENU_MULTIPLAYER"
-	button.get_node("Icon").texture = preload("res://Assets/Sprites/UI/Multiplayer.png")
-	put_beside(button, %Play, %Edit)
-	# One more button than there used to be, whose name is long in some languages.
-	button.get_parent().add_theme_constant_override("separation", 0)
-	button.get_node("Button").pressed.connect(open_multiplayer.bind(%LevelInfo))
-	var second: Button = %OnlinePlay.duplicate(0)
-	second.unique_name_in_owner = false
-	second.name = "Multiplayer"
-	# There is no space for a third word.
-	second.text = ""
-	second.icon = preload("res://Assets/Sprites/UI/Multiplayer.png")
-	second.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	second.size_flags_horizontal = Control.SIZE_FILL
-	second.tooltip_text = "MENU_MULTIPLAYER"
-	put_beside(second, %OnlinePlay, %ViewOnLSS)
-	second.mouse_entered.connect(second.grab_focus)
-	second.mouse_exited.connect(second.release_focus)
-	second.pressed.connect(open_multiplayer.bind(%LSSLevelInfo))
-
-## Comes and goes with the button for playing alone.
-func put_beside(button: Control, play: Control, next: Control) -> void:
-	play.add_sibling(button)
-	button.visible = play.visible
-	play.visibility_changed.connect(func(): button.visible = play.visible)
-	play.focus_neighbor_right = play.get_path_to(button)
-	button.focus_neighbor_left = button.get_path_to(play)
-	button.focus_neighbor_right = button.get_path_to(next)
-	next.focus_neighbor_left = next.get_path_to(play)
+	%Play.get_node("Button").pressed.connect(open_multiplayer.bind(%LevelInfo))
+	%OnlinePlay.pressed.connect(open_multiplayer.bind(%LSSLevelInfo))
 
 func open_multiplayer(from: Node) -> void:
 	if multiplayer_menu.visible:
@@ -154,16 +125,19 @@ func multiplayer_closed() -> void:
 		%LSSLevelInfo.reset_process()
 		%OnlinePlay.grab_focus()
 
-## Both pages load their level and then ask for the characters.
+func play_alone() -> void:
+	LocalMultiplayer.last_game = {}
+	play_together()
+
+## Both pages load their level and then ask for the characters, of one player or more.
 func play_together() -> void:
 	if multiplayer_from == %LevelInfo:
 		%LevelInfo.level_selected()
 	else:
 		%LSSLevelInfo.play_level()
 
-func choose_for_room(over_wifi := false) -> void:
+func choose_for_room() -> void:
 	choosing_for_room = true
-	TitleScreen.room_over_wifi = over_wifi
 	play_together()
 
 ## The level is loaded. Goes to the room with it, if that's what it is for.

@@ -150,6 +150,8 @@ func menu() -> void:
 	var page: MultiplayerMenu = scene().multiplayer_menu
 	page.open()
 	page.activate_row(MultiplayerMenu.LOCAL)
+	page.show()
+	page.show_modes()
 	var row := MultiplayerMenu.MODES.size()
 	check("None is what everyone starts with", page.rows[row].text.ends_with(tr("DIFFI_SPLIT_0")))
 	page.select_row(row)

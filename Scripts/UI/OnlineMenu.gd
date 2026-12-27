@@ -1,7 +1,7 @@
 class_name OnlineMenu
 extends FormMenu
-## Hosting an online game or joining one with its code, and seeing who is in it. Over Wi-Fi, the games to join
-## are in a list instead.
+## Playing with other devices, with a code or over Wi-Fi: hosting a game or joining one, and seeing who is in it.
+## Over Wi-Fi, the games to join are in a list.
 
 ## To choose between a new game and going on with the save.
 signal ready_to_play
@@ -25,7 +25,25 @@ func _ready() -> void:
 			join_in())
 
 func home_page() -> String:
-	return "room" if OnlinePlay.in_room() else "wifi" if over_wifi else "start"
+	return "room" if OnlinePlay.in_room() else "ways"
+
+## Where to go on without a room.
+func way_page() -> String:
+	return "wifi" if over_wifi else "start"
+
+func choose_way(wifi: bool) -> void:
+	over_wifi = wifi
+	go_to(way_page())
+
+func step_back() -> void:
+	if page == "join":
+		go_to("start")
+	elif page in ["wifi", "start"]:
+		go_to("ways")
+		selected_index = int(over_wifi)
+		refresh()
+	else:
+		super()
 
 ## Looks for games as long as the list is on the screen.
 func _process(delta: float) -> void:
@@ -58,7 +76,7 @@ func room_changed() -> void:
 	if not visible or waiting:
 		return
 	if (page == "room") != OnlinePlay.in_room():
-		go_to(home_page())
+		go_to("room" if OnlinePlay.in_room() else way_page())
 		if page != "room":
 			show_error("lost")
 	elif page == "room" and editing == "" and room_built != room_needs():
@@ -76,8 +94,12 @@ func row_index(text: String) -> int:
 	return rows.find_custom(func(row): return row.text == text)
 
 func build_page() -> void:
-	title.text = tr("MENU_MULTIPLAYER_WIFI" if over_wifi else "MENU_MULTIPLAYER_ONLINE")
+	title.text = tr("MENU_MULTIPLAYER_WIFI" if over_wifi else "MENU_ONLINE_CODE")
 	match page:
+		"ways":
+			title.text = tr("MENU_MULTIPLAYER_ONLINE")
+			add_row("MENU_ONLINE_CODE", choose_way.bind(false))
+			add_row("MENU_MULTIPLAYER_WIFI", choose_way.bind(true))
 		"wifi":
 			add_field("name", "MENU_ONLINE_NAME")
 			add_row("MENU_ONLINE_HOST", host_over_wifi)
@@ -143,6 +165,8 @@ func row_text(row: Dictionary) -> String:
 
 func page_note() -> String:
 	match page:
+		"ways":
+			return tr(["MENU_ONLINE_CODE_NOTE", "MENU_MULTIPLAYER_WIFI_NOTE", "MENU_ONLINE_NOTE"][selected_index])
 		"start": return tr("MENU_ONLINE_NOTE")
 		"wifi":
 			if not finder.only_list and WifiGames.places_to_ask().is_empty():
@@ -260,7 +284,7 @@ func leave_game() -> void:
 	OnlinePlay.chosen_level = {}
 	OnlinePlay.leave()
 	waiting = false
-	go_to(home_page())
+	go_to(way_page())
 
 func step_sideways(direction: int) -> void:
 	match rows[selected_index].text:

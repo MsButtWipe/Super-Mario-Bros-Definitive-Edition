@@ -81,7 +81,7 @@ For games where players import their own copy of the original. **Never send game
 - Check a download like any other import before using it. It may be damaged, or replaced by the player.
 - The server keeps Google's permission encrypted, and it only covers files that the games made themselves (`drive.file`). Always offer Unlink Google Drive.
 
-**The same Wi-Fi.** `NearbyCopy.gd` here is ready to copy. The device with the import opens Other Devices, Send Over Wi-Fi, and the new one chooses Same Wi-Fi.
+**The same Wi-Fi/LAN.** `NearbyCopy.gd` here is ready to copy. The device with the import opens Other Devices, Send Over Wi-Fi/LAN, and the new one chooses Same Wi-Fi/LAN.
 - `pair_key` is the same on every device of the account and different for each game. A new password changes it. Keep it with the sign-in, never in a log.
 - Every message is encrypted and signed with it, so other people on the network can't read, fake or ask for anything.
 - Only listen while that screen is open. Otherwise firewalls and phones ask the player questions at odd moments.

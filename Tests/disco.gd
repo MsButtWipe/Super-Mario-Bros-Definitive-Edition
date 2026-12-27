@@ -22,9 +22,9 @@ func title() -> TitleScreen:
 func worlds() -> Control:
 	return title().get_node("CanvasLayer/AllNightNippon/WorldSelect")
 
-func to_menu() -> void:
+func to_menu(for_several := false) -> void:
 	await go("res://Scenes/Levels/TitleScreen.tscn")
-	title().get_node("%Options1").close()
+	title().playing_local = for_several
 	title().campaign_selected()
 	await wait(0.3)
 
@@ -41,14 +41,11 @@ func choose_level(count: int) -> void:
 	await wait(0.4)
 
 func start_with(mode: LocalMultiplayer.Mode, devices: Array[String]) -> void:
-	await to_menu()
-	await press("ui_down")
-	await press("ui_accept")
-	await wait(0.2)
+	await to_menu(true)
 	var menu := title().multiplayer_menu
-	check("Multiplayer is in the menu", menu.visible)
-	menu.show_modes()
+	check("Local asks how to play together", menu.visible and not menu.choosing_place and menu.rows.size() == MultiplayerMenu.MODES.size() + 2)
 	menu.selected_index = MultiplayerMenu.MODES.values().find(mode)
+	menu.player_count = devices.size()
 	menu.show_joining()
 	menu.devices = devices
 	menu.start()
@@ -67,13 +64,10 @@ func finish(id: int) -> void:
 
 func disco_here() -> void:
 	await to_menu()
-	check("the menu has Play and Multiplayer", title().disco_options.active and title().disco_options.options.size() == 2)
-	await press("ui_accept")
-	await wait(0.3)
-	check("Play shows the levels", worlds().visible and Global.current_game_mode == Global.GameMode.DISCO)
+	check("Solo shows the levels", worlds().visible and Global.current_game_mode == Global.GameMode.DISCO)
 	await press("ui_back")
 	await wait(0.3)
-	check("and going back leads to the menu", not worlds().visible and title().disco_options.active)
+	check("and going back leads to the menu", not worlds().visible and title().get_node("%Options1").active)
 
 	await start_with(LocalMultiplayer.Mode.VS, ["keys", "keys2"])
 	check("two race", in_disco() and players().size() == 2 and Global.current_game_mode == Global.GameMode.DISCO and Global.current_campaign == "SMBANN")

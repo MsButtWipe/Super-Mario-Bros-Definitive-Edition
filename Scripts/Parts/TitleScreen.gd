@@ -7,8 +7,6 @@ var active := true
 static var title_first_load = true
 ## Opens the online menu right away, after a custom level was chosen for it.
 static var open_room := false
-## Whether that's the one for Wi-Fi.
-static var room_over_wifi := false
 
 @onready var cursor = %Cursor
 
@@ -25,11 +23,13 @@ var update_menu := UpdateMenu.new()
 var update_entry: Label = null
 var multiplayer_menu := MultiplayerMenu.new()
 var online_menu := OnlineMenu.new()
-## All Night Nippon only has levels to choose from, so its menu is shorter than "Options2".
-var disco_options: TitleScreenOptions = null
 var playing_online := false
+## The save is being picked for several players on this device.
+var playing_local := false
 ## The save is being picked from the online room, so that's where to go back to.
 var picking_save := false
+
+var shown_look := []
 
 var star_offset_x := 0
 var star_offset_y := 0
@@ -82,7 +82,6 @@ func _ready() -> void:
 		OnlinePlay.back_in_lobby()
 	if OnlinePlay.in_room() or open_room:
 		open_room = false
-		online_menu.over_wifi = room_over_wifi
 		%Options1.active = false
 		open_lobby()
 
@@ -95,47 +94,21 @@ func forget_looks() -> void:
 func setup_multiplayer() -> void:
 	LocalMultiplayer.stop()
 	LocalMultiplayer.last_game = {}
-	var entry: Label = $CanvasLayer/Options2/Marathon.duplicate()
-	entry.name = "Multiplayer"
-	entry.text = "MENU_MULTIPLAYER"
-	%Options2.add_child(entry)
-	%Options2.move_child(entry, $CanvasLayer/Options2/Marathon.get_index() + 1)
-	%Options2.options.append(entry)
-	# Four entries only fit under the logo when they sit closer together.
-	%Options2.add_theme_constant_override("separation", -4)
-	%Options2.option_1_selected.connect(LocalMultiplayer.stop)
-	%Options2.option_4_selected.connect(open_multiplayer)
-	setup_disco_options()
+	multiplayer_menu.local_comes_later = true
 	multiplayer_menu.set_anchors_preset(Control.PRESET_FULL_RECT)
 	$CanvasLayer.add_child(multiplayer_menu)
-	multiplayer_menu.closed.connect(func(): (disco_options if Global.current_campaign == "SMBANN" else %Options2).open())
+	multiplayer_menu.closed.connect(%Options1.open)
+	multiplayer_menu.solo_chosen.connect(choose_save.bind(false))
+	multiplayer_menu.local_chosen.connect(choose_save.bind(true))
 	multiplayer_menu.ready_to_play.connect(open_multiplayer_story)
 	online_menu.set_anchors_preset(Control.PRESET_FULL_RECT)
 	$CanvasLayer.add_child(online_menu)
-	multiplayer_menu.online_chosen.connect(choose_online.bind(false))
-	multiplayer_menu.wifi_chosen.connect(choose_online.bind(true))
+	multiplayer_menu.online_chosen.connect(open_lobby)
 	online_menu.closed.connect(lobby_closed)
 	online_menu.ready_to_play.connect(open_online_story)
 	online_menu.save_wanted.connect(pick_save)
 	online_menu.joining_in.connect(join_online_game)
 	online_menu.level_wanted.connect(Global.transition_to_scene.bind("res://Scenes/Levels/CustomLevelMenu.tscn"))
-
-func setup_disco_options() -> void:
-	disco_options = %Options2.duplicate(Node.DUPLICATE_SCRIPTS)
-	disco_options.name = "DiscoOptions"
-	for entry in ["Challenges", "Marathon"]:
-		disco_options.get_node(entry).free()
-	%Options2.add_sibling(disco_options)
-	disco_options.title_screen_parent = self
-	disco_options.options.assign([disco_options.get_node("Story"), disco_options.get_node("Multiplayer")])
-	disco_options.options[0].text = "MENU_ONLINE_PLAY"
-	disco_options.alignment = BoxContainer.ALIGNMENT_BEGIN
-	disco_options.add_theme_constant_override("separation", 0)
-	disco_options.closed.connect(%Options1.open)
-	disco_options.option_1_selected.connect(func():
-		LocalMultiplayer.stop()
-		open_disco_levels())
-	disco_options.option_2_selected.connect(open_multiplayer)
 	$CanvasLayer/AllNightNippon/WorldSelect.cancelled.disconnect(%Options1.open)
 	$CanvasLayer/AllNightNippon/WorldSelect.cancelled.connect(disco_levels_closed)
 
@@ -151,52 +124,50 @@ func disco_levels_closed() -> void:
 	if playing_online:
 		playing_online = false
 		open_lobby()
+	elif playing_local:
+		multiplayer_menu.open_modes()
 	else:
-		%Options1.close()
-		disco_options.open()
-
-## The entries stay in view behind the menu, like behind the other ones.
-func open_multiplayer() -> void:
-	if OnlinePlay.in_room():
-		open_lobby()
-	else:
-		multiplayer_menu.open()
-
-func choose_online(over_wifi: bool) -> void:
-	online_menu.over_wifi = over_wifi
-	open_lobby()
+		%Options1.open()
 
 func open_lobby() -> void:
 	# The room lets everyone choose a character, also their own ones.
 	$CanvasLayer/StoryMode/ContinueUnbeatenGame/CharacterSelect.get_custom_characters()
 	online_menu.open()
 
+## Its entries stay in view behind the other menus.
 func show_first_menu() -> void:
 	%Options2.close()
-	disco_options.close()
 	%Options1.show()
 	active_options = %Options1
 
 func lobby_closed() -> void:
 	if not OnlinePlay.in_room():
 		OnlinePlay.chosen_level = {}
-	if OnlinePlay.in_room() or active_options == %Options1:
-		%Options2.close()
-		disco_options.close()
+	show_first_menu()
+	if OnlinePlay.in_room():
 		%Options1.open()
 	else:
 		multiplayer_menu.open()
 
-## The first entry. In someone else's room, the save isn't ours to pick.
+## The first entry. In a room, everything goes on from there.
 func play_chosen() -> void:
-	if OnlinePlay.in_room() and not OnlinePlay.may_pick():
+	if OnlinePlay.in_room():
 		open_lobby()
 	else:
-		$CanvasLayer/SaveSlotSelect.open()
+		multiplayer_menu.open()
+
+func choose_save(for_several: bool) -> void:
+	LocalMultiplayer.stop()
+	playing_local = for_several
+	# Level packs are for one player.
+	%CampaignSelect.with_packs = not for_several
+	$CanvasLayer/SaveSlotSelect.open()
 
 func pick_save() -> void:
 	OnlinePlay.chosen_level = {}
 	picking_save = true
+	playing_local = false
+	%CampaignSelect.with_packs = true
 	show_first_menu()
 	$CanvasLayer/SaveSlotSelect.open()
 
@@ -205,7 +176,7 @@ func save_slot_cancelled() -> void:
 		picking_save = false
 		open_lobby()
 	else:
-		%Options1.open()
+		multiplayer_menu.open()
 
 func open_online_story() -> void:
 	if not OnlinePlay.chosen_level.is_empty():
@@ -251,6 +222,7 @@ func open_multiplayer_story() -> void:
 	if Global.current_campaign == "SMBANN":
 		open_disco_levels()
 		return
+	%Options1.close()
 	%Options2.close()
 	get_highscore()
 	%StoryOptions.open()
@@ -329,11 +301,22 @@ func slot_changed() -> void:
 	setup_stars()
 	update_title()
 
+## What the pictures of this screen depend on.
+func look() -> Array:
+	return [Global.current_campaign, Global.world_num, Global.level_theme, Global.theme_time, Global.player_characters.duplicate(),
+		Settings.file.visuals.resource_packs.duplicate(), hash(ResourceSetterNew.pack_configs)]
+
 func update_title() -> void:
 	SaveManager.apply_save(SaveManager.load_save(Global.current_campaign))
 	level_id = Global.level_num - 1
 	world_id = Global.world_num
+	if shown_look == look():
+		return
+	# Most of the pictures belong to menus that aren't open.
+	Global.hidden_ones_later = true
 	update_theme()
+	Global.hidden_ones_later = false
+	shown_look = look()
 	await get_tree().physics_frame
 	$LevelBG.time_of_day = ["Day", "Night"].find(Global.theme_time)
 	$LevelBG.update_visuals()
@@ -376,8 +359,13 @@ func campaign_selected() -> void:
 	if for_room:
 		open_lobby()
 		return
+	if playing_local:
+		show_first_menu()
+		multiplayer_menu.open_modes()
+		return
+	# It only has levels to choose from.
 	if Global.current_campaign == "SMBANN":
-		disco_options.open()
+		open_disco_levels()
 		return
 	$CanvasLayer/Options2.open()
 
@@ -593,6 +581,10 @@ func on_story_options_closed() -> void:
 		playing_online = false
 		show_first_menu()
 		open_lobby()
+		return
+	if playing_local:
+		show_first_menu()
+		multiplayer_menu.open_modes()
 		return
 	$CanvasLayer/Options2.open()
 

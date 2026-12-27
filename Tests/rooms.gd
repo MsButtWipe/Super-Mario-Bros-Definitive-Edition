@@ -168,6 +168,7 @@ func run(part: String) -> void:
 	await go("res://Scenes/Levels/TitleScreen.tscn")
 	var menu: OnlineMenu = scene().online_menu
 	menu.open()
+	menu.choose_way(false)
 	menu.values.name = "Me"
 	menu.rows[1].action.call()
 	await until(func(): return menu.page == "room")

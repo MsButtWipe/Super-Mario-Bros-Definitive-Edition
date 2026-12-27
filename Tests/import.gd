@@ -47,6 +47,8 @@ func test_messages() -> void:
 		refused = refused and NearbyCopy.open_message(key("a"), changed).is_empty()
 	check("a changed message is ignored, whichever byte it is", refused)
 	check("nonsense is ignored", NearbyCopy.open_message(key("a"), PackedByteArray()).is_empty() and NearbyCopy.open_message(key("a"), "x".repeat(64).to_utf8_buffer()).is_empty())
+	check("a cable without a router and large networks are asked all at once", NearbyCopy.places_nearby(["127.0.0.1", "8.8.8.8", "169.254.7.7"]) == ["169.254.255.255", "255.255.255.255"]
+		and NearbyCopy.places_nearby(["10.0.3.2", "192.168.1.7"]).slice(508) == ["10.0.3.255", "10.0.7.255", "10.0.15.255", "10.0.31.255", "10.0.63.255", "10.0.127.255", "10.0.255.255", "10.1.255.255", "10.3.255.255", "10.7.255.255", "10.15.255.255", "10.31.255.255", "10.63.255.255", "10.127.255.255", "10.255.255.255", "192.168.1.255", "192.168.3.255", "192.168.7.255", "192.168.15.255", "192.168.31.255", "192.168.63.255", "192.168.127.255", "192.168.255.255", "255.255.255.255"] and NearbyCopy.places_nearby(["127.0.0.1", "8.8.8.8"]).is_empty())
 	var nearby := NearbyCopy.addresses_nearby(["127.0.0.1", "8.8.8.8", "fe80::1", "169.254.1.1", "192.168.1.7", "192.168.1.9", "10.0.0.2"])
 	check("only private networks are searched, once each", nearby.size() == 508 and "192.168.1.1" in nearby and "10.0.0.254" in nearby and not "8.8.8.1" in nearby)
 

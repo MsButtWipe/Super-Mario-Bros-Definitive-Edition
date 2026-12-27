@@ -1,7 +1,7 @@
 class_name WifiGames
 extends Node
-## Lets the games that are hosted on a Wi-Fi network show up on the other devices there, without any code.
-## The device that looks asks every address of the network, because asking everyone at once isn't allowed on phones,
+## Lets the games that are hosted on a network, over Wi-Fi or a cable, show up on the other devices there, without any code.
+## The device that looks asks every address of the network, because asking everyone at once isn't allowed on all phones,
 ## and every host answers it: find {game}, here {game, id, name, port, n}. Nothing leaves the network.
 ## Browsers can't do that, so everyone also looks at a list on the internet (see WifiList) as far as there is a connection.
 
@@ -55,6 +55,7 @@ func look() -> void:
 	looking = true
 	if not only_list:
 		socket.bind(0, "127.0.0.1" if only_here() else "*")
+		socket.set_broadcast_enabled(not only_here())
 	open_list()
 	list.found.connect(found_on_list)
 
@@ -86,7 +87,7 @@ static func only_here() -> bool:
 	return OS.get_cmdline_user_args().has("--online-here")
 
 static func places_to_ask() -> Array[String]:
-	return ["127.0.0.1"] as Array[String] if only_here() else NearbyCopy.addresses_nearby(IP.get_local_addresses())
+	return ["127.0.0.1"] as Array[String] if only_here() else NearbyCopy.places_nearby(IP.get_local_addresses())
 
 func _process(delta: float) -> void:
 	if looking:

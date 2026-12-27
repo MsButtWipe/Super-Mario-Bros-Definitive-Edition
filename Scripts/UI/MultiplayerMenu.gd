@@ -1,14 +1,17 @@
 class_name MultiplayerMenu
 extends Control
-## Asks for Local, Wi-Fi or Online and how to play together, then who holds which keyboard side or controller.
+## What Play leads to: Solo, Local or Online. Local goes on with how many players there are, how to
+## play together, and who holds which keyboard side or controller.
 
 signal closed
 signal ready_to_play
+signal solo_chosen
+signal local_chosen
 signal online_chosen
-signal wifi_chosen
 
 const FONT := preload("res://Resources/ThemedResources/FontMain.tres")
 const PANEL := preload("res://Resources/UI/Panel.tres")
+const PlayerCountCard := preload("res://Scripts/UI/PlayerCountCard.gd")
 const DIM_COLOUR := Color("9c9c9c")
 const MODES := {
 	"MENU_MULTIPLAYER_TURNS": LocalMultiplayer.Mode.TURNS,
@@ -16,12 +19,24 @@ const MODES := {
 	"MENU_MULTIPLAYER_VS": LocalMultiplayer.Mode.VS,
 }
 
-const PLACES := ["MENU_MULTIPLAYER_LOCAL", "MENU_MULTIPLAYER_WIFI", "MENU_MULTIPLAYER_ONLINE"]
+const PLACES := ["MENU_MULTIPLAYER_SOLO", "MENU_MULTIPLAYER_LOCAL", "MENU_MULTIPLAYER_ONLINE"]
 const SPLIT := "DIFFI_SPLIT"
-const LOCAL := 0
-const WIFI := 1
+const SOLO := 0
+const LOCAL := 1
+const ONLINE := 2
+
+## The numbers of players to choose from.
+const COUNTS := [2, 3, 4]
+
+## What was chosen before is selected the next time.
+static var last_place := SOLO
+static var player_count := 2
+
+## Whether something else has to be picked between the number of players and how to play together, which then goes on with open_modes.
+var local_comes_later := false
 
 var choosing_place := false
+var choosing_count := false
 var joining := false
 var selected_index := 0
 var mode := LocalMultiplayer.Mode.TURNS
@@ -32,6 +47,7 @@ var title: Label
 var note: Label
 var list: VBoxContainer
 var rows: Array[Label] = []
+var cards: Array[PlayerCountCard] = []
 
 func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_STOP
@@ -72,10 +88,15 @@ func open() -> void:
 ## The same players as last time only have to press Start.
 func open_again() -> void:
 	show()
+	player_count = LocalMultiplayer.last_game.devices.size()
 	selected_index = MODES.values().find(LocalMultiplayer.last_game.mode)
 	show_joining()
 	devices.assign(LocalMultiplayer.last_game.devices)
 	refresh()
+
+func open_modes() -> void:
+	show()
+	show_modes()
 
 func close() -> void:
 	hide()
@@ -83,20 +104,33 @@ func close() -> void:
 
 func show_place() -> void:
 	choosing_place = true
+	choosing_count = false
 	joining = false
 	build(PLACES.size() + 1)
+	selected_index = last_place
+	refresh()
+
+func show_counts() -> void:
+	choosing_place = false
+	choosing_count = true
+	joining = false
+	build(COUNTS.size() + 1)
+	selected_index = maxi(0, COUNTS.find(player_count))
+	refresh()
 
 func show_modes() -> void:
 	choosing_place = false
+	choosing_count = false
 	joining = false
 	devices.clear()
 	build(MODES.size() + 2)
 
 func show_joining() -> void:
 	mode = MODES.values()[selected_index]
+	choosing_count = false
 	joining = true
 	devices.clear()
-	build(LocalMultiplayer.MAX_PLAYERS + 2)
+	build(player_count + 2)
 
 func build(row_count: int) -> void:
 	opened_on_frame = Engine.get_process_frames()
@@ -104,8 +138,11 @@ func build(row_count: int) -> void:
 		list.remove_child(child)
 		child.queue_free()
 	rows.clear()
-	selected_index = LocalMultiplayer.MAX_PLAYERS if joining else 0
-	for i in row_count:
+	cards.clear()
+	selected_index = player_count if joining else 0
+	if choosing_count:
+		build_cards()
+	for i in range(rows.size(), row_count):
 		var label := make_label(list)
 		label.mouse_filter = Control.MOUSE_FILTER_STOP
 		label.custom_minimum_size.y = 10
@@ -114,12 +151,27 @@ func build(row_count: int) -> void:
 		rows.append(label)
 	refresh()
 
+func build_cards() -> void:
+	var line := HBoxContainer.new()
+	line.alignment = BoxContainer.ALIGNMENT_CENTER
+	line.add_theme_constant_override("separation", 8)
+	list.add_child(line)
+	for i in COUNTS.size():
+		var label := make_label(self)
+		remove_child(label)
+		var card := PlayerCountCard.new(COUNTS[i], label)
+		card.mouse_entered.connect(hover_row.bind(i))
+		card.gui_input.connect(row_input.bind(i))
+		line.add_child(card)
+		cards.append(card)
+		rows.append(label)
+
 ## The entries above Back, except while joining.
 func entries() -> Array:
 	return PLACES if choosing_place else MODES.keys() + [SPLIT]
 
 func is_split_row(index: int) -> bool:
-	return not choosing_place and not joining and index == MODES.size()
+	return not choosing_place and not choosing_count and not joining and index == MODES.size()
 
 func change_split(direction: int) -> void:
 	Settings.file.gameplay.split_screen = wrapi(Settings.file.gameplay.split_screen + direction, 0, 3)
@@ -130,25 +182,31 @@ func change_split(direction: int) -> void:
 func can_select(index: int) -> bool:
 	if not joining:
 		return true
-	return index > LocalMultiplayer.MAX_PLAYERS or (index == LocalMultiplayer.MAX_PLAYERS and devices.size() > 1)
+	return index > player_count or (index == player_count and devices.size() == player_count)
 
 func refresh() -> void:
-	title.text = tr(MODES.keys()[MODES.values().find(mode)]) if joining else tr("MENU_MULTIPLAYER")
+	title.text = tr(MODES.keys()[MODES.values().find(mode)]) if joining else tr("MENU_PLAY_GAME" if choosing_place else "MENU_MULTIPLAYER_COUNT" if choosing_count else PLACES[LOCAL])
 	for i in rows.size():
 		var text := ""
 		if i == rows.size() - 1:
 			text = tr("MENU_ACCOUNT_BACK")
+		elif choosing_count:
+			text = str(COUNTS[i])
+			cards[i].choose(i == selected_index)
 		elif not joining:
 			text = tr(entries()[i])
 			if is_split_row(i):
 				text += ": " + tr("DIFFI_SPLIT_%d" % Settings.file.gameplay.split_screen)
-		elif i == LocalMultiplayer.MAX_PLAYERS:
+		elif i == player_count:
 			text = tr("MENU_MULTIPLAYER_START")
 		else:
 			text = "%s %d: %s" % [tr("MENU_MULTIPLAYER_PLAYER"), i + 1, device_name(devices[i]) if i < devices.size() else tr("MENU_MULTIPLAYER_JOIN")]
 		rows[i].text = ("►" if i == selected_index and can_select(i) else " ") + text
 		rows[i].modulate = Color.WHITE
-		if joining and i < LocalMultiplayer.MAX_PLAYERS:
+		if choosing_count and i < COUNTS.size():
+			rows[i].text = text
+			rows[i].modulate = Color.WHITE if i == selected_index else DIM_COLOUR
+		elif joining and i < player_count:
 			rows[i].modulate = LocalMultiplayer.COLOURS[i].lightened(0.4) if i < devices.size() else DIM_COLOUR
 		elif not can_select(i):
 			rows[i].modulate = DIM_COLOUR
@@ -156,10 +214,13 @@ func refresh() -> void:
 		note.text = tr("MENU_MULTIPLAYER_JOIN_NOTE").replace("{KEY}", second_jump_key())
 		if mode == LocalMultiplayer.Mode.TURNS:
 			note.text += " " + tr("MENU_MULTIPLAYER_SHARE_NOTE")
+	elif choosing_count:
+		note.text = ""
 	else:
 		note.text = tr(entries()[selected_index] + "_NOTE") if selected_index < entries().size() else ""
 		if is_split_row(selected_index):
 			note.text = tr("DESC_SPLIT_%d" % Settings.file.gameplay.split_screen)
+	note.visible = note.text != ""
 
 func second_jump_key() -> String:
 	return OS.get_keycode_string(LocalMultiplayer.KEY_SETS[LocalMultiplayer.second_key_set()]["jump"])
@@ -177,6 +238,8 @@ func _process(_delta: float) -> void:
 	if not visible or Engine.get_process_frames() <= opened_on_frame + 1:
 		return
 	var direction := int(Global.multibind_action_just_pressed("ui_down")) - int(Global.multibind_action_just_pressed("ui_up"))
+	if choosing_count and move_between_cards(direction):
+		return
 	if direction != 0:
 		var index := selected_index
 		for step in rows.size():
@@ -191,11 +254,23 @@ func _process(_delta: float) -> void:
 	elif Global.multibind_action_just_pressed("ui_accept") and not joining:
 		activate_row(selected_index)
 
+## The cards are next to each other, with Back below them.
+func move_between_cards(down: int) -> bool:
+	var sideways := int(Global.multibind_action_just_pressed("ui_right")) - int(Global.multibind_action_just_pressed("ui_left"))
+	var on_card := selected_index < COUNTS.size()
+	if sideways != 0:
+		select_row(wrapi(selected_index + sideways, 0, COUNTS.size()) if on_card else COUNTS.find(player_count))
+	elif down != 0:
+		select_row(COUNTS.size() if on_card else COUNTS.find(player_count))
+	return sideways != 0 or down != 0
+
 func go_back() -> void:
 	if choosing_place:
 		close()
-	elif not joining:
+	elif choosing_count:
 		show_place()
+	elif not joining:
+		show_counts()
 	elif devices.is_empty():
 		show_modes()
 	else:
@@ -231,11 +306,11 @@ func join(device: String) -> void:
 	if device in devices:
 		if selected_index == rows.size() - 1:
 			activate_row(selected_index)
-		elif devices.size() > 1:
+		elif devices.size() == player_count:
 			start()
 		elif mode == LocalMultiplayer.Mode.TURNS:
 			add_device(device)
-	elif devices.size() < LocalMultiplayer.MAX_PLAYERS:
+	elif devices.size() < player_count:
 		add_device(device)
 
 func add_device(device: String) -> void:
@@ -244,7 +319,7 @@ func add_device(device: String) -> void:
 	refresh()
 
 func start() -> void:
-	if devices.size() < 2:
+	if devices.size() != player_count:
 		return
 	LocalMultiplayer.start(mode, devices)
 	hide()
@@ -257,11 +332,19 @@ func activate_row(index: int) -> void:
 		else:
 			go_back()
 	elif choosing_place:
+		last_place = index
 		if index == LOCAL:
-			show_modes()
+			show_counts()
 		else:
 			hide()
-			(wifi_chosen if PLACES[index] == PLACES[WIFI] else online_chosen).emit()
+			(solo_chosen if index == SOLO else online_chosen).emit()
+	elif choosing_count:
+		player_count = COUNTS[index]
+		if local_comes_later:
+			hide()
+			local_chosen.emit()
+		else:
+			show_modes()
 	elif is_split_row(index):
 		change_split(1)
 	elif not joining:
@@ -273,6 +356,8 @@ func select_row(index: int) -> void:
 	if index == selected_index or not can_select(index):
 		return
 	selected_index = index
+	if choosing_count and index < COUNTS.size():
+		player_count = COUNTS[index]
 	if Settings.file.audio.extra_sfx == 1:
 		AudioManager.play_global_sfx("menu_move")
 	refresh()

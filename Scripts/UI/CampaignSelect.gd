@@ -17,6 +17,9 @@ var campaign_jsons := {}
 
 static var custom_pack := ""
 
+## Whether the level packs behind Custom Levels can be chosen too.
+var with_packs := true
+
 func _ready() -> void:
 	update()
 	Global.level_theme_changed.connect(update)
@@ -73,8 +76,8 @@ func get_level_packs() -> void:
 		%CampaignNames.add_child(title)
 
 func handle_visuals() -> void:
-	%Left.texture = campaign_icons[wrap(selected_index - 1, 0, campaign_icons.size())]
-	%Right.texture = campaign_icons[wrap(selected_index + 1, 0, campaign_icons.size())]
+	%Left.texture = campaign_icons[wrap(selected_index - 1, 0, choices())]
+	%Right.texture = campaign_icons[wrap(selected_index + 1, 0, choices())]
 	%Middle.texture = campaign_icons[selected_index]
 	%BarLabel.text = generate_text()
 	for i in %CampaignNames.get_child_count():
@@ -83,7 +86,7 @@ func handle_visuals() -> void:
 func generate_text() -> String:
 	var string := ""
 	string += "◄"
-	for i in campaign.size():
+	for i in choices():
 		if i == selected_index:
 			string += "┼"
 		else:
@@ -112,6 +115,11 @@ func get_starting_position() -> void:
 		selected_index = campaign.find(Global.current_custom_campaign)
 	else:
 		selected_index = campaign.find(Global.current_campaign)
+	if selected_index >= choices():
+		selected_index = 0
+
+func choices() -> int:
+	return campaign.size() if with_packs else mini(campaign.size(), 5)
 
 func handle_input() -> void:
 	if Global.multibind_action_just_pressed("ui_left"):
@@ -122,7 +130,7 @@ func handle_input() -> void:
 		selected_index += 1
 		if Settings.file.audio.extra_sfx == 1:
 			AudioManager.play_global_sfx("menu_move")
-	selected_index = wrap(selected_index, 0, campaign.size())
+	selected_index = wrap(selected_index, 0, choices())
 	Global.current_campaign = campaign[selected_index]
 	if Global.multibind_action_just_pressed("ui_accept"):
 		select()

@@ -102,6 +102,7 @@ static func use_settings() -> void:
 	var from := parse_settings(read_file(SETTINGS_FILE)) if choices().settings else {}
 	if from.is_empty():
 		return
+	var before: Dictionary = Settings.file.duplicate_deep()
 	for section in from:
 		if not section is String or not from[section] is Dictionary or not Settings.defaults.has(section):
 			continue
@@ -113,4 +114,5 @@ static func use_settings() -> void:
 			# A key can be one button or a list of them. Anything else keeps its kind.
 			if normal == null or typeof(value) == typeof(normal) or (section in ["keyboard", "controller"] and key != "deadzone"):
 				Settings.file[section][key] = value
-	Settings.use_new_values()
+	if Settings.file != before:
+		Settings.use_new_values()

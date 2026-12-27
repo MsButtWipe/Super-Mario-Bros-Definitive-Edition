@@ -245,13 +245,92 @@ func update_theme() -> void:
 	$ThemeGetter.update_resource()
 	ResourceSetterNew.clear_cache()
 	hold_interface()
-	level_theme_changed.emit()
+	waiting_looks.clear()
+	if hidden_ones_later:
+		change_visible_looks()
+	else:
+		level_theme_changed.emit()
+	release_interface()
+
+## While this is on, what belongs to a closed menu only changes with the theme bit by bit, or once it opens.
+## There are thousands of such pictures, and changing them all at once stopped the game for a while.
+var hidden_ones_later := false
+## For the id of each closed menu, what it still has to change.
+var waiting_looks := {}
+const LOOKS_TIME := 4000
+
+func change_visible_looks() -> void:
+	var known := {}
+	for connection in level_theme_changed.get_connections():
+		var change: Callable = connection.callable
+		var menu: Node = closed_menu_of(change.get_object() as Node, known)
+		if menu == null:
+			change.call()
+		else:
+			if not waiting_looks.has(menu.get_instance_id()):
+				waiting_looks[menu.get_instance_id()] = []
+			waiting_looks[menu.get_instance_id()].append(change)
+
+## The hidden thing around this one, or null when it can be seen.
+func closed_menu_of(node: Node, known: Dictionary) -> Node:
+	if node == null:
+		return null
+	if not known.has(node):
+		var above := node.get_parent()
+		var found: Node = null
+		# Something drawn only follows what it is drawn in.
+		if not node is CanvasItem or above is CanvasItem or above is CanvasLayer:
+			found = closed_menu_of(above, known)
+		if found == null and (node is CanvasItem or node is CanvasLayer) and not node.visible:
+			found = node
+		known[node] = found
+	return known[node]
+
+func change_waiting_looks() -> void:
+	var stop := Time.get_ticks_usec() + LOOKS_TIME
+	hold_interface()
+	for id: int in waiting_looks.keys():
+		var is_there := is_instance_id_valid(id)
+		var is_open: bool = is_there and instance_from_id(id).visible
+		var changes: Array = waiting_looks[id]
+		while is_there and not changes.is_empty() and (is_open or Time.get_ticks_usec() < stop):
+			var change: Callable = changes.pop_back()
+			if change.is_valid():
+				change.call()
+		if not is_there or changes.is_empty():
+			waiting_looks.erase(id)
 	release_interface()
 
 ## Each picture or font of the interface that changes makes every menu be laid out again.
 ## Holding it back while they change does that only once, at the end.
 var interface: Theme = null
 var interface_changed := false
+var interface_changes := {}
+## The size of each part when it was last laid out. With the same sizes, drawing again is enough.
+var interface_sizes := {}
+
+func size_of_part(part: Resource) -> Variant:
+	if part is Texture2D:
+		return part.get_size()
+	if part is StyleBox:
+		return [part.get_minimum_size(), part.get_offset()]
+	return null
+
+## Letters can always be of another size, so a changed font never counts as the same.
+func interface_kept_sizes() -> bool:
+	for part: Resource in interface_changes:
+		var size: Variant = size_of_part(part)
+		if size == null or interface_sizes[part] != size:
+			return false
+	return true
+
+func draw_again(node: Node) -> void:
+	if node is CanvasItem and not node.visible:
+		return # Things are drawn anyway when they appear.
+	if node is Control:
+		node.queue_redraw()
+	for child in node.get_children(true):
+		draw_again(child)
 
 func hold_interface() -> void:
 	if interface == null:
@@ -265,18 +344,27 @@ func hold_interface() -> void:
 			for font in interface.get_font_list(type):
 				parts.append(interface.get_font(font, type))
 		for part in parts:
-			if part != null and not part.changed.is_connected(interface_part_changed):
-				part.changed.connect(interface_part_changed)
+			if part != null and not interface_sizes.has(part):
+				part.changed.connect(interface_part_changed.bind(part))
+				interface_sizes[part] = size_of_part(part)
 	interface_changed = false
+	interface_changes.clear()
 	interface.set_block_signals(true)
 
-func interface_part_changed() -> void:
+func interface_part_changed(part: Resource) -> void:
 	interface_changed = true
+	interface_changes[part] = true
 
 func release_interface() -> void:
 	interface.set_block_signals(false)
-	if interface_changed:
-		interface.emit_changed()
+	if not interface_changed:
+		return
+	if interface_kept_sizes():
+		draw_again(get_tree().root)
+		return
+	for part: Resource in interface_sizes:
+		interface_sizes[part] = size_of_part(part)
+	interface.emit_changed()
 
 func setup_config_dirs() -> void:
 	var dirs = [
@@ -351,6 +439,8 @@ func check_for_rom() -> void:
 			OS.move_to_trash(ROM_ASSETS_PATH)
 
 func _process(delta: float) -> void:
+	if not waiting_looks.is_empty():
+		change_waiting_looks()
 	if multibind_action_just_pressed("debug_reload"):
 		ResourceSetter.cache.clear()
 		ResourceSetterNew.clear_cache()

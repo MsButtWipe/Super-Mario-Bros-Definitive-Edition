@@ -5,7 +5,7 @@ const MENUS := {
 	"AccountMenu": [["start", "login", "signup", "recover", "code", "account", "saves", "mods", "delete", "conflict", "offline"], "MENU_ACCOUNT_ERROR_"],
 	"ImportMenu": [["get", "give", "offer", "linking", "unlink", "find", "send"], "IMPORT_ERROR_"],
 	"ModifiersMenu": [["home", "POWERS", "PLAYER", "LEVEL", "PICTURE"], ""],
-	"OnlineMenu": [["start", "host", "join", "wifi"], "MENU_ONLINE_ERROR_"],
+	"OnlineMenu": [["ways", "start", "host", "join", "wifi"], "MENU_ONLINE_ERROR_"],
 	"UpdateMenu": [["home", "rom", "mac", "android", "restart"], "UPDATE_ERROR_"],
 }
 const SCREEN := Vector2(256, 240)
@@ -55,6 +55,20 @@ func _ready() -> void:
 					menu.refresh()
 					await measure(menu, "%s/%s/error" % [menu_name, page], too_big)
 			menu.queue_free()
+		var play := MultiplayerMenu.new()
+		layer.add_child(play)
+		play.set_process(false)
+		play.size = SCREEN
+		play.show()
+		play.player_count = 4
+		for page: String in ["show_place", "show_counts", "show_modes", "show_joining"]:
+			play.call(page)
+			for row in play.rows.size():
+				play.selected_index = row
+				play.refresh()
+				await measure(play, "MultiplayerMenu/%s/%d" % [page, row], too_big)
+			play.selected_index = 0
+		play.queue_free()
 		check("%s fits %s" % [language, too_big], too_big.is_empty())
 	var button := AccountButton.new()
 	layer.add_child(button)
