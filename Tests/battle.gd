@@ -468,6 +468,7 @@ func with_a_friend() -> void:
 	tell({"t": "b", "k": "out"})
 	check("the friend goes out because of me", await until(func(): return not Battle.slots[1].alive) and Battle.kos == 1 and Global.coins == coins + 40)
 	check("and hears that", await until(func(): return heard("out") != {} and heard("out").s == 1 and heard("out").p == 35 and heard("out").by == 0))
+	print("HEARD ", got.filter(func(message): return message.get("k") == "out"), " places ", range(Battle.PLACES).filter(func(i): return not Battle.slots[i].alive))
 	Battle.bot_wait = 0.0
 	Battle.quit()
 	await until(at_title, 15)
