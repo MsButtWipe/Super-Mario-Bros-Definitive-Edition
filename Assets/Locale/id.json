@@ -1440,5 +1440,11 @@
 	"PAUSE_PLAYERS": "Tambah/hapus pemain",
 	"PLAYERS_ADD_NOTE": "Tekan lompat di kontroler lain untuk menambah pemain. Di keyboard ini: {KEY}",
 	"PLAYERS_REMOVE_NOTE": "Pilih untuk menghapus pemain ini",
-	"PLAYERS_FULL_NOTE": "Sudah penuh. Pilih pemain untuk menghapusnya"
+	"PLAYERS_FULL_NOTE": "Sudah penuh. Pilih pemain untuk menghapusnya",
+	"CAMPAIGN_MARI0": "mari0",
+	"PORTAL_CHAMBERS": "Ruang uji",
+	"PORTAL_CHAMBER": "Ruang {NUMBER}",
+	"PORTAL_NOTE": "Super Mario Bros. dengan pistol portal dan simpanan sendiri",
+	"PORTAL_MORE_NOTE": "Selesaikan yang terakhir untuk membuka berikutnya. Atas mengambil kubus, bawah menaruhnya",
+	"PORTAL_CUBE_NOTE": "Atas mengambil kubus, bawah menaruhnya"
 }

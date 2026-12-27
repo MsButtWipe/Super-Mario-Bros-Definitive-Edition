@@ -211,7 +211,7 @@ func save_settings() -> void:
 		for key in file_to_save[section].keys():
 			cfg_file.set_value(section, key, file_to_save[section][key])
 	cfg_file.set_value("game", "seen_disclaimer", true)
-	cfg_file.set_value("game", "campaign", "SMB35" if Global.current_game_mode == Global.GameMode.BATTLE else Global.current_campaign)
+	cfg_file.set_value("game", "campaign", "SMB35" if Global.current_game_mode == Global.GameMode.BATTLE else file.game.campaign if Global.current_game_mode == Global.GameMode.RACE else Global.game_id())
 	cfg_file.save(SETTINGS_DIR)
 	saved.emit()
 

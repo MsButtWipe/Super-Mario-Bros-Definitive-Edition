@@ -18,6 +18,8 @@ static func is_allowed(option: String) -> bool:
 		and Global.current_game_mode in [Global.GameMode.NONE, Global.GameMode.CAMPAIGN, Global.GameMode.LEVEL_EDITOR, Global.GameMode.CUSTOM_LEVEL]
 
 static func has_portals() -> bool:
+	if Global.portal_game and not SpeedrunHandler.simulating_inputs and (Global.portal_chamber > 0 or Global.current_game_mode == Global.GameMode.CAMPAIGN):
+		return true
 	return is_allowed("portal_gun") and LocalMultiplayer.mode != LocalMultiplayer.Mode.VS
 
 ## Called at the start of each step of every player.

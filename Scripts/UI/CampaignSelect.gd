@@ -11,13 +11,14 @@ var active := false
 
 var old_campaign := ""
 
-@export var campaign := ["SMB1", "SMBLL", "SMBS", "SMBANN", "SMB35", "Custom"]
+@export var campaign := ["SMB1", "SMBLL", "SMBS", "SMBANN", "SMB35", "MARI0", "Custom"]
 
 var campaign_jsons := {}
 
-## Where Super Mario Bros. 35 and Custom Levels are in the list. The level packs follow.
+## Where Super Mario Bros. 35, mari0 and Custom Levels are in the list. The level packs follow.
 const BATTLE := 4
-const CUSTOM := 5
+const PORTALS := 5
+const CUSTOM := 6
 const ICONS := preload("res://Assets/Sprites/UI/CampaignIcons.png")
 const ICON_WIDTH := 68
 
@@ -37,11 +38,12 @@ func update() -> void:
 	for icon in campaign_icons:
 		if icon is AtlasTexture:
 			icon.atlas = ResourceSetter.get_resource(ICONS, null, false, false)
-	# Resource packs made for older versions have one picture less.
+	# Resource packs made for older versions have two pictures less.
 	var is_older: bool = campaign_icons[CUSTOM].atlas.get_width() < ICONS.get_width()
 	if is_older:
 		campaign_icons[BATTLE].atlas = ICONS
-	campaign_icons[CUSTOM].region.position.x = ICON_WIDTH * (CUSTOM - int(is_older))
+		campaign_icons[PORTALS].atlas = ICONS
+	campaign_icons[CUSTOM].region.position.x = ICON_WIDTH * (CUSTOM - 2 * int(is_older))
 
 func _process(_delta: float) -> void:
 	if active:
@@ -106,7 +108,7 @@ func generate_text() -> String:
 	return string
 
 func open() -> void:
-	old_campaign = Global.current_campaign
+	old_campaign = Global.game_id()
 	if Global.in_custom_campaign():
 		old_campaign = Global.current_custom_campaign
 	Global.current_game_mode = Global.GameMode.NONE
@@ -125,7 +127,7 @@ func get_starting_position() -> void:
 	elif Global.in_custom_campaign():
 		selected_index = campaign.find(Global.current_custom_campaign)
 	else:
-		selected_index = campaign.find(Global.current_campaign)
+		selected_index = campaign.find(Global.game_id())
 	if selected_index < 0 or selected_index >= choices() or not can_choose(selected_index):
 		selected_index = 0
 
@@ -149,12 +151,12 @@ func handle_input() -> void:
 		selected_index = next_to(selected_index, 1)
 		if Settings.file.audio.extra_sfx == 1:
 			AudioManager.play_global_sfx("menu_move")
-	Global.current_campaign = campaign[selected_index]
+	Global.set_game(campaign[selected_index])
 	if Global.multibind_action_just_pressed("ui_accept"):
 		select()
 	elif Global.multibind_action_just_pressed("ui_back"):
 		close()
-		Global.current_campaign = old_campaign
+		Global.set_game(old_campaign)
 		cancelled.emit()
 		return
 
@@ -167,18 +169,18 @@ func select() -> void:
 			Settings.file.visuals.resource_packs.remove_at(idx)
 		idx += 1
 	if selected_index == CUSTOM:
-		Global.current_campaign = "SMB1"
+		Global.set_game("SMB1")
 		Global.transition_to_scene("res://Scenes/Levels/CustomLevelMenu.tscn")
 		return
 	elif selected_index > CUSTOM:
 		Global.current_custom_campaign = campaign[selected_index]
 	active = false
-	Settings.file.game.campaign = Global.current_campaign
+	Settings.file.game.campaign = Global.game_id()
 	SaveManager.apply_save(SaveManager.load_save(campaign[selected_index]))
-	if not Global.current_campaign in ["SMBANN", "SMB35"] and Global.in_custom_campaign() == false:
+	if not Global.game_id() in ["SMBANN", "SMB35", "MARI0"] and Global.in_custom_campaign() == false:
 		SpeedrunHandler.load_best_times()
 	Settings.save_settings()
-	var changed := old_campaign != Global.current_campaign
+	var changed: bool = old_campaign != Global.game_id()
 	if changed:
 		Global.freeze_screen()
 		ResourceSetter.cache.clear()

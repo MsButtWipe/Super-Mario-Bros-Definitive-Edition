@@ -722,11 +722,11 @@ func is_waiting_in_lobby() -> bool:
 	return in_room() and Global.in_title_screen and not Global.transitioning_scene
 
 func level_path(campaign: String, world: int, level: int) -> String:
-	return "res://Scenes/Levels/%s/World%d/%d-%d.tscn" % [campaign, world, world, level]
+	return "res://Scenes/Levels/%s/World%d/%d-%d.tscn" % ["SMB1" if campaign == Global.PORTAL_GAME else campaign, world, world, level]
 
 ## Where the save that was just chosen on the title screen starts.
 func my_game() -> Dictionary:
-	return {"c": Global.current_campaign, "w": Global.world_num, "l": Global.level_num, "q": Global.second_quest,
+	return {"c": Global.game_id(), "w": Global.world_num, "l": Global.level_num, "q": Global.second_quest,
 		"n": Global.lives, "o": Global.coins, "s": Global.score}
 
 ## Only a game that this copy can play. It comes from someone else's.
@@ -856,7 +856,7 @@ func in_custom_level() -> bool:
 func level_key() -> String:
 	if in_custom_level():
 		return "%s|%s|%d" % [CUSTOM, hash_of_level(), Global.current_level.sublevel_id]
-	return Global.current_campaign + "|" + Global.current_level.scene_file_path
+	return Global.game_id() + "|" + Global.current_level.scene_file_path
 
 func my_player() -> Player:
 	for node in LocalMultiplayer.players_of(Global.current_level):

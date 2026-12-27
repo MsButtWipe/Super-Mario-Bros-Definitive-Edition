@@ -1440,5 +1440,11 @@
 	"PAUSE_PLAYERS": "Add/Remove Players",
 	"PLAYERS_ADD_NOTE": "Press jump on another controller to add a player. On this keyboard: {KEY}",
 	"PLAYERS_REMOVE_NOTE": "Choose to remove this player",
-	"PLAYERS_FULL_NOTE": "Everyone is in. Choose a player to remove them"
+	"PLAYERS_FULL_NOTE": "Everyone is in. Choose a player to remove them",
+	"CAMPAIGN_MARI0": "mari0",
+	"PORTAL_CHAMBERS": "Test chambers",
+	"PORTAL_CHAMBER": "Chamber {NUMBER}",
+	"PORTAL_NOTE": "Super Mario Bros. with a portal gun, with its own save",
+	"PORTAL_MORE_NOTE": "Finish the last one to open the next. Up picks up a cube, down puts it back",
+	"PORTAL_CUBE_NOTE": "Up picks up a cube, down puts it back"
 }

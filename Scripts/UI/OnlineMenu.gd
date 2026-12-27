@@ -154,7 +154,7 @@ func row_text(row: Dictionary) -> String:
 			# Those have no level where the save goes on.
 			return "%s: %s %d %s" % [tr(row.text), tr("MENU_SLOT_FILE"), SaveManager.current_slot, Global.current_campaign]
 		"MENU_ONLINE_SAVE":
-			return "%s: %s %d %s %d-%d" % [tr(row.text), tr("MENU_SLOT_FILE"), SaveManager.current_slot, Global.current_campaign, Global.world_num, Global.level_num]
+			return "%s: %s %d %s %d-%d" % [tr(row.text), tr("MENU_SLOT_FILE"), SaveManager.current_slot, Global.game_id(), Global.world_num, Global.level_num]
 		"MENU_ONLINE_PLAY":
 			if OnlinePlay.chosen_level.is_empty():
 				return super(row)

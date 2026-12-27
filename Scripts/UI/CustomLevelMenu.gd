@@ -71,7 +71,7 @@ static func start_over() -> void:
 	ResourceSetter.cache.clear()
 	ResourceSetterNew.clear_cache()
 	Global.clear_saved_values()
-	Global.current_campaign = "SMB1"
+	Global.set_game("SMB1")
 	Global.world_num = 1
 	Global.level_num = 1
 	Global.reset_values()

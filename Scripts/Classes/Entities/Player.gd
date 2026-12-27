@@ -1430,7 +1430,9 @@ func death_load() -> void:
 	}
 
 	# Determine which action to take
-	if death_actions.has(Global.current_game_mode):
+	if Global.portal_chamber > 0:
+		load("res://Scripts/Parts/PortalChamber.gd").open_chamber(Global.portal_chamber)
+	elif death_actions.has(Global.current_game_mode):
 		death_actions[Global.current_game_mode].call()
 	elif Global.lives <= 0 and not Modifiers.has_infinite_lives():
 		death_actions["game_over"].call()

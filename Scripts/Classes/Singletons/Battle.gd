@@ -241,7 +241,7 @@ func enter() -> void:
 	LocalMultiplayer.stop()
 	SpeedrunHandler.show_timer = false
 	Global.current_game_mode = Global.GameMode.BATTLE
-	Global.current_campaign = "SMB1"
+	Global.set_game("SMB1")
 	Global.second_quest = false
 	Global.clear_saved_values()
 	Global.reset_values()

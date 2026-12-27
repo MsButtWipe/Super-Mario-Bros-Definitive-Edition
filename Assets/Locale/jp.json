@@ -1440,5 +1440,11 @@
 	"PAUSE_PLAYERS": "プレイヤーのへんこう",
 	"PLAYERS_ADD_NOTE": "ほかのコントローラーでジャンプをおすとふえます。このキーボードでは {KEY}",
 	"PLAYERS_REMOVE_NOTE": "えらぶとこのプレイヤーがぬけます",
-	"PLAYERS_FULL_NOTE": "いっぱいです。えらぶとぬけます"
+	"PLAYERS_FULL_NOTE": "いっぱいです。えらぶとぬけます",
+	"CAMPAIGN_MARI0": "mari0",
+	"PORTAL_CHAMBERS": "テストルーム",
+	"PORTAL_CHAMBER": "ルーム {NUMBER}",
+	"PORTAL_NOTE": "ポータルガンであそぶスーパーマリオブラザーズ。セーブはべつです",
+	"PORTAL_MORE_NOTE": "さいごのルームをクリアするとつぎがひらきます。うえでキューブをもち、したでおきます",
+	"PORTAL_CUBE_NOTE": "うえでキューブをもち、したでおきます"
 }

@@ -187,7 +187,7 @@ var player_power_states := "00000000":
 
 var connected_players := 1
 
-const CAMPAIGNS := ["SMB1", "SMBLL", "SMBS", "SMBANN", "SMB35"]
+const CAMPAIGNS := ["SMB1", "SMBLL", "SMBS", "SMBANN", "SMB35", "MARI0"]
 
 var player_characters := [0, 1, 2, 3, 0, 1, 2, 3]:
 	set(value):
@@ -202,6 +202,21 @@ signal frame_rule
 var hard_mode := false
 
 var current_campaign := "SMB1"
+
+## mari0 is played in the levels of Super Mario Bros., so that is the campaign, but its save is its own.
+const PORTAL_GAME := "MARI0"
+var portal_game := false
+## Which of its test chambers this is, or 0.
+var portal_chamber := 0
+
+## Which game was chosen, as the saves call it.
+func game_id() -> String:
+	return PORTAL_GAME if portal_game and current_campaign == "SMB1" else current_campaign
+
+func set_game(id: String) -> void:
+	portal_game = id == PORTAL_GAME
+	portal_chamber = 0
+	current_campaign = "SMB1" if portal_game else id
 
 var death_load := false
 

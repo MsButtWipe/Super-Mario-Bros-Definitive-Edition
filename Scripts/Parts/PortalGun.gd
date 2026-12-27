@@ -8,6 +8,10 @@ const COLOURS := [
 	[Color("58d854"), Color("f878f8")],
 	[Color("f8d878"), Color("a4e4fc")],
 	[Color("f83800"), Color("fcfcfc")],
+	[Color("a83ce0"), Color("ffe060")],
+	[Color("00a8a8"), Color("ff8890")],
+	[Color("ff70b8"), Color("a0ff70")],
+	[Color("909090"), Color("ffc8a0")],
 ]
 ## Half the length of a portal, which is two blocks long.
 const HALF := 16.0
@@ -20,6 +24,7 @@ const TRAVELLERS := 8 | 16 | 32
 const LEAST_SPEED := 170.0
 const LEAST_WALK := 40.0
 const MOST_SPEED := 420.0
+const MOST_FLING := 720.0
 const SHOT_TIME := 0.12
 const AIM_TIME := 2.0
 const STICK := 0.4
@@ -37,6 +42,8 @@ var aim_time := 0.0
 ## The mouse only aims after it was moved, for whoever plays with just the keys.
 var mouse_time := 0.0
 var last_mouse := Vector2.INF
+## Where the player was highest since they last stood on something.
+var highest := Vector2.ZERO
 
 func _ready() -> void:
 	top_level = true
@@ -126,17 +133,29 @@ func shoot(index: int) -> void:
 	if not can_shoot():
 		return
 	next = 1 - index
-	Modifiers.used = true
+	# In mari0 it is part of the game.
+	if not Global.portal_game:
+		Modifiers.used = true
 	var from := middle()
 	var ray := PhysicsRayQueryParameters2D.create(from, from + aim * RANGE, SOLID, [player.get_rid()])
 	var hit := get_world_2d().direct_space_state.intersect_ray(ray)
 	shot = {"index": index, "from": from, "to": from + aim * RANGE if hit.is_empty() else hit.position, "time": SHOT_TIME}
 	var portal := {} if hit.is_empty() else fit(hit.position, hit.normal, portals[1 - index])
+	if is_instance_valid(Global.current_level) and Global.current_level.has_method("stop_shot"):
+		var stopped: Vector2 = Global.current_level.stop_shot(from, shot.to)
+		if stopped != Vector2.INF:
+			shot.to = stopped
+			portal = {}
 	if portal.is_empty():
 		AudioManager.play_sfx("bump", player.global_position)
 		return
 	portals[index] = portal
 	AudioManager.play_sfx("fireball", player.global_position)
+
+func forget_portals() -> void:
+	if not portals[0].is_empty() or not portals[1].is_empty():
+		portals.assign([{}, {}])
+		AudioManager.play_sfx("magic", player.global_position)
 
 ## The nearest place on that side of the wall where a whole portal has room, or {}.
 func fit(at: Vector2, normal: Vector2, other: Dictionary) -> Dictionary:
@@ -157,22 +176,26 @@ func fit(at: Vector2, normal: Vector2, other: Dictionary) -> Dictionary:
 func has_room(at: Vector2, normal: Vector2) -> bool:
 	var along := Vector2(absf(normal.y), absf(normal.x))
 	for step in range(-14, 15, 4):
-		if not is_wall(at + along * step - normal * 4) or is_wall(at + along * step + normal * 4):
+		if not is_wall(at + along * step - normal * 4) or is_wall(at + along * step + normal * 4, true):
 			return false
 	return true
 
 ## Lifts and other things that move are no place for a portal.
-func is_wall(point: Vector2) -> bool:
+func is_wall(point: Vector2, any := false) -> bool:
 	var query := PhysicsPointQueryParameters2D.new()
 	query.position = point
 	query.collision_mask = SOLID
 	return get_world_2d().direct_space_state.intersect_point(query).any(func(hit):
+		if hit.collider.is_in_group("NoPortals"):
+			return any
 		return hit.collider is TileMapLayer or hit.collider is Block or (hit.collider is StaticBody2D and not hit.collider is AnimatableBody2D))
 
 # --- Going through ---
 
 func _physics_process(delta: float) -> void:
 	update_aim()
+	if player.is_actually_on_floor() or not can_travel(player) or (player.global_position - highest).dot(player.gravity_vector) < 0:
+		highest = player.global_position
 	if can_shoot() and not SpeedrunHandler.simulating_inputs:
 		for index in 2:
 			if Global.player_action_just_pressed(["portal_blue", "portal_orange"][index], player.player_id):
@@ -252,6 +275,20 @@ func goes_in(body: CharacterBody2D, portal: Dictionary, delta: float) -> bool:
 	var down: Vector2 = body.gravity_vector if body is Player else Vector2.DOWN
 	return normal == -down or (body is Player and normal.x != 0 and body.input_direction == -int(normal.x))
 
+## The walls at the edges of the screen don't count, because the camera comes along.
+func is_free(body: CharacterBody2D, place: Transform2D) -> bool:
+	var walls := []
+	if body is Player:
+		walls = get_tree().get_nodes_in_group("Players").map(func(other): return other.get_node_or_null("CameraCenterJoint/RightWall")) \
+			+ get_tree().get_nodes_in_group("Players").map(func(other): return other.get_node_or_null("CameraCenterJoint/LeftWall"))
+		walls = walls.filter(func(wall): return wall != null)
+	for wall in walls:
+		body.add_collision_exception_with(wall)
+	var blocked := body.test_move(place, Vector2.ZERO)
+	for wall in walls:
+		body.remove_collision_exception_with(wall)
+	return not blocked
+
 func go_through(body: CharacterBody2D, from: Dictionary, to: Dictionary) -> void:
 	var area := size_of(body)
 	var normal: Vector2 = to.normal
@@ -268,12 +305,21 @@ func go_through(body: CharacterBody2D, from: Dictionary, to: Dictionary) -> void
 		at.y -= area.end.y if normal.y < 0 else area.position.y
 	var place := body.global_transform
 	place.origin = at
-	if body.test_move(place, Vector2.ZERO):
+	if not is_free(body, place):
 		return
-	speed = minf(maxf(speed, LEAST_WALK if normal.x != 0 else LEAST_SPEED if normal.y < 0 else 0.0), MOST_SPEED)
+	var most := MOST_SPEED
+	if body is Player and from.normal == -body.gravity_vector and body.has_node("PortalGun"):
+		# Falling only gets so fast, but the height still counts.
+		var fallen: float = (body.global_position - body.get_node("PortalGun").highest).dot(body.gravity_vector)
+		speed = maxf(speed, sqrt(2 * maxf(fallen, 0) * body.calculate_speed_param("FALL_GRAVITY") * Modifiers.gravity() * Engine.physics_ticks_per_second))
+		if normal == from.normal:
+			most = MOST_FLING
+	speed = minf(maxf(speed, LEAST_WALK if normal.x != 0 else LEAST_SPEED if normal.y < 0 else 0.0), most)
 	var along_wall: bool = from.normal.x != 0 and normal.x != 0
 	body.velocity = normal * speed + (Vector2(0, body.velocity.y) if along_wall else Vector2(body.velocity.x, 0) if from.normal.y != 0 and normal.y != 0 else Vector2.ZERO)
 	body.global_position = at
+	if body is Player and body.has_node("PortalGun"):
+		body.get_node("PortalGun").highest = at
 	body.reset_physics_interpolation()
 	arrived[body] = true
 	if normal.x != 0 and "direction" in body:

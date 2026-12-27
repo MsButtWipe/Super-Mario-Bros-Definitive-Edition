@@ -133,4 +133,9 @@ func campaign_summary(slot: int) -> String:
 	var battles: Variant = JSONParser.parse_to_dict(record_path).get("Battle") if FileAccess.file_exists(record_path) else null
 	if battles is Dictionary and int(battles.get("best", 0)) > 0:
 		parts.append("35:%d" % int(battles.best))
+	# mari0 only shows up once it was played.
+	var portal_path := SaveManager.save_path(Global.PORTAL_GAME, slot)
+	var portals: Dictionary = JSONParser.parse_to_dict(portal_path) if FileAccess.file_exists(portal_path) else {}
+	if portals.get("World", 1) * 4 + portals.get("Level", 1) > 5 or portals.has("Chamber"):
+		parts.append("M:%d-%d" % [portals.get("World", 1), portals.get("Level", 1)])
 	return " ".join(parts)

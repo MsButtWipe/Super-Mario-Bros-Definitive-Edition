@@ -1440,5 +1440,11 @@
 	"PAUSE_PLAYERS": "Dagdag/bawas manlalaro",
 	"PLAYERS_ADD_NOTE": "Pindutin ang talon sa ibang controller para magdagdag. Sa keyboard na ito: {KEY}",
 	"PLAYERS_REMOVE_NOTE": "Piliin para alisin ang manlalarong ito",
-	"PLAYERS_FULL_NOTE": "Puno na. Pumili ng manlalaro para alisin"
+	"PLAYERS_FULL_NOTE": "Puno na. Pumili ng manlalaro para alisin",
+	"CAMPAIGN_MARI0": "mari0",
+	"PORTAL_CHAMBERS": "Mga test chamber",
+	"PORTAL_CHAMBER": "Chamber {NUMBER}",
+	"PORTAL_NOTE": "Super Mario Bros. na may portal gun at sariling save",
+	"PORTAL_MORE_NOTE": "Tapusin ang huli para mabuksan ang susunod. Taas para buhatin ang cube, baba para ibaba",
+	"PORTAL_CUBE_NOTE": "Taas para buhatin ang cube, baba para ibaba"
 }

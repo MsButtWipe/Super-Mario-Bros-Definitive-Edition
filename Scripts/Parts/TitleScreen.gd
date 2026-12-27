@@ -23,6 +23,7 @@ var update_menu := UpdateMenu.new()
 var update_entry: Label = null
 var multiplayer_menu := MultiplayerMenu.new()
 var online_menu := OnlineMenu.new()
+var portal_menu: FormMenu = preload("res://Scripts/UI/PortalMenu.gd").new()
 var playing_online := false
 ## The save is being picked for several players on this device.
 var playing_local := false
@@ -41,7 +42,7 @@ func _enter_tree() -> void:
 	check_for_unlocked_achievements()
 	Global.debugged_in = false
 	var campaign_before: String = Global.current_campaign
-	Global.current_campaign = Settings.file.game.campaign
+	Global.set_game(Settings.file.game.campaign)
 	if (Global.current_campaign in Global.CAMPAIGNS) == false:
 		Global.current_campaign = "SMB1"
 	if Global.current_campaign != campaign_before:
@@ -50,7 +51,7 @@ func _enter_tree() -> void:
 	SaveManager.saves_progress = true
 	Global.in_title_screen = true
 	Global.current_game_mode = Global.GameMode.NONE
-	last_campaign = Global.current_campaign
+	last_campaign = Global.game_id()
 	title_first_load = false
 
 func _ready() -> void:
@@ -81,6 +82,7 @@ func _ready() -> void:
 	setup_multiplayer()
 	setup_battle()
 	setup_race()
+	setup_portals()
 	TouchMenuLayout.add_to_title(self)
 	if OnlinePlay.in_room():
 		OnlinePlay.back_in_lobby()
@@ -125,6 +127,29 @@ func setup_battle() -> void:
 	$Logo.add_child(battle_logo)
 	battle_logo.visible = Global.current_campaign == Battle.CAMPAIGN
 	Battle.menu.closed.connect(battle_closed)
+
+var portal_logo := Sprite2D.new()
+
+func setup_portals() -> void:
+	portal_logo.texture = preload("res://Assets/Sprites/UI/TitleMari0.png")
+	portal_logo.position = Vector2(52, -14)
+	$Logo.add_child(portal_logo)
+	portal_logo.visible = Global.portal_game
+	portal_menu.set_anchors_preset(Control.PRESET_FULL_RECT)
+	$CanvasLayer.add_child(portal_menu)
+	portal_menu.closed.connect(portals_closed)
+	portal_menu.story_chosen.connect(open_story_menu)
+
+func open_portals() -> void:
+	show_first_menu()
+	portal_menu.open()
+
+func portals_closed() -> void:
+	LocalMultiplayer.stop()
+	if playing_local:
+		multiplayer_menu.open_modes()
+	else:
+		%Options1.open()
 
 ## The fourth way to play, next to Story, Challenges and Marathon.
 func setup_race() -> void:
@@ -272,12 +297,12 @@ func join_online_game() -> void:
 	if game.c == OnlinePlay.CUSTOM:
 		CustomLevelMenu.play_shared(OnlinePlay.shared_level)
 		return
-	if Global.current_campaign != game.c:
+	if Global.game_id() != game.c:
 		forget_looks()
 	Settings.file.visuals.resource_packs.erase(Global.custom_pack)
 	Global.custom_pack = ""
 	Global.current_custom_campaign = ""
-	Global.current_campaign = game.c
+	Global.set_game(game.c)
 	Global.current_game_mode = Global.GameMode.DISCO if game.c == "SMBANN" else Global.GameMode.CAMPAIGN
 	Global.clear_saved_values()
 	Global.second_quest = game.q
@@ -293,6 +318,13 @@ func open_multiplayer_story() -> void:
 	if Global.current_campaign == "SMBANN":
 		open_disco_levels()
 		return
+	# The chambers are solved together, not against each other.
+	if Global.portal_game and LocalMultiplayer.mode == LocalMultiplayer.Mode.COOP:
+		open_portals()
+		return
+	open_story_menu()
+
+func open_story_menu() -> void:
 	%Options1.close()
 	%Options2.close()
 	get_highscore()
@@ -374,11 +406,12 @@ func slot_changed() -> void:
 
 ## What the pictures of this screen depend on.
 func look() -> Array:
-	return [Global.current_campaign, Global.world_num, Global.level_theme, Global.theme_time, Global.player_characters.duplicate(),
+	return [Global.game_id(), Global.world_num, Global.level_theme, Global.theme_time, Global.player_characters.duplicate(),
 		Settings.file.visuals.resource_packs.duplicate(), hash(ResourceSetterNew.pack_configs)]
 
 func update_title() -> void:
 	battle_logo.visible = Global.current_campaign == Battle.CAMPAIGN
+	portal_logo.visible = Global.portal_game
 	SaveManager.apply_save(SaveManager.load_save(Global.current_campaign))
 	level_id = Global.level_num - 1
 	world_id = Global.world_num
@@ -425,8 +458,8 @@ func campaign_selected() -> void:
 	picking_save = false
 	if not for_room:
 		$CanvasLayer/Options1.close()
-	if last_campaign != Global.current_campaign:
-		last_campaign = Global.current_campaign
+	if last_campaign != Global.game_id():
+		last_campaign = Global.game_id()
 		await update_title()
 	if for_room:
 		open_lobby()
@@ -441,6 +474,9 @@ func campaign_selected() -> void:
 	# It only has levels to choose from.
 	if Global.current_campaign == "SMBANN":
 		open_disco_levels()
+		return
+	if Global.portal_game:
+		open_portals()
 		return
 	$CanvasLayer/Options2.open()
 
@@ -660,6 +696,9 @@ func on_story_options_closed() -> void:
 	if playing_local:
 		show_first_menu()
 		multiplayer_menu.open_modes()
+		return
+	if Global.portal_game:
+		open_portals()
 		return
 	$CanvasLayer/Options2.open()
 

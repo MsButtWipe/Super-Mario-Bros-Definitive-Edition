@@ -235,12 +235,12 @@ func run() -> void:
 	pause.open()
 	await get_tree().create_timer(0.3).timeout
 	var texts: Array = pause.options.map(func(row: Label): return row.text)
-	check("the pause menu has both rows %s" % [texts], texts.size() == 6 and texts[3] == "PAUSE_CHARACTER" and texts[4] == tr("PAUSE_MODIFIERS"))
+	check("the pause menu has both rows %s" % [texts], texts.size() == 7 and texts[3] == "PAUSE_CHARACTER" and texts[4] == "PAUSE_PLAYERS" and texts[5] == tr("PAUSE_MODIFIERS"))
 	var quits := [false]
 	for connection in pause.option_4_selected.get_connections():
 		pause.option_4_selected.disconnect(connection.callable)
 	pause.option_4_selected.connect(func(): quits[0] = true)
-	pause.selected_index = 5
+	pause.selected_index = 6
 	pause.option_selected()
 	check("the last row still leaves the level", quits[0])
 	pause.selected_index = 3
@@ -261,7 +261,7 @@ func run() -> void:
 	Global.player_characters[0] = 0
 	p.change_character()
 	check("and back to Mario", p.character == "Mario" and p.CLASSIC_PARAMETERS == mario)
-	pause.selected_index = 4
+	pause.selected_index = 5
 	pause.option_selected()
 	await get_tree().create_timer(0.3).timeout
 	var menu: ModifiersMenu = pause.modifiers_menu
@@ -290,7 +290,7 @@ func run() -> void:
 	check("back in the pause menu", pause.active)
 	save_as("SMB1", "1" + "0".repeat(51), false)
 	pause.update_extras()
-	check("no modifiers row while locked", pause.options.size() == 5 and not pause.modifiers_row.visible)
+	check("no modifiers row while locked", pause.options.size() == 6 and not pause.modifiers_row.visible)
 	pause.close()
 
 func tap(action: String) -> void:

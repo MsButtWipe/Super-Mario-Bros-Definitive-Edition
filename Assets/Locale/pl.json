@@ -1440,5 +1440,11 @@
 	"PAUSE_PLAYERS": "Dodaj/usuń graczy",
 	"PLAYERS_ADD_NOTE": "Naciśnij skok na innym padzie, aby dodać gracza. Na tej klawiaturze: {KEY}",
 	"PLAYERS_REMOVE_NOTE": "Wybierz, aby usunąć tego gracza",
-	"PLAYERS_FULL_NOTE": "Komplet. Wybierz gracza, aby go usunąć"
+	"PLAYERS_FULL_NOTE": "Komplet. Wybierz gracza, aby go usunąć",
+	"CAMPAIGN_MARI0": "mari0",
+	"PORTAL_CHAMBERS": "Komory testowe",
+	"PORTAL_CHAMBER": "Komora {NUMBER}",
+	"PORTAL_NOTE": "Super Mario Bros. z działkiem portalowym i własnym zapisem",
+	"PORTAL_MORE_NOTE": "Ukończ ostatnią, aby otworzyć następną. Góra podnosi kostkę, dół ją odkłada",
+	"PORTAL_CUBE_NOTE": "Góra podnosi kostkę, dół ją odkłada"
 }

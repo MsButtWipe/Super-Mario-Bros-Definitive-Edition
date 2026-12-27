@@ -209,6 +209,21 @@ func run() -> void:
 						await pause.open()
 						if parts[1] == "players":
 							pause.open_players()
+				"mari0":
+					# mari0:menu opens the menu of mari0, mari0:select the choice of games there, mari0:3 a test chamber
+					Settings.file.game.campaign = "MARI0"
+					Global.set_game("MARI0")
+					match parts[1]:
+						"menu": get_tree().current_scene.open_portals()
+						"list": get_tree().current_scene.portal_menu.go_to("chambers")
+						"select": get_tree().current_scene.get_node("%CampaignSelect").open()
+						_: preload("res://Scripts/Parts/PortalChamber.gd").open_chamber(int(parts[1]))
+				"portal":
+					# portal:0,100,-20 opens the first portal towards that place in the level
+					var spot := parts[1].split_floats(",")
+					var portal_gun: Node2D = get_tree().get_first_node_in_group("Players").get_node("PortalGun")
+					portal_gun.aim = (Vector2(spot[1], spot[2]) - portal_gun.middle()).normalized()
+					portal_gun.shoot(int(spot[0]))
 				"goal":
 					for node in get_tree().root.find_children("EndFlagpole", "", true, false):
 						Race.my_player().global_position = node.global_position + Vector2(-20, -40)

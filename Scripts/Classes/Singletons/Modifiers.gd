@@ -35,7 +35,7 @@ const JUMPS := [1.0, 0.75, 1.25, 1.6]
 const GRAVITIES := [1.0, 0.6, 1.5]
 const AIR_JUMPS := [0, 1, 2, 1 << 30]
 const COINS := [1, 2, 5, 10]
-const WORLDS := {"SMB1": 8, "SMBLL": 13, "SMBS": 8, "SMBANN": 8, "SMB35": 8}
+const WORLDS := {"SMB1": 8, "SMBLL": 13, "SMBS": 8, "SMBANN": 8, "SMB35": 8, "MARI0": 8}
 const TICKS := 60
 ## LocalMultiplayer.Mode.VS
 const RACE := 3
@@ -90,13 +90,13 @@ func can_use() -> bool:
 	match Global.current_game_mode:
 		Global.GameMode.CAMPAIGN:
 			if not Global.in_custom_campaign():
-				return Global.CAMPAIGNS.has(Global.current_campaign) and is_finished(Global.current_campaign)
+				return Global.CAMPAIGNS.has(Global.game_id()) and is_finished(Global.game_id())
 		Global.GameMode.CUSTOM_LEVEL: pass
 		_: return false
 	return Global.CAMPAIGNS.any(is_finished)
 
 func look_for_finished_game() -> void:
-	var campaign: String = Global.current_campaign
+	var campaign: String = Global.game_id()
 	if not Global.CAMPAIGNS.has(campaign) or Global.in_custom_campaign():
 		return
 	var before: bool = finished_games.get(campaign, true)

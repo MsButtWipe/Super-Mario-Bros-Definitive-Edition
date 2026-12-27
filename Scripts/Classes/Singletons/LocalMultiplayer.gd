@@ -371,7 +371,7 @@ func players_of(level: Node) -> Array[Player]:
 
 ## Custom levels and All Night Nippon don't count lives.
 func has_endless_lives() -> bool:
-	return Modifiers.has_infinite_lives() or Global.current_game_mode in [Global.GameMode.CUSTOM_LEVEL, Global.GameMode.DISCO, Global.GameMode.RACE]
+	return Global.portal_chamber > 0 or Modifiers.has_infinite_lives() or Global.current_game_mode in [Global.GameMode.CUSTOM_LEVEL, Global.GameMode.DISCO, Global.GameMode.RACE]
 
 func living_players() -> Array[Player]:
 	var found: Array[Player] = []

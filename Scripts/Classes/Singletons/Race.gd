@@ -337,7 +337,7 @@ func enter() -> void:
 	changed.emit()
 
 func choose_level() -> void:
-	Global.current_campaign = level.get_slice("/", 0)
+	Global.set_game(level.get_slice("/", 0))
 	var place := level.get_file().trim_prefix("Boo")
 	Global.world_num = int(place.get_slice("-", 0))
 	Global.level_num = int(place.get_slice("-", 1))

@@ -87,6 +87,7 @@ Only for games with lives.
 - **Computer** (Easy, Normal, Hard, default Normal, saved as `game/battle_level` 0-2) is only in the menu of Super Mario Bros. 35 and says how well the computer players do. **Previews** (Off, One player, Everyone, default One player, saved as `game/battle_previews` 0-2) is there as well.
 - The menu of a race has its own choices: **Level** (Host picks, Vote between 4, Everyone picks, default Host picks, saved as `game/race_choice` 0-2), the level itself (`game/race_level`), **Computer players** (0-7, default 7, `game/race_bots`) and **Computer** (Easy, Normal, Hard, default Normal, `game/race_strength` 0-2).
 - **Join in a level** is for games with several players on one device: pressing Jump on a controller or keyboard side that nobody uses adds that player next to the others, as co-op.
+- **Add/Remove Players** in the pause menu does the same without the setting, for up to 8 players, and also lets everyone but the first player leave. It is not there online, while taking turns, or in modes with their own rules.
 
 The rest depends on the game.
 

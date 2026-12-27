@@ -117,7 +117,7 @@ func slot_is_empty(slot: int) -> bool:
 				# LevelsVisited is skipped, because a fresh save can start with either of two values.
 				if not key in ["LevelsVisited", "Modified"] and save.get(key, SAVE_TEMPLATE[key]) != SAVE_TEMPLATE[key]:
 					return false
-			if save.has("Battle"):
+			if save.has("Battle") or save.has("Chamber"):
 				return false
 			if str(save.get("Ranks", "")).replace("Z", "") != "":
 				return false
@@ -172,8 +172,12 @@ func write_save_to_file(json: Dictionary, path: String) -> void:
 	JSONParser.save_to_file(json, path)
 	progress_saved.emit()
 
+## mari0 goes through the levels of Super Mario Bros. with a save of its own.
+func save_of(campaign: String) -> String:
+	return Global.game_id() if campaign == Global.current_campaign else campaign
+
 func load_save(campaign := "SMB1") -> Dictionary:
-	var path := save_path(campaign)
+	var path := save_path(save_of(campaign))
 	if FileAccess.file_exists(path) == false:
 		JSONParser.save_to_file(SAVE_TEMPLATE, path)
 	current_file = JSONParser.parse_to_dict(path)
@@ -192,7 +196,7 @@ func write_save(campaign: String = Global.current_campaign, force := false) -> v
 	var save_json = {}
 	if Global.in_custom_campaign():
 		campaign = Global.current_custom_campaign
-	var path = save_path(campaign)
+	var path = save_path(save_of(campaign))
 	if FileAccess.file_exists(path):
 		save_json = JSONParser.parse_to_dict(path)
 	else:
@@ -274,7 +278,7 @@ func clear_save() -> void:
 	visited_levels[0][0] = "1"
 	var save = SAVE_TEMPLATE.duplicate(true)
 	apply_save(save)
-	DirAccess.remove_absolute(save_path(Global.current_campaign))
+	DirAccess.remove_absolute(save_path(Global.game_id()))
 	write_save(Global.current_campaign)
 
 func clear_array(arr := []) -> void:

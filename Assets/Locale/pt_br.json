@@ -1440,5 +1440,11 @@
 	"PAUSE_PLAYERS": "Adicionar/tirar jogadores",
 	"PLAYERS_ADD_NOTE": "Aperte pular em outro controle para adicionar um jogador. Neste teclado: {KEY}",
 	"PLAYERS_REMOVE_NOTE": "Escolha para tirar este jogador",
-	"PLAYERS_FULL_NOTE": "Está cheio. Escolha um jogador para tirar"
+	"PLAYERS_FULL_NOTE": "Está cheio. Escolha um jogador para tirar",
+	"CAMPAIGN_MARI0": "mari0",
+	"PORTAL_CHAMBERS": "Câmaras de teste",
+	"PORTAL_CHAMBER": "Câmara {NUMBER}",
+	"PORTAL_NOTE": "Super Mario Bros. com uma arma de portais e um jogo salvo próprio",
+	"PORTAL_MORE_NOTE": "Termine a última para abrir a próxima. Cima pega um cubo, baixo o solta",
+	"PORTAL_CUBE_NOTE": "Cima pega um cubo, baixo o solta"
 }

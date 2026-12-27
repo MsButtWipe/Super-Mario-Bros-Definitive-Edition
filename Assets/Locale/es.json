@@ -1440,5 +1440,11 @@
 	"PAUSE_PLAYERS": "Añadir/quitar jugadores",
 	"PLAYERS_ADD_NOTE": "Pulsa saltar en otro mando para añadir un jugador. En este teclado: {KEY}",
 	"PLAYERS_REMOVE_NOTE": "Elige para quitar a este jugador",
-	"PLAYERS_FULL_NOTE": "No cabe nadie más. Elige a un jugador para quitarlo"
+	"PLAYERS_FULL_NOTE": "No cabe nadie más. Elige a un jugador para quitarlo",
+	"CAMPAIGN_MARI0": "mari0",
+	"PORTAL_CHAMBERS": "Cámaras de prueba",
+	"PORTAL_CHAMBER": "Cámara {NUMBER}",
+	"PORTAL_NOTE": "Super Mario Bros. con una pistola de portales y su propia partida",
+	"PORTAL_MORE_NOTE": "Termina la última para abrir la siguiente. Arriba coge un cubo, abajo lo deja",
+	"PORTAL_CUBE_NOTE": "Arriba coge un cubo, abajo lo deja"
 }

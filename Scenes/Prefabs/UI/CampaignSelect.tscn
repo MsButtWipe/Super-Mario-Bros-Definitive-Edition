@@ -27,9 +27,13 @@ region = Rect2(204, 0, 68, 68)
 atlas = ExtResource("3_6ft85")
 region = Rect2(272, 0, 68, 68)
 
-[sub_resource type="AtlasTexture" id="AtlasTexture_q8lhv"]
+[sub_resource type="AtlasTexture" id="AtlasTexture_mari0"]
 atlas = ExtResource("3_6ft85")
 region = Rect2(340, 0, 68, 68)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_q8lhv"]
+atlas = ExtResource("3_6ft85")
+region = Rect2(408, 0, 68, 68)
 
 [sub_resource type="StyleBoxLine" id="StyleBoxLine_0j631"]
 color = Color(1, 1, 1, 1)
@@ -44,8 +48,8 @@ anchors_preset = 0
 offset_right = 256.0
 offset_bottom = 128.0
 script = ExtResource("1_ngr5x")
-campaign_icons = Array[Texture]([SubResource("AtlasTexture_6ft85"), SubResource("AtlasTexture_uaivh"), SubResource("AtlasTexture_l766q"), SubResource("AtlasTexture_n66kg"), SubResource("AtlasTexture_smb35"), SubResource("AtlasTexture_q8lhv")])
-campaign = ["SMB1", "SMBLL", "SMBS", "SMBANN", "SMB35", "SMB1"]
+campaign_icons = Array[Texture]([SubResource("AtlasTexture_6ft85"), SubResource("AtlasTexture_uaivh"), SubResource("AtlasTexture_l766q"), SubResource("AtlasTexture_n66kg"), SubResource("AtlasTexture_smb35"), SubResource("AtlasTexture_mari0"), SubResource("AtlasTexture_q8lhv")])
+campaign = ["SMB1", "SMBLL", "SMBS", "SMBANN", "SMB35", "MARI0", "SMB1"]
 
 [node name="PanelContainer" type="PanelContainer" parent="." unique_id=1199319149]
 layout_mode = 1
@@ -158,6 +162,19 @@ vertical_alignment = 1
 autowrap_mode = 2
 uppercase = true
 
+[node name="MARI0" type="Label" parent="PanelContainer/MarginContainer/VBoxContainer/CampaignNames" unique_id=350350352]
+visible = false
+custom_minimum_size = Vector2(190, 32)
+layout_mode = 2
+size_flags_horizontal = 5
+size_flags_vertical = 0
+theme_override_colors/font_shadow_color = Color(0.19, 0.59, 1, 1)
+text = "CAMPAIGN_MARI0"
+horizontal_alignment = 1
+vertical_alignment = 1
+autowrap_mode = 2
+uppercase = true
+
 [node name="Custom" type="Label" parent="PanelContainer/MarginContainer/VBoxContainer/CampaignNames" unique_id=329132360]
 unique_name_in_owner = true
 visible = false
@@ -232,7 +249,7 @@ vertical_alignment = 2
 
 [node name="LabelFontChanger" type="Node" parent="." unique_id=1006714801 node_paths=PackedStringArray("labels")]
 script = ExtResource("6_1wxv0")
-labels = [NodePath("../PanelContainer/MarginContainer/VBoxContainer/CampaignNames/SMB1"), NodePath("../PanelContainer/MarginContainer/VBoxContainer/SelectWorld"), NodePath("../PanelContainer/MarginContainer/VBoxContainer/CampaignNames/SMBLL"), NodePath("../PanelContainer/MarginContainer/VBoxContainer/CampaignNames/SMB35"), NodePath("../PanelContainer/MarginContainer/VBoxContainer/CampaignNames/SMBS"), NodePath("../PanelContainer/MarginContainer/VBoxContainer/CampaignNames/SMBANN"), NodePath("../PanelContainer/MarginContainer/VBoxContainer/CampaignNames/Custom"), NodePath("../PanelContainer/MarginContainer/VBoxContainer/BarLabel")]
+labels = [NodePath("../PanelContainer/MarginContainer/VBoxContainer/CampaignNames/SMB1"), NodePath("../PanelContainer/MarginContainer/VBoxContainer/SelectWorld"), NodePath("../PanelContainer/MarginContainer/VBoxContainer/CampaignNames/SMBLL"), NodePath("../PanelContainer/MarginContainer/VBoxContainer/CampaignNames/SMB35"), NodePath("../PanelContainer/MarginContainer/VBoxContainer/CampaignNames/MARI0"), NodePath("../PanelContainer/MarginContainer/VBoxContainer/CampaignNames/SMBS"), NodePath("../PanelContainer/MarginContainer/VBoxContainer/CampaignNames/SMBANN"), NodePath("../PanelContainer/MarginContainer/VBoxContainer/CampaignNames/Custom"), NodePath("../PanelContainer/MarginContainer/VBoxContainer/BarLabel")]
 metadata/_custom_type_script = "uid://co6tjg3w6qpd8"
 
 [node name="ResourceGetter" type="Node" parent="." unique_id=284612298]
