@@ -15,7 +15,7 @@ var characters: Array[PlayerSprite] = []
 var number: Label
 
 func _init(count: int, label: Label) -> void:
-	custom_minimum_size = Vector2(maxf(48, count * STEP + 12), 62)
+	custom_minimum_size = Vector2(maxf(48, count * STEP + 12), 68)
 	mouse_filter = Control.MOUSE_FILTER_STOP
 	light.texture = LIGHT
 	light.expand_mode = TextureRect.EXPAND_IGNORE_SIZE

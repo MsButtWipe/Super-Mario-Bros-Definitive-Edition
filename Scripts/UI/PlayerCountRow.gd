@@ -21,7 +21,7 @@ var arrows: Array[Label] = []
 var drag_from := INF
 
 func _init(width: float) -> void:
-	custom_minimum_size = Vector2(width, 62)
+	custom_minimum_size = Vector2(width, 68)
 	window.clip_contents = true
 	window.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	window.position.x = ARROW_WIDTH
