@@ -172,6 +172,7 @@ var file := {
 	},
 	"visuals":
 	{
+		"subtitle": 1,
 		"parallax_style": 2,
 		"resource_packs": [Global.ROM_PACK_NAME],
 		"modern_hud": 0,

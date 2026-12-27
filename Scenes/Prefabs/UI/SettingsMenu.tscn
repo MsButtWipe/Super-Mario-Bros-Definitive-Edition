@@ -402,7 +402,7 @@ size_flags_vertical = 3
 theme_override_constants/separation = -4
 script = ExtResource("4_avtty")
 category_name = "SETTINGS_VISUALS"
-options = [NodePath("ScrollContainer/VBoxContainer/ParallaxStyle"), NodePath("ScrollContainer/VBoxContainer/BGParticles"), NodePath("ScrollContainer/VBoxContainer/HUDStyle"), NodePath("ScrollContainer/VBoxContainer/RainbowEffect"), NodePath("ScrollContainer/VBoxContainer/TransformationEffect"), NodePath("ScrollContainer/VBoxContainer/TextShadows"), NodePath("ScrollContainer/VBoxContainer/BridgeDestructionAnimation"), NodePath("ScrollContainer/VBoxContainer/VisibleTimers"), NodePath("ScrollContainer/VBoxContainer/TransitionAnimation"), NodePath("ScrollContainer/VBoxContainer/ColourfulPipes"), NodePath("ScrollContainer/VBoxContainer/FirebarStyle"), NodePath("ScrollContainer/VBoxContainer/ExtraParticles")]
+options = [NodePath("ScrollContainer/VBoxContainer/SubTitle"), NodePath("ScrollContainer/VBoxContainer/ParallaxStyle"), NodePath("ScrollContainer/VBoxContainer/BGParticles"), NodePath("ScrollContainer/VBoxContainer/HUDStyle"), NodePath("ScrollContainer/VBoxContainer/RainbowEffect"), NodePath("ScrollContainer/VBoxContainer/TransformationEffect"), NodePath("ScrollContainer/VBoxContainer/TextShadows"), NodePath("ScrollContainer/VBoxContainer/BridgeDestructionAnimation"), NodePath("ScrollContainer/VBoxContainer/VisibleTimers"), NodePath("ScrollContainer/VBoxContainer/TransitionAnimation"), NodePath("ScrollContainer/VBoxContainer/ColourfulPipes"), NodePath("ScrollContainer/VBoxContainer/FirebarStyle"), NodePath("ScrollContainer/VBoxContainer/ExtraParticles")]
 scroll_container = NodePath("ScrollContainer")
 
 [node name="Control" type="Control" parent="PanelContainer/MarginContainer/VBoxContainer/Visuals" unique_id=935709450]
@@ -419,6 +419,13 @@ layout_mode = 2
 size_flags_horizontal = 3
 size_flags_vertical = 3
 theme_override_constants/separation = -4
+
+[node name="SubTitle" parent="PanelContainer/MarginContainer/VBoxContainer/Visuals/ScrollContainer/VBoxContainer" unique_id=1206120101 groups=["Options"] instance=ExtResource("3_dl6kk")]
+layout_mode = 2
+option_key = "subtitle"
+title = "VISUAL_SUBTITLE"
+values = ["SETTING_OFF", "SETTING_ON"]
+settings_category = "visuals"
 
 [node name="ParallaxStyle" parent="PanelContainer/MarginContainer/VBoxContainer/Visuals/ScrollContainer/VBoxContainer" unique_id=1438341136 groups=["Options"] instance=ExtResource("3_dl6kk")]
 layout_mode = 2
@@ -1275,6 +1282,7 @@ uppercase = true
 [connection signal="value_changed" from="PanelContainer/MarginContainer/VBoxContainer/Visuals/ScrollContainer/VBoxContainer/HUDStyle" to="PanelContainer/MarginContainer/VBoxContainer/Visuals/VisualsSetter" method="hud_style_changed"]
 [connection signal="value_changed" from="PanelContainer/MarginContainer/VBoxContainer/Visuals/ScrollContainer/VBoxContainer/RainbowEffect" to="PanelContainer/MarginContainer/VBoxContainer/Visuals/VisualsSetter" method="rainbow_style_changed"]
 [connection signal="value_changed" from="PanelContainer/MarginContainer/VBoxContainer/Visuals/ScrollContainer/VBoxContainer/TransformationEffect" to="PanelContainer/MarginContainer/VBoxContainer/Visuals/VisualsSetter" method="transform_style_changed"]
+[connection signal="value_changed" from="PanelContainer/MarginContainer/VBoxContainer/Visuals/ScrollContainer/VBoxContainer/SubTitle" to="PanelContainer/MarginContainer/VBoxContainer/Visuals/VisualsSetter" method="subtitle_changed"]
 [connection signal="value_changed" from="PanelContainer/MarginContainer/VBoxContainer/Visuals/ScrollContainer/VBoxContainer/TextShadows" to="PanelContainer/MarginContainer/VBoxContainer/Visuals/VisualsSetter" method="text_shadows_changed"]
 [connection signal="value_changed" from="PanelContainer/MarginContainer/VBoxContainer/Visuals/ScrollContainer/VBoxContainer/BridgeDestructionAnimation" to="PanelContainer/MarginContainer/VBoxContainer/Visuals/VisualsSetter" method="bridge_changed"]
 [connection signal="value_changed" from="PanelContainer/MarginContainer/VBoxContainer/Visuals/ScrollContainer/VBoxContainer/VisibleTimers" to="PanelContainer/MarginContainer/VBoxContainer/Visuals/VisualsSetter" method="visible_timers_changed"]

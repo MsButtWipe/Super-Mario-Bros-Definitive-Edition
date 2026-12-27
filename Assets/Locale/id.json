@@ -1475,5 +1475,6 @@
 	"PROFILE_RESTART_NOTE": "Profil ini punya mod berkode lain. Mod itu dimuat saat game dimulai ulang.",
 	"PROFILE_RESTART_BY_HAND": "Tutup game lalu buka lagi untuk memakai profil ini.",
 	"MENU_ACCOUNT_PROFILE_NOTE": "Satu akun untuk semua game Definitive Edition. Kemajuan profil ini disimpan online.",
-	"MENU_RANKED": "Level Peringkat"
+	"MENU_RANKED": "Level Peringkat",
+	"VISUAL_SUBTITLE": "Subjudul Definitive Edition"
 }

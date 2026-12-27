@@ -658,8 +658,14 @@ func play_bgm() -> void:
 		if not $BGM.is_playing():
 			$BGM.play()
 
+## Without the "Definitive" sign, the other one hangs where the middle of both was: half of the lower sign's 40 pixels further down.
+func show_subtitle(shown: bool) -> void:
+	$Logo/Logo2.visible = shown
+	$Logo.position.y = -120.0 if shown else -100.0
+
 func _process(_delta: float) -> void:
 	Global.can_time_tick = false
+	show_subtitle(Settings.file.visuals.subtitle != 0)
 	# A mod that finished in the background only shows up in the lists after loading this screen again.
 	if GameBanana.needs_reload and GameBanana.busy_mod == 0 and %Options1.active and not Global.transitioning_scene:
 		GameBanana.needs_reload = false

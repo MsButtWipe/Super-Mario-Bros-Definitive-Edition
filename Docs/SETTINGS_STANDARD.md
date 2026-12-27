@@ -61,7 +61,10 @@ Leave out a section that would be empty.
 
 | Name | Choices | Default | Saved as |
 |---|---|---|---|
+| Definitive Edition Sub-Title | Off, On | On | `visuals/subtitle` 0-1 |
 | Text Shadows | Off, On | On | `visuals/text_shadows` 0-1 |
+
+- **Definitive Edition Sub-Title** is at the very top. Off hides the "Definitive" sign below the logo of the title screen, and the logo moves to the middle of the free space.
 
 The rest of this section depends on the game.
 

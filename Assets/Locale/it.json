@@ -1475,5 +1475,6 @@
 	"PROFILE_RESTART_NOTE": "Questo profilo ha altre mod con codice. Si caricano al riavvio del gioco.",
 	"PROFILE_RESTART_BY_HAND": "Chiudi il gioco e riaprilo per usare questo profilo.",
 	"MENU_ACCOUNT_PROFILE_NOTE": "Un account per tutti i giochi Definitive Edition. Conserva online i progressi di questo profilo.",
-	"MENU_RANKED": "Livelli a Gradi"
+	"MENU_RANKED": "Livelli a Gradi",
+	"VISUAL_SUBTITLE": "Sottotitolo \"Definitive Edition\""
 }

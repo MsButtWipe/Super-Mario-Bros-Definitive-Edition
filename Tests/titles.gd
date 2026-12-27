@@ -16,6 +16,7 @@ func run(part: String) -> void:
 	title = scene()
 	if part == "40":
 		await everything_fits()
+		await sign_below_logo()
 	elif part == "41":
 		await where_they_lead()
 		await story_of_the_night()
@@ -82,6 +83,22 @@ func everything_fits() -> void:
 			if out != "":
 				get_viewport().get_texture().get_image().save_png("%s/%s_%s.png" % [out, id, menu.name])
 			menu.close()
+
+## The setting at the top of Visuals hides the sign in every game, without a restart.
+func sign_below_logo() -> void:
+	var settings: Control = title.find_children("*", "", true, false).filter(func(node): return node is Control and node.get_script() != null and node.get_script().resource_path.ends_with("/SettingsMenu.gd"))[0]
+	var row: Control = settings.find_child("SubTitle", true, false)
+	check("it is the first one in Visuals", settings.find_child("Visuals", true, false) != null and row.get_index() == 0 and row.get_parent().owner == settings)
+	var shown: Array = []
+	for id: String in GAMES:
+		await choose_game(id)
+		for value: int in [0, 1]:
+			row.value_changed.emit(value)
+			await wait(0.1)
+			if title.get_node("Logo/Logo2").visible == (value == 1) and title.get_node("Logo").visible and title.get_node("Logo").position.y == [-100.0, -120.0][value] and Settings.file.visuals.subtitle == value:
+				shown.append(id)
+	check("it hides and shows the sign and centers the logo in all games %s" % [shown], shown.size() == GAMES.size() * 2)
+	check("on at first", Settings.defaults.visuals.subtitle == 1)
 
 func where_they_lead() -> void:
 	# Only what is asked here. Nothing is deleted.

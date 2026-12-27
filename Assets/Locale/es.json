@@ -1475,5 +1475,6 @@
 	"PROFILE_RESTART_NOTE": "Este perfil tiene otros mods con código. Se cargan al reiniciar el juego.",
 	"PROFILE_RESTART_BY_HAND": "Cierra el juego y ábrelo otra vez para usar este perfil.",
 	"MENU_ACCOUNT_PROFILE_NOTE": "Una cuenta para todos los juegos Definitive Edition. Guarda en línea el progreso de este perfil.",
-	"MENU_RANKED": "Niveles con Rango"
+	"MENU_RANKED": "Niveles con Rango",
+	"VISUAL_SUBTITLE": "Subtítulo \"Definitive Edition\""
 }

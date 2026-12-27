@@ -1,5 +1,9 @@
 extends Node
 
+## The sign with "Definitive" below the logo of the title screen, which looks at this itself.
+func subtitle_changed(new_value := 0) -> void:
+	Settings.file.visuals.subtitle = new_value
+
 func parallax_style_changed(new_value := 0) -> void:
 	Settings.file.visuals.parallax_style = new_value
 
@@ -59,6 +63,7 @@ func extra_particles(new_value := 0) -> void:
 
 func set_value(value_name := "", value = null) -> void:
 	{
+		"subtitle": subtitle_changed,
 		"parallax_style": parallax_style_changed,
 		"extra_bgs": extra_bgs_changed,
 		"liquid_style": liquid_style_changed,

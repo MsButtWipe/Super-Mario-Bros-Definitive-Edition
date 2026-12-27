@@ -1475,5 +1475,6 @@
 	"PROFILE_RESTART_NOTE": "May ibang mods na may code ang profile na ito. Maglo-load sila kapag nag-restart ang laro.",
 	"PROFILE_RESTART_BY_HAND": "Isara ang laro at buksan ulit para magamit ang profile na ito.",
 	"MENU_ACCOUNT_PROFILE_NOTE": "Isang account para sa lahat ng Definitive Edition na laro. Itinatago nito online ang progreso ng profile na ito.",
-	"MENU_RANKED": "Mga Antas na May Ranggo"
+	"MENU_RANKED": "Mga Antas na May Ranggo",
+	"VISUAL_SUBTITLE": "Subtitle na Definitive Edition"
 }
