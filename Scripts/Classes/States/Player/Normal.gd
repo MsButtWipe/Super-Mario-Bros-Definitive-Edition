@@ -136,6 +136,12 @@ func ground_acceleration(delta: float) -> void:
 	if ((Global.player_action_pressed("run", player.player_id) or run_buffer > 0) and walk_speed_requirement) and (not player.in_water and player.flight_meter <= 0) and player.can_run:
 		target_move_speed = player.physics_params("RUN_SPEED")
 		target_accel = player.physics_params("GROUND_RUN_ACCEL")
+	if Global.portal_chamber > 0:
+		# Orange gel
+		var fast: Vector2 = Global.current_level.speed_on_ground(player)
+		if fast != Vector2.ZERO:
+			target_move_speed = fast.x
+			target_accel = fast.y
 	if Player.pipe_cutscene:
 		target_move_speed = player.physics_params("PIPE_CUTSCENE_MOVE_SPEED", player.COSMETIC_PARAMETERS)
 	if player.input_direction != player.velocity_direction:
@@ -242,6 +248,8 @@ func air_acceleration(delta: float) -> void:
 			target_accel = player.physics_params("AIR_BACKWARDS_ACCEL")
 		elif use_run_accel:
 			target_accel = player.physics_params("AIR_RUN_ACCEL")
+	if Global.portal_chamber > 0 and player.velocity.x * player.input_direction > target_speed:
+		return # Nothing slows a throw down.
 	player.velocity.x = move_toward(player.velocity.x, target_speed * player.input_direction, (target_accel / delta) * delta)
 
 func handle_swimming(delta: float) -> void:

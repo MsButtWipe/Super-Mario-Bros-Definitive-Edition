@@ -1445,6 +1445,5 @@
 	"PORTAL_CHAMBERS": "Salles de test",
 	"PORTAL_CHAMBER": "Salle {NUMBER}",
 	"PORTAL_NOTE": "Super Mario Bros. avec un pistolet à portails et sa propre sauvegarde",
-	"PORTAL_MORE_NOTE": "Termine la dernière pour ouvrir la suivante. Haut prend un cube, bas le pose",
 	"PORTAL_CUBE_NOTE": "Haut prend un cube, bas le pose"
 }

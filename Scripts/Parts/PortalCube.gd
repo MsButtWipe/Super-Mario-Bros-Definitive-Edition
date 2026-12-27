@@ -1,20 +1,24 @@
 extends CharacterBody2D
-## A cube in a test chamber. Up picks it up and Down puts it back. It goes through portals and holds buttons down.
+## A cube in a level of mari0. Up picks it up and Down puts it back. It goes through portals and holds buttons down.
 
-const SIZE := 14.0
+signal lost
+
+const PICTURE := preload("res://Assets/Sprites/Mari0/box.png")
+const SIZE := 12.0
 const REACH := 24.0
-const GRAVITY := 900.0
-const MOST_FALL := 420.0
+const GRAVITY := 1500.0
+const MOST_FALL := 1600.0
+const PUSHED := 60.0
 
-var start := Vector2.ZERO
+## The parts that hear about it when the cube is lost.
+var outs := []
 var held_by: Player = null
 
 func _ready() -> void:
 	# Players stand on it, and portals carry it like an item. Shots go past it.
 	collision_layer = 1 | 8
-	collision_mask = 2 | 4
+	collision_mask = 2 | 4 | (1 << 15)
 	z_index = 5
-	start = position
 	add_to_group("PortalCubes")
 	var shape := CollisionShape2D.new()
 	shape.shape = RectangleShape2D.new()
@@ -22,12 +26,12 @@ func _ready() -> void:
 	shape.position.y = -SIZE / 2
 	add_child(shape)
 
-func start_over() -> void:
+## In a grill or a pit. Its dispenser brings a new one.
+func lose() -> void:
 	let_go()
-	global_position = start
-	velocity = Vector2.ZERO
-	reset_physics_interpolation()
+	queue_free()
 	AudioManager.play_sfx("magic", global_position)
+	lost.emit()
 
 func _physics_process(delta: float) -> void:
 	if held_by != null:
@@ -46,7 +50,11 @@ func _physics_process(delta: float) -> void:
 			return
 	velocity.y = minf(velocity.y + GRAVITY * delta, MOST_FALL)
 	if is_on_floor():
-		velocity.x = move_toward(velocity.x, 0, 600 * delta)
+		velocity.x = move_toward(velocity.x, 0, 320 * delta)
+		for player in near_players():
+			var gap: Vector2 = global_position - player.global_position
+			if player.input_direction != 0 and signf(gap.x) == player.input_direction and absf(gap.x) < 13 and absf(gap.y) < 10:
+				velocity.x = PUSHED * player.input_direction
 	move_and_slide()
 
 func _process(_delta: float) -> void:
@@ -74,16 +82,7 @@ func put_down() -> void:
 	reset_physics_interpolation()
 
 func _draw() -> void:
-	draw_rect(Rect2(-7, -14, 14, 14), Color("30343c"))
-	draw_rect(Rect2(-6, -13, 12, 12), Color("b8c0cc"))
-	draw_rect(Rect2(-4, -11, 8, 8), Color("7c8694"))
-	for corner in [Vector2(-6, -13), Vector2(3, -13), Vector2(-6, -4), Vector2(3, -4)]:
-		draw_rect(Rect2(corner, Vector2(3, 3)), Color("eef2f8"))
-	# A heart
-	for spot in [Vector2(-3, -9), Vector2(1, -9)]:
-		draw_rect(Rect2(spot, Vector2(2, 2)), Color("ff70b0"))
-	draw_rect(Rect2(-3, -8, 6, 2), Color("ff70b0"))
-	draw_rect(Rect2(-1, -6, 2, 1), Color("ff70b0"))
+	draw_texture_rect_region(PICTURE, Rect2(-6, -12, 12, 12), Rect2(0, 0, 12, 12))
 	if held_by == null and not near_players().is_empty():
 		var top := -22 - (Time.get_ticks_msec() / 300) % 2
 		for i in 3:

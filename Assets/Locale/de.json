@@ -1445,6 +1445,5 @@
 	"PORTAL_CHAMBERS": "Testkammern",
 	"PORTAL_CHAMBER": "Kammer {NUMBER}",
 	"PORTAL_NOTE": "Super Mario Bros. mit einer Portalkanone und eigenem Spielstand",
-	"PORTAL_MORE_NOTE": "Schließe die letzte ab, um die nächste zu öffnen. Oben hebt einen Würfel auf, unten legt ihn ab",
 	"PORTAL_CUBE_NOTE": "Oben hebt einen Würfel auf, unten legt ihn ab"
 }

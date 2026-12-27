@@ -1445,6 +1445,5 @@
 	"PORTAL_CHAMBERS": "Test chambers",
 	"PORTAL_CHAMBER": "Chamber {NUMBER}",
 	"PORTAL_NOTE": "Super Mario Bros. with a portal gun, with its own save",
-	"PORTAL_MORE_NOTE": "Finish the last one to open the next. Up picks up a cube, down puts it back",
 	"PORTAL_CUBE_NOTE": "Up picks up a cube, down puts it back"
 }

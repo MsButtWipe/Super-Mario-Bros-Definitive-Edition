@@ -9,7 +9,7 @@ A fan-made edition of [Super Mario Bros. Remastered](https://github.com/JHDev200
 - Three save slots, and optional accounts that sync each one, with your achievements and your list of mods
 - Your import on your other devices, through your own Google Drive or the same Wi-Fi/LAN
 - A recreation of Super Mario Bros. 35 as its own game: 35 players, the last one standing wins. Alone, or with others over a code or Wi-Fi/LAN, and the computer plays for everyone who is missing, with small previews of the others
-- Mario with a portal gun, as its own game: the eight worlds with the gun always on and a save of their own, and eight test chambers with cubes, buttons and doors. It is inspired by the fan game Mari0 by Stabyourself, and the chambers are made for this edition
+- Mario with a portal gun, as its own game: the eight worlds with the gun always on and a save of their own, and the nine portal levels of the original with their cubes, lasers, light bridges, gels and faith plates. The levels, the logo and the portals come from [mari0](https://github.com/Stabyourself/mari0) by Maurice Guégan (Stabyourself), under the MIT License
 - Races through any level of the four games, You VS. Boo included: up to 8 players and computer players, with the level picked by the host, by a vote, or by everyone
 - Solo, Local and Online right behind Play
 - Local multiplayer for up to 8 players: taking turns, co-op and VS, in Custom Levels and All Night Nippon too, with a shared screen or a split one

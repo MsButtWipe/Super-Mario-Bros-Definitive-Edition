@@ -3,6 +3,8 @@ extends Node2D
 ## comes out of the other just as fast, and that includes enemies, shells and items.
 ## The mouse, the right stick or the direction being held aims, and a tap on the screen opens a portal right there.
 
+const PORTAL := preload("res://Assets/Sprites/Mari0/portal.png")
+const GLOW := preload("res://Assets/Sprites/Mari0/portalglow.png")
 const COLOURS := [
 	[Color("3cbcfc"), Color("fca044")],
 	[Color("58d854"), Color("f878f8")],
@@ -25,6 +27,8 @@ const LEAST_SPEED := 170.0
 const LEAST_WALK := 40.0
 const MOST_SPEED := 420.0
 const MOST_FLING := 720.0
+## In the levels of mari0 falling never stops getting faster.
+const MOST_IN_CHAMBER := 1600.0
 const SHOT_TIME := 0.12
 const AIM_TIME := 2.0
 const STICK := 0.4
@@ -138,9 +142,11 @@ func shoot(index: int) -> void:
 		Modifiers.used = true
 	var from := middle()
 	var ray := PhysicsRayQueryParameters2D.create(from, from + aim * RANGE, SOLID, [player.get_rid()])
+	if Global.portal_chamber > 0:
+		ray.to = from + aim * 4000
 	var hit := get_world_2d().direct_space_state.intersect_ray(ray)
-	shot = {"index": index, "from": from, "to": from + aim * RANGE if hit.is_empty() else hit.position, "time": SHOT_TIME}
-	var portal := {} if hit.is_empty() else fit(hit.position, hit.normal, portals[1 - index])
+	shot = {"index": index, "from": from, "to": ray.to if hit.is_empty() else hit.position, "time": SHOT_TIME}
+	var portal := {} if hit.is_empty() else fit(hit.position, hit.normal, portals[1 - index], portals[index])
 	if is_instance_valid(Global.current_level) and Global.current_level.has_method("stop_shot"):
 		var stopped: Vector2 = Global.current_level.stop_shot(from, shot.to)
 		if stopped != Vector2.INF:
@@ -158,10 +164,12 @@ func forget_portals() -> void:
 		AudioManager.play_sfx("magic", player.global_position)
 
 ## The nearest place on that side of the wall where a whole portal has room, or {}.
-func fit(at: Vector2, normal: Vector2, other: Dictionary) -> Dictionary:
+func fit(at: Vector2, normal: Vector2, other: Dictionary, old := {}) -> Dictionary:
 	var side := normal.round()
 	if side.length() != 1 or side.dot(normal) < 0.99:
 		return {}
+	if Global.portal_chamber > 0:
+		return Global.current_level.fit_portal(at, side, old)
 	var along := Vector2(absf(side.y), absf(side.x))
 	# Walls lie on whole pixels, and portals on half blocks.
 	at = (at * (Vector2.ONE - along)).round() + (at * along / 8).round() * 8
@@ -174,6 +182,8 @@ func fit(at: Vector2, normal: Vector2, other: Dictionary) -> Dictionary:
 	return {}
 
 func has_room(at: Vector2, normal: Vector2) -> bool:
+	if Global.portal_chamber > 0:
+		return Global.current_level.holds_portal({"at": at, "normal": normal})
 	var along := Vector2(absf(normal.y), absf(normal.x))
 	for step in range(-14, 15, 4):
 		if not is_wall(at + along * step - normal * 4) or is_wall(at + along * step + normal * 4, true):
@@ -308,12 +318,14 @@ func go_through(body: CharacterBody2D, from: Dictionary, to: Dictionary) -> void
 	if not is_free(body, place):
 		return
 	var most := MOST_SPEED
-	if body is Player and from.normal == -body.gravity_vector and body.has_node("PortalGun"):
+	if body is Player and Global.portal_chamber == 0 and from.normal == -body.gravity_vector and body.has_node("PortalGun"):
 		# Falling only gets so fast, but the height still counts.
 		var fallen: float = (body.global_position - body.get_node("PortalGun").highest).dot(body.gravity_vector)
 		speed = maxf(speed, sqrt(2 * maxf(fallen, 0) * body.calculate_speed_param("FALL_GRAVITY") * Modifiers.gravity() * Engine.physics_ticks_per_second))
 		if normal == from.normal:
 			most = MOST_FLING
+	if Global.portal_chamber > 0:
+		most = MOST_IN_CHAMBER
 	speed = minf(maxf(speed, LEAST_WALK if normal.x != 0 else LEAST_SPEED if normal.y < 0 else 0.0), most)
 	var along_wall: bool = from.normal.x != 0 and normal.x != 0
 	body.velocity = normal * speed + (Vector2(0, body.velocity.y) if along_wall else Vector2(body.velocity.x, 0) if from.normal.y != 0 and normal.y != 0 else Vector2.ZERO)
@@ -358,16 +370,11 @@ func draw_dots(from: Vector2, to: Vector2, gap: float, dot_colour: Color) -> voi
 	for step in int(from.distance_to(to) / gap) + 1:
 		draw_rect(Rect2((from.move_toward(to, step * gap)).round() - Vector2.ONE, Vector2(2, 2)), dot_colour)
 
-## A long oval on the wall, made of whole pixels, with light that runs along it.
+## The portal of mari0, on the wall and with a glow while both are open.
 func draw_portal(portal: Dictionary, light: Color) -> void:
-	var normal: Vector2 = portal.normal
-	var along := Vector2(absf(normal.y), absf(normal.x))
-	var time := Time.get_ticks_msec() / 60
-	for step in range(-16, 16, 2):
-		var end := absi(step + 1) > 13
-		for depth in (1 if end else 3):
-			var at: Vector2 = portal.at + along * step + normal * (depth * 2 - 2 if normal.x + normal.y > 0 else depth * 2)
-			var corner := at if normal.x + normal.y > 0 else at - normal.abs() * 2 + Vector2.ZERO
-			var bright: bool = posmod(step / 2 + time, 8) < 2
-			var shade := Color.BLACK if depth == 0 and not end else light.lightened(0.6) if bright else light if depth < 2 else Color(light, 0.5)
-			draw_rect(Rect2(corner.round(), Vector2(2, 2)), shade)
+	var step := (Time.get_ticks_msec() / 80) % 6 + 1
+	draw_set_transform(portal.at, portal.normal.angle() + PI / 2)
+	if not portals[0].is_empty() and not portals[1].is_empty():
+		draw_texture_rect(GLOW, Rect2(-16, -15, 32, 16), false, Color(1, 1, 1, (80 - absi(step - 3) * 10) / 255.0))
+	draw_texture_rect_region(PORTAL, Rect2(-16, -3, 32, 4), Rect2(0, step * 4, 32, 4), light)
+	draw_set_transform(Vector2.ZERO)

@@ -132,7 +132,7 @@ var portal_logo := Sprite2D.new()
 
 func setup_portals() -> void:
 	portal_logo.texture = preload("res://Assets/Sprites/UI/TitleMari0.png")
-	portal_logo.position = Vector2(52, -14)
+	portal_logo.position = Vector2(-1, 0)
 	$Logo.add_child(portal_logo)
 	portal_logo.visible = Global.portal_game
 	portal_menu.set_anchors_preset(Control.PRESET_FULL_RECT)

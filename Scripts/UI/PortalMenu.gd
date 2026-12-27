@@ -15,20 +15,19 @@ func build_page() -> void:
 		add_row("PORTAL_CHAMBERS", go_to.bind("chambers"))
 	else:
 		title.text = tr("PORTAL_CHAMBERS").to_upper()
-		for number in PortalChamber.best():
+		for number in PortalChamber.count():
 			add_row(str(number + 1), enter.bind(number + 1))
-		selected_index = rows.size() - 1
+		selected_index = PortalChamber.best() - 1
 	add_row("MENU_ACCOUNT_BACK", step_back)
 	list.add_theme_constant_override("separation", 5 if rows.size() < 7 else 1)
 
 func row_text(row: Dictionary) -> String:
-	return tr("PORTAL_CHAMBER").replace("{NUMBER}", row.text) if row.text.is_valid_int() else super(row)
+	return tr("PORTAL_CHAMBER").replace("{NUMBER}", PortalChamber.name_of(int(row.text))) if row.text.is_valid_int() else super(row)
 
 func page_note() -> String:
 	if page == "home":
 		return tr("PORTAL_NOTE")
-	var left: int = PortalChamber.count() - PortalChamber.best()
-	return tr("PORTAL_MORE_NOTE") if left > 0 else tr("PORTAL_CUBE_NOTE")
+	return tr("PORTAL_CUBE_NOTE")
 
 func choose_story() -> void:
 	hide()

@@ -160,7 +160,7 @@ func menus() -> void:
 	check("the title screen knows the game", at_title() and Global.current_campaign == "SMB35" and scene().battle_logo.visible)
 	var select: Node = scene().get_node("%CampaignSelect")
 	check("it has its own place", select.campaign.find("SMB35") == 4 and select.campaign_icons.size() == select.campaign.size() and select.campaign_icons[4].region.position.x == 272 and select.campaign_icons[select.PORTALS].region.position.x == 340 and select.campaign_icons[select.CUSTOM].region.position.x == 408)
-	check("and its own name", select.get_node("%CampaignNames").get_child(4).text == "CAMPAIGN_SMB35" and select.get_node("%CampaignNames").get_child(5) == select.get_node("%Custom"))
+	check("and its own name", select.get_node("%CampaignNames").get_child(4).text == "CAMPAIGN_SMB35" and select.get_node("%CampaignNames").get_child(5).text == "CAMPAIGN_MARI0" and select.get_node("%CampaignNames").get_child(6) == select.get_node("%Custom"))
 	select.with_packs = false
 	check("which is skipped for several players on one device", select.next_to(3, 1) == 5 and select.next_to(5, -1) == 3)
 	select.with_packs = true

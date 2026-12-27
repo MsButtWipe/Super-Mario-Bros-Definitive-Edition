@@ -63,7 +63,7 @@ func handle_main_hud() -> void:
 		world_num = " "
 	%LevelNum.text = world_num + "-" + str(Global.level_num)
 	if Global.portal_chamber > 0:
-		%LevelNum.text = "T-" + str(Global.portal_chamber)
+		%LevelNum.text = load("res://Scripts/Parts/PortalChamber.gd").name_of(Global.portal_chamber)
 	%Crown.visible = Global.second_quest
 	%Time.text = " " + str(Global.time).pad_zeros(3)
 	if (Settings.file.difficulty.time_limit == 0 or Global.inf_time) and not in_battle:

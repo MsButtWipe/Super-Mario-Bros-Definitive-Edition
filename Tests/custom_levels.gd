@@ -20,7 +20,11 @@ func _ready() -> void:
 		if arg.begins_with("--part="):
 			part = arg.trim_prefix("--part=")
 			PORT += int(part)
-	var home := HOME + part
+	# Tests that build on this one run side by side with it, so each has a folder of its own.
+	var home := HOME + "_" + get_script().resource_path.get_file().get_basename() + part
+	for arg in OS.get_cmdline_user_args():
+		if arg.begins_with("--home="):
+			home += arg.trim_prefix("--home=")
 	SaveManager.delete_folder(home)
 	DirAccess.make_dir_recursive_absolute(home.path_join("custom_levels"))
 	Global.config_path = home

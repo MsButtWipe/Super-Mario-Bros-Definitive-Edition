@@ -1445,6 +1445,5 @@
 	"PORTAL_CHAMBERS": "Cámaras de prueba",
 	"PORTAL_CHAMBER": "Cámara {NUMBER}",
 	"PORTAL_NOTE": "Super Mario Bros. con una pistola de portales y su propia partida",
-	"PORTAL_MORE_NOTE": "Termina la última para abrir la siguiente. Arriba coge un cubo, abajo lo deja",
 	"PORTAL_CUBE_NOTE": "Arriba coge un cubo, abajo lo deja"
 }
