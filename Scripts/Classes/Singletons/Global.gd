@@ -66,7 +66,7 @@ var ROM_POINTER_PATH = shared_path.path_join("rom_pointer.smb")
 var ROM_PATH = shared_path.path_join("baserom.nes")
 var ROM_ASSETS_PATH = shared_path.path_join("resource_packs/BaseAssets")
 const ROM_PACK_NAME := "BaseAssets"
-const ROM_ASSETS_VERSION := 9
+const ROM_ASSETS_VERSION := 10
 
 var server_version := -1
 var current_version := -1

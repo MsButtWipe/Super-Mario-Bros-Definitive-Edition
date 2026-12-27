@@ -4,7 +4,8 @@ extends RefCounted
 
 ## Controls that the original game has no use for, with the key and the controller buttons they start with.
 const CONTROLS := {
-	"spin_jump": [KEY_C, [JOY_BUTTON_RIGHT_SHOULDER, JOY_BUTTON_LEFT_SHOULDER]],
+	"spin_jump": [KEY_C, [JOY_BUTTON_RIGHT_SHOULDER]],
+	"dive": [KEY_D, [JOY_BUTTON_LEFT_SHOULDER]],
 	"portal_blue": [KEY_V, [JOY_AXIS_TRIGGER_LEFT]],
 	"portal_orange": [KEY_B, [JOY_AXIS_TRIGGER_RIGHT]],
 	"portal_reset": [KEY_R, [JOY_BUTTON_LEFT_STICK]],
@@ -26,7 +27,7 @@ static func add_controls() -> void:
 				InputMap.action_add_event(action, key)
 			for button: int in CONTROLS[control][1]:
 				var event: InputEvent
-				if control in ["spin_jump", "portal_reset"]:
+				if control in ["spin_jump", "dive", "portal_reset"]:
 					event = InputEventJoypadButton.new()
 					event.button_index = button
 				else:

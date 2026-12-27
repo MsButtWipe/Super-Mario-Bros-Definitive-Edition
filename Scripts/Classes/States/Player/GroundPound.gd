@@ -20,6 +20,8 @@ func enter(_msg := {}) -> void:
 	speed = START_SPEED
 	player.spinning = false
 	player.skidding = false
+	player.twirl_time = 0.0
+	player.wall_kicked = false
 	player.velocity = Vector2.ZERO
 	AudioManager.play_sfx("kick", player.global_position)
 
@@ -30,13 +32,16 @@ func physics_update(delta: float) -> void:
 		return
 	if landed > 0:
 		landed -= delta
-		player.play_animation("Crouch")
+		player.play_animation("GroundPound")
 		if Global.player_action_just_pressed("jump", player.player_id):
 			state_machine.transition_to("Normal")
 			player.jump()
 			player.velocity.y *= HIGH_JUMP
 		elif landed <= 0 or not player.is_actually_on_floor():
 			state_machine.transition_to("Normal")
+		return
+	if MoreMoves.wants_dive(player):
+		state_machine.transition_to("Dive")
 		return
 	if hanging > 0:
 		hanging -= delta
@@ -46,7 +51,7 @@ func physics_update(delta: float) -> void:
 	if Global.player_action_just_pressed("move_up", player.player_id):
 		state_machine.transition_to("Normal")
 		return
-	player.play_animation("Crouch")
+	player.play_animation("GroundPound")
 	player.sprite.scale.x = player.direction * down
 	player.velocity = Vector2(0, speed * down)
 	speed = minf(speed + SPEED_UP, MAX_SPEED)

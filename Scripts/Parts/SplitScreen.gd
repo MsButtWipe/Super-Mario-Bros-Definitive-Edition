@@ -213,7 +213,7 @@ func snap(id: int) -> void:
 func keep_inside() -> void:
 	var right := maxf(Player.camera_right_limit, LEFT_EDGE + screen().x) - EDGE
 	for player in LocalMultiplayer.living_players():
-		if player.state_machine.state.name != "Normal":
+		if not player.state_machine.state.name in ["Normal", "Dive", "WallSlide"]:
 			continue
 		var x := clampf(player.global_position.x, LEFT_EDGE + EDGE, right)
 		if x != player.global_position.x:

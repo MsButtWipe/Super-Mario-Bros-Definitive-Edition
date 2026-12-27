@@ -82,7 +82,7 @@ func middle() -> Vector2:
 	return player.global_position - Vector2(0, maxf(size[1] - 6, 4) * player.gravity_vector.y)
 
 func can_shoot() -> bool:
-	return player.state_machine.state.name in ["Normal", "GroundPound"] and not player.is_dead and not Global.transitioning_scene
+	return player.state_machine.state.name in ["Normal", "GroundPound", "Dive", "WallSlide"] and not player.is_dead and not Global.transitioning_scene
 
 ## Nobody shoots with a cube in their hands.
 func has_cube() -> bool:

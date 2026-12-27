@@ -54,6 +54,18 @@ func spin_jump_changed(new_value := 0) -> void:
 func ground_pound_changed(new_value := 0) -> void:
 	Settings.file.gameplay.ground_pound = new_value
 
+func wall_jump_changed(new_value := 0) -> void:
+	Settings.file.gameplay.wall_jump = new_value
+
+func dive_changed(new_value := 0) -> void:
+	Settings.file.gameplay.dive = new_value
+
+func jump_buffer_changed(new_value := 0) -> void:
+	Settings.file.gameplay.jump_buffer = new_value
+
+func coyote_time_changed(new_value := 0) -> void:
+	Settings.file.gameplay.coyote_time = new_value
+
 func portal_gun_changed(new_value := 0) -> void:
 	Settings.file.gameplay.portal_gun = new_value
 
@@ -79,5 +91,9 @@ func set_value(value_name := "", value := 0) -> void:
 		"skip_cutscenes": skip_cutscenes_changed,
 		"spin_jump": spin_jump_changed,
 		"ground_pound": ground_pound_changed,
+		"wall_jump": wall_jump_changed,
+		"dive": dive_changed,
+		"jump_buffer": jump_buffer_changed,
+		"coyote_time": coyote_time_changed,
 		"portal_gun": portal_gun_changed
 	}[value_name].call(value)

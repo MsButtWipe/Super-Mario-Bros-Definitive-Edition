@@ -265,19 +265,25 @@ func _ready() -> void:
 	for size in 5:
 		await set_options({"run_button": 1, "button_size": size})
 		Settings.file.gameplay.spin_jump = 1
+		Settings.file.gameplay.dive = 1
 		Settings.file.gameplay.portal_gun = 1
 		var controls: Array = t.shown_controls().filter(func(control): return control != t.DPAD)
-		check("no button covers another at size %d: %s" % [size, controls.size()], controls.has("spin") and ["aim", "blue", "orange"].all(func(one): return controls.has(one)) and controls.all(func(one): return controls.all(func(two):
+		check("no button covers another at size %d: %s" % [size, controls.size()], controls.has("spin") and controls.has("dive") and ["aim", "blue", "orange"].all(func(one): return controls.has(one)) and controls.all(func(one): return controls.all(func(two):
 			return one == two or t.centre_of(one).distance_to(t.centre_of(two)) >= t.radius_of(one) + t.radius_of(two) - 0.5)))
 	await set_options()
 	await touch(t.centre_of("spin") + t.origin)
 	check("the spin button spins", Input.is_action_pressed("spin_jump_0") and not held("jump"))
 	await touch(Vector2.ZERO, false)
 	check("until it's let go", not Input.is_action_pressed("spin_jump_0"))
+	await touch(t.centre_of("dive") + t.origin)
+	check("the dive button dives", Input.is_action_pressed("dive_0") and not held("jump"))
+	await touch(Vector2.ZERO, false)
+	check("until it's let go too", not Input.is_action_pressed("dive_0"))
+	Settings.file.gameplay.dive = 0
 	Settings.file.gameplay.spin_jump = 0
 	Settings.file.gameplay.portal_gun = 0
 	await frames()
-	check("both are gone with their settings", not t.shown_controls().has("spin") and not t.shown_controls().has("aim") and not t.shown_controls().has("blue") and not t.shown_controls().has("run"))
+	check("both are gone with their settings", not t.shown_controls().has("spin") and not t.shown_controls().has("dive") and not t.shown_controls().has("aim") and not t.shown_controls().has("blue") and not t.shown_controls().has("run"))
 	await set_options({"run": 2})
 	check("always running throws nothing", held("run") and not held("action"))
 	await touch(far_b)

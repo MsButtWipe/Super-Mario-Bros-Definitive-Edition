@@ -20,11 +20,18 @@ var can_wall_push := false
 
 var initial_decel_x := 0.0
 
+## How many steps ago the ground was left can be forgiven.
+var coyote_time := 0
+
 func enter(_msg := {}) -> void:
 	jump_queued = false
+	coyote_time = 0
 
 func physics_update(delta: float) -> void:
 	handle_animations()
+	if MoreMoves.wants_dive(player):
+		state_machine.transition_to("Dive")
+		return
 	if player.is_actually_on_floor():
 		grounded(delta)
 	else:
@@ -66,6 +73,7 @@ func handle_movement(delta: float) -> void:
 
 func grounded(delta: float) -> void:
 	player.jump_cancelled = false
+	coyote_time = MoreMoves.COYOTE_TIME if MoreMoves.is_allowed("coyote_time") else 0
 	player.floor_constant_speed = sign(player.get_floor_normal().x) == -player.velocity_direction
 	if player.velocity.y >= 0:
 		player.has_jumped = false
@@ -183,7 +191,18 @@ func ground_skid(delta: float) -> void:
 		player.velocity.x = 0
 
 func in_air() -> void:
-	if Global.player_action_just_pressed("jump", player.player_id):
+	# Only after walking off an edge, and not after a jump, a spring or an enemy.
+	if player.has_jumped or player.has_spring_jumped or player.spring_bouncing or player.in_water or player.actual_velocity_y() < 0:
+		coyote_time = 0
+	var on_edge := coyote_time > 0
+	coyote_time = maxi(coyote_time - 1, 0)
+	if on_edge and Global.player_action_just_pressed("jump", player.player_id) or on_edge and MoreMoves.wants_spin(player):
+		coyote_time = 0
+		if Global.player_action_just_pressed("jump", player.player_id):
+			player.jump()
+		else:
+			MoreMoves.spin_jump(player)
+	elif Global.player_action_just_pressed("jump", player.player_id):
 		if player.in_water or player.flight_meter > 0:
 			swim_up()
 		elif Modifiers.can_jump_in_air(player):
@@ -191,13 +210,19 @@ func in_air() -> void:
 			player.jump()
 		else:
 			jump_queued = true
-			jump_buffer = player.physics_params("JUMP_BUFFER")
+			jump_buffer = MoreMoves.jump_buffer(player)
+	elif MoreMoves.wants_twirl(player):
+		MoreMoves.twirl(player)
+	elif MoreMoves.wants_slide(player):
+		state_machine.transition_to("WallSlide")
 	elif Global.player_action_just_pressed("move_down", player.player_id) and MoreMoves.is_allowed("ground_pound") \
 			and not (player.in_water or player.flight_meter > 0 or player.crouching or player.spring_bouncing):
 		state_machine.transition_to("GroundPound")
 
 func handle_air_movement(delta: float) -> void:
-	if player.input_direction != 0:
+	if player.kick_time > 0:
+		pass # Holding on to the wall would lead right back to it.
+	elif player.input_direction != 0:
 		air_acceleration(delta)
 	else:
 		deceleration(delta, true)
@@ -283,9 +308,14 @@ func handle_animations() -> void:
 	var animation = get_animation_name()
 	player.sprite.speed_scale = 1
 	player.sprite.scale.x = player.direction * player.gravity_vector.y
-	if player.spinning:
+	if player.spinning or player.twirl_time > 0:
 		MoreMoves.show_spin(player)
 		return
+	if player.wall_kicked and not player.attacking and not player.crouching:
+		if player.actual_velocity_y() < 0 or player.kick_time > 0:
+			player.play_animation("WallJump")
+			return
+		player.wall_kicked = false
 	for i in ["Walk", "Move", "Run", "Jog"]:
 		if animation.ends_with(i):
 			player.sprite.speed_scale = abs(player.velocity.x) / player.physics_params("MOVE_ANIM_SPEED_DIV", player.COSMETIC_PARAMETERS)

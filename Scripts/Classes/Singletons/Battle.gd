@@ -707,7 +707,7 @@ func let_one_in() -> void:
 		return
 	var player := my_player()
 	var camera := get_viewport().get_camera_2d()
-	if player == null or camera == null or player.state_machine.state.name != "Normal" or not Global.current_level.room_type in [Level.RoomType.NORMAL, Level.RoomType.BONUS_ROOM]:
+	if player == null or camera == null or not player.state_machine.state.name in ["Normal", "Dive", "WallSlide"] or not Global.current_level.room_type in [Level.RoomType.NORMAL, Level.RoomType.BONUS_ROOM]:
 		return
 	var edge := camera.get_screen_center_position().x + middle().size.x / 2
 	var x := edge + 8.0

@@ -28,6 +28,8 @@ func player_entered(player: Player) -> void:
 	var is_below_player = player.global_position.y + height < owner.global_position.y if player.gravity_vector.y >= 0 else player.global_position.y - height > owner.global_position.y
 	if player.is_invincible:
 		invincible_player_hit.emit(player)
+	elif MoreMoves.dive_into(player, self):
+		return
 	elif (player.actual_velocity_y() >= 15 or is_below_player) and player.in_water == false:
 		if MoreMoves.hit_enemy(player, self):
 			return

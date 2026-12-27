@@ -1,6 +1,7 @@
 [gd_scene format=3 uid="uid://cuh62hlq8errh"]
 
 [ext_resource type="Script" path="res://Scripts/Classes/States/Player/GroundPound.gd" id="90_pound"]
+[ext_resource type="Script" path="res://Scripts/Classes/States/Player/Dive.gd" id="91_dive"]
 [ext_resource type="Script" uid="uid://dt4rosa5o35xr" path="res://Scripts/Classes/Entities/Player.gd" id="1_f6bau"]
 [ext_resource type="Script" uid="uid://uribh0f1jttq" path="res://Scripts/Classes/States/StateMachine.gd" id="2_1y62l"]
 [ext_resource type="Texture2D" uid="uid://b0quveyqh25dn" path="res://Assets/Sprites/Players/InvinciblePalettes/InvinciblePalette.png" id="2_bl5al"]
@@ -663,6 +664,10 @@ metadata/_custom_type_script = "uid://cnjpqn05bfm57"
 
 [node name="GroundPound" type="Node" parent="States" unique_id=1598939429]
 script = ExtResource("90_pound")
+metadata/_custom_type_script = "uid://cnjpqn05bfm57"
+
+[node name="Dive" type="Node" parent="States" unique_id=1598939430]
+script = ExtResource("91_dive")
 metadata/_custom_type_script = "uid://cnjpqn05bfm57"
 
 [node name="PipeCutscene" type="Node" parent="States" unique_id=1598939428]

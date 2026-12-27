@@ -9,7 +9,7 @@ func _ready() -> void:
 func _physics_process(delta: float) -> void:
 	for i in get_overlapping_areas():
 		if i.owner is Player:
-			if i.owner.spring_bouncing == false and i.owner.is_on_wall() == false and i.owner.state_machine.state.name == "Normal":
+			if i.owner.spring_bouncing == false and i.owner.is_on_wall() == false and i.owner.state_machine.state.name in ["Normal", "Dive"]:
 				i.owner.global_position.x += wind_force * delta
 	var active := get_overlapping_areas().any(func(area: Area2D) -> bool: return area.owner is Player)
 	$CanvasLayer/Control/Particles.emitting = active

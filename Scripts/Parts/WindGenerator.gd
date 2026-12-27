@@ -37,7 +37,7 @@ func _physics_process(delta: float) -> void:
 			i.amount = wind_force * 16
 	if active:
 		for i: Player in get_tree().get_nodes_in_group("Players"):
-			if i.spring_bouncing == false and i.is_on_wall() == false and i.state_machine.state.name == "Normal":
+			if i.spring_bouncing == false and i.is_on_wall() == false and i.state_machine.state.name in ["Normal", "Dive"]:
 				i.simulated_velocity.x = wind_force * [1, -1][wind_direction]
 				i.global_position.x += ((wind_force * 10) * [1, -1][wind_direction]) * delta
 		if $SFX.is_playing() == false:

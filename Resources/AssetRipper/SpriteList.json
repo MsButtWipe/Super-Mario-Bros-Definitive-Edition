@@ -73,6 +73,10 @@
 		"res://Assets/Sprites/Players/Mario/Fire.png",
 		"res://Assets/Sprites/Players/Mario/Superball.png",
 		"res://Assets/Sprites/Players/Mario/Small.png",
+		"res://Assets/Sprites/Players/Mario/BigMoves.png",
+		"res://Assets/Sprites/Players/Mario/FireMoves.png",
+		"res://Assets/Sprites/Players/Mario/SuperballMoves.png",
+		"res://Assets/Sprites/Players/Mario/SmallMoves.png",
 		
 		"res://Assets/Sprites/Players/Peach.png",
 		"res://Assets/Sprites/Players/ToadNPC.png",

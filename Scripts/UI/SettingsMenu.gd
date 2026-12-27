@@ -24,13 +24,15 @@ const GAMEPLAY_ICON := 4
 const MOUSE_ICON := 8
 const DATA_ICON := 9
 const TOUCH_ICON := 10
+const MOVESET_ICON := 11
 ## Resource packs made before a tab existed have no picture for it, by how many pictures they have.
-const MISSING_ICONS := {10: [TOUCH_ICON], 9: [MOUSE_ICON, TOUCH_ICON], 8: [GAMEPLAY_ICON, MOUSE_ICON, TOUCH_ICON]}
+const MISSING_ICONS := {11: [MOVESET_ICON], 10: [TOUCH_ICON, MOVESET_ICON], 9: [MOUSE_ICON, TOUCH_ICON, MOVESET_ICON],
+	8: [GAMEPLAY_ICON, MOUSE_ICON, TOUCH_ICON, MOVESET_ICON]}
 
 ## The game's own picture, for tabs that the resource pack has none for.
 var own_icon := TextureRect.new()
 ## Which picture each tab has. Mouse and Touch are only there on devices that use them.
-var tab_icons := [0, 1, 2, 3, 4, 5, 6, 7]
+var tab_icons := [0, 1, 2, 3, GAMEPLAY_ICON, MOVESET_ICON, 5, 6, 7]
 ## Whether the mouse is on the tab's name.
 var pointed_at_header := false
 

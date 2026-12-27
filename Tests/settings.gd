@@ -67,6 +67,8 @@ func _ready() -> void:
 	check("F11 is full screen", InputMap.event_is_action(f11, "fullscreen_toggle"))
 
 	profiles()
+	older_settings()
+	moveset_page()
 
 	SaveManager.delete_folder(home)
 	print("FAILURES: ", failures)
@@ -85,10 +87,55 @@ func button_event(button: JoyButton) -> InputEventJoypadButton:
 func keys(what: Dictionary) -> bool:
 	return what.keys().all(func(action: String): return InputMap.event_is_action(key_event(what[action]), action))
 
+## Settings from before 1.2.1 know nothing of the dive, and may already use its buttons.
+func older_settings() -> void:
+	for test in [
+		[{"spin_jump": ["C"]}, {"spin_jump": [10, 9]}, ["D"], [9], [10]],
+		[{"spin_jump": ["D"], "move_left": ["A"]}, {"spin_jump": [9], "action": [2, 7]}, ["F"], [8], [9]]]:
+		Settings.reset()
+		var file := ConfigFile.new()
+		file.load(Settings.SETTINGS_DIR)
+		for section: String in Settings.FREE_FOR_DIVE:
+			file.erase_section_key(section, "dive")
+		for key in ["wall_jump", "dive", "jump_buffer", "coyote_time"]:
+			file.erase_section_key("gameplay", key)
+		file.set_value("gameplay", "spin_jump", 1)
+		for control: String in test[0]:
+			file.set_value("keyboard", control, test[0][control])
+		for control: String in test[1]:
+			file.set_value("controller", control, test[1][control])
+		file.save(Settings.SETTINGS_DIR)
+		Settings.file = Settings.defaults.duplicate_deep()
+		Settings.load_settings()
+		Settings.use_controls()
+		var now: Dictionary = Settings.file
+		check("older settings get a free button for the dive: %s %s" % [now.keyboard.dive, now.controller.dive], now.keyboard.dive == test[2] and now.controller.dive == test[3] and now.controller.spin_jump == test[4] and now.keyboard.spin_jump == test[0].spin_jump)
+		check("and keep their moves", now.gameplay.spin_jump == 1 and now.gameplay.dive == 0 and now.gameplay.jump_buffer == 1)
+	Settings.reset()
+
+## Every row of the Moveset page changes its setting.
+func moveset_page() -> void:
+	var menu: Control = load("res://Scenes/Prefabs/UI/SettingsMenu.tscn").instantiate()
+	add_child(menu)
+	var page: Control = menu.find_child("Moveset", true, false)
+	var place: int = menu.containers.find(page)
+	check("the Moveset page is between Gameplay and Difficulty", place > 0 and menu.containers[place - 1].name == "Gameplay" and menu.containers[place + 1].name == "Difficulty" and menu.tab_icons[place] == menu.MOVESET_ICON and menu.tab_icons.size() == menu.containers.size())
+	var works: Array = []
+	for key in ["wall_jump", "ground_pound", "spin_jump", "dive", "portal_gun", "jump_buffer", "coyote_time"]:
+		var row: Control = page.options.filter(func(option): return option.option_key == key)[0]
+		var before: int = Settings.file.gameplay[key]
+		row.value_changed.emit(row.values.size() - 1)
+		if Settings.file.gameplay[key] == row.values.size() - 1 and before != Settings.file.gameplay[key] and row.value_descs.size() == row.values.size():
+			works.append(key)
+		row.value_changed.emit(before)
+	check("all its rows work: %s" % [works], works.size() == 7 and page.options.size() == 7)
+	check("Gameplay has none of them", not menu.find_child("Gameplay", true, false).options.any(func(option): return option.option_key in works))
+	menu.queue_free()
+
 ## mari0 has controls of its own.
 func profiles() -> void:
 	Settings.reset()
-	var normal := {"jump_0": KEY_Z, "run_0": KEY_X, "move_left_0": KEY_LEFT, "ui_left": KEY_LEFT, "ui_accept": KEY_Z, "portal_blue_0": KEY_V}
+	var normal := {"jump_0": KEY_Z, "run_0": KEY_X, "move_left_0": KEY_LEFT, "ui_left": KEY_LEFT, "ui_accept": KEY_Z, "portal_blue_0": KEY_V, "spin_jump_0": KEY_C, "dive_0": KEY_D}
 	var original := {"jump_0": KEY_SPACE, "run_0": KEY_SHIFT, "action_0": KEY_SHIFT, "move_left_0": KEY_A, "move_right_0": KEY_D, "move_up_0": KEY_W, "move_down_0": KEY_S,
 		"portal_use_0": KEY_E, "portal_reset_0": KEY_R, "ui_left": KEY_LEFT, "ui_accept": KEY_SPACE, "pause": KEY_ESCAPE}
 	check("the usual controls", keys(normal))

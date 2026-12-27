@@ -1,0 +1,10 @@
+{
+	"animations": {
+		"AirTwirl": {"frames": [[0, 0, 32, 32], [32, 0, 32, 32], [64, 0, 32, 32], [96, 0, 32, 32]], "speed": 20, "loop": true},
+		"WallSlide": {"frames": [[128, 0, 32, 32]], "speed": 5, "loop": true},
+		"WallJump": {"frames": [[160, 0, 32, 32]], "speed": 5, "loop": true},
+		"Dive": {"frames": [[192, 0, 32, 32]], "speed": 5, "loop": true},
+		"GroundPound": {"frames": [[224, 0, 32, 32]], "speed": 5, "loop": true}
+	},
+	"variations": {"source": "SuperballMoves.png"}
+}

@@ -13,7 +13,7 @@ const BUTTONS := {
 }
 ## Buttons that no controller has. Each is only there while its setting is on.
 const RUN_BUTTON := "run"
-const EXTRA_BUTTONS := {"run": 11.0, "spin": 14.0, "blue": 12.0, "orange": 12.0}
+const EXTRA_BUTTONS := {"run": 11.0, "spin": 14.0, "dive": 12.0, "blue": 12.0, "orange": 12.0}
 ## The second stick, which aims the portal gun.
 const AIM := "aim"
 const AIM_RADIUS := 24.0
@@ -261,6 +261,7 @@ func centre_of(control: String) -> Vector2:
 		"chat": at.x -= 26 * size
 		"run": at = Vector2(area.x - 8 - 60 * size, area.y - 14 - 56 * size)
 		"spin": at = Vector2(area.x - 8 - 18 * size, area.y - 34 - 56 * size)
+		"dive": at = Vector2(area.x - 8 - 90 * size, area.y - 14 - 12 * size)
 		AIM: at = Vector2(area.x - 10 - 24 * size, area.y - 34 - 96 * size)
 		"blue": at = Vector2(area.x - 8 - 92 * size, area.y - 14 - 40 * size)
 		"orange": at = Vector2(area.x - 8 - 87 * size, area.y - 14 - 65 * size)
@@ -324,6 +325,7 @@ func has_extra(control: String) -> bool:
 	match control:
 		"run": return options.run_button == 1
 		"spin": return Settings.file.gameplay.spin_jump == 1 if editing or preview else MoreMoves.is_allowed("spin_jump")
+		"dive": return Settings.file.gameplay.dive == 1 if editing or preview else MoreMoves.is_allowed("dive")
 		"blue", "orange", AIM: return Global.portal_game or Settings.file.gameplay.portal_gun == 1 if editing or preview else MoreMoves.has_portals()
 	return false
 
@@ -411,6 +413,8 @@ func press_control(finger: int, control: String, point: Vector2) -> void:
 			run_switched = not run_switched
 		elif control == "spin":
 			send_extra("spin_jump", true)
+		elif control == "dive":
+			send_extra("dive", true)
 		elif in_level():
 			shoot_portal(control)
 		return
@@ -498,6 +502,9 @@ func release_finger(finger: int) -> void:
 	elif control == "spin":
 		if not fingers.values().has("spin"):
 			send_extra("spin_jump", false)
+	elif control == "dive":
+		if not fingers.values().has("dive"):
+			send_extra("dive", false)
 	elif control in BUTTONS:
 		send_button(control, false)
 
@@ -616,10 +623,11 @@ func draw_controls() -> void:
 		elif options.labels == 1:
 			draw_text(Rect2(at - Vector2.ONE * radius, Vector2.ONE * radius * 2), tr("TOUCH_JUMP" if control == "A" else "TOUCH_RUN_LABEL"), 8, mark)
 
-## Small pictures made of squares: two arrows for running, one that turns for spinning, and a portal.
+## Small pictures made of squares: two arrows for running, one that turns for spinning, one that goes down for diving, and a portal.
 const EXTRA_PICTURES := {
 	"run": ["X...X...", ".X...X..", "..X...X.", "...X...X", "..X...X.", ".X...X..", "X...X..."],
 	"spin": ["..XXXX...", ".X....X..", "X......X.", "X.....XXX", "X......X.", "X........", ".X....X..", "..XXXX..."],
+	"dive": ["XX.......", "XXX......", ".XXX.....", "..XXX..X.", "...XXX.X.", "....XXXX.", ".....XXX.", "...XXXXX.", "........."],
 	"blue": [".XX.", "X..X", "X..X", "X..X", "X..X", "X..X", "X..X", ".XX."],
 	"orange": [".XX.", "X..X", "X..X", "X..X", "X..X", "X..X", "X..X", ".XX."],
 }

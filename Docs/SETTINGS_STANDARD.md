@@ -19,7 +19,7 @@ Reference: Super Mario Bros Definitive Edition, where all of this is built. Writ
 
 ## Sections, in this order
 
-Video, Audio, Visuals, Resource Packs, Gameplay, Difficulty, Keyboard, Controller, Mouse, Touch, Data.
+Video, Audio, Visuals, Resource Packs, Gameplay, Moveset, Difficulty, Keyboard, Controller, Mouse, Touch, Data.
 
 Leave out a section that would be empty.
 
@@ -93,6 +93,36 @@ Only for games with lives.
 - **Add/Remove Players** in the pause menu does the same without the setting, for up to 8 players, and also lets everyone but the first player leave. It is not there online, while taking turns, or in modes with their own rules.
 
 The rest depends on the game.
+
+## Moveset
+
+Moves and helpers that the original game doesn't have. Every game shows the ones it can offer, and all moves start switched off, so that the game plays like the original.
+
+| Setting | Values | Default | Saved as |
+|---|---|---|---|
+| Wall Jump | Off, On | Off | `gameplay/wall_jump` 0-1 |
+| Ground Pound | Off, On | Off | `gameplay/ground_pound` 0-1 |
+| Air Twirl | Off, On | Off | `gameplay/spin_jump` 0-1 |
+| Dive | Off, On | Off | `gameplay/dive` 0-1 |
+| Portal gun | Off, On | Off | `gameplay/portal_gun` 0-1 |
+| Jump Buffer | Off, Normal, On | Normal | `gameplay/jump_buffer` 0-2 |
+| Coyote Time | Off, On | Off | `gameplay/coyote_time` 0-1 |
+
+- They are saved with the Gameplay settings, because some of them were there before this page. Air Twirl used to be called Spin jump and keeps its old name in the file and as the `spin_jump` action.
+- **Wall Jump**: holding towards a wall while falling slides down it slowly, and Jump kicks off. The edges of the screen are not walls.
+- **Air Twirl**: from the ground it is a jump that bounces off spiky enemies and breaks bricks below, and in the air it holds the player up for a moment.
+- **Dive**: a leap ahead that beats enemies a stomp would beat, and slides on along the ground. Once until the next landing. Jump ends the slide.
+- **Jump Buffer**: Normal is what the chosen physics style has. On remembers a jump for at least 10 steps (60 are a second) before landing, and Off for none.
+- **Coyote Time**: a jump still counts for 6 steps after walking off an edge.
+- None of them count in races, challenges and marathons, where everyone has the same moves.
+- Every character has pictures for each move, in a `<power-up>Moves.png` next to the usual ones. A character from a mod without them uses the closest pictures it has.
+
+| Action | Keyboard | Controller | Mouse | Touch |
+|---|---|---|---|---|
+| Air Twirl | C | RB | wheel down, or the first side button | its own button |
+| Dive | D | LB | wheel up in the air, or the second side button | its own button |
+
+With the controls of the portal game, Air Twirl is C or the right trigger, and Dive is F or the left trigger.
 
 ## Keyboard and Controller
 

@@ -230,7 +230,7 @@ func update_player(player: CharacterBody2D) -> void:
 			player.remove_meta("unseen")
 	if player.is_actually_on_floor():
 		player.air_jumps = 0
-	if player.is_dead or not state in ["Normal", "NoClip"]:
+	if player.is_dead or not state in ["Normal", "NoClip", "GroundPound", "Dive", "WallSlide"]:
 		return
 	keep_going(player, "star", "has_star", "star_meter", player.super_star)
 	keep_going(player, "wings", "has_wings", "flight_meter", player.wing_get)

@@ -6,7 +6,8 @@ extends Node
 const RUN_DISTANCE := 72.0
 const STOP_DISTANCES := [6.0, 14.0, 30.0]
 const IDLE_TIMES := [0.0, 2.0, 5.0]
-const MOVES := ["move_left", "move_right", "move_up", "move_down", "jump", "run", "action", "spin_jump"]
+const MOVES := ["move_left", "move_right", "move_up", "move_down", "jump", "run", "action", "spin_jump", "dive"]
+const MoreMoves := preload("res://Scripts/Parts/MoreMoves.gd")
 const COLOURS := [Color.WHITE, Color("f83800"), Color("38b838"), Color("f8b800"), Color("5c94fc")]
 ## X is the outline and o the filling. The first character is the point.
 const ARROW := ["X", "XX", "XoX", "XooX", "XoooX", "XooooX", "XoooooX", "XooooooX", "XoooooXXX", "XooXooX", "XoX XooX", "XX  XooX", "X    XX"]
@@ -18,6 +19,7 @@ var held: Dictionary[String, bool] = {}
 var buttons: Dictionary[int, bool] = {}
 var up_time := 0.0
 var spin_time := 0.0
+var dive_time := 0.0
 var idle := 0.0
 
 func _ready() -> void:
@@ -67,10 +69,14 @@ func _input(event: InputEvent) -> void:
 		if event.pressed and player() != null and (steering or event.button_index == MOUSE_BUTTON_MIDDLE or not player().has_node("PortalGun")):
 			steering = true
 			if event.button_index == MOUSE_BUTTON_WHEEL_UP:
-				up_time = 0.2
+				# In the air there is nothing to look up at.
+				if MoreMoves.can_dive(player()) and not player().is_actually_on_floor():
+					dive_time = 0.2
+				else:
+					up_time = 0.2
 			elif event.button_index == MOUSE_BUTTON_WHEEL_DOWN and not shoot(event.button_index):
 				spin_time = 0.2
-		if event.button_index in [MOUSE_BUTTON_LEFT, MOUSE_BUTTON_RIGHT, MOUSE_BUTTON_MIDDLE, MOUSE_BUTTON_XBUTTON1]:
+		if event.button_index in [MOUSE_BUTTON_LEFT, MOUSE_BUTTON_RIGHT, MOUSE_BUTTON_MIDDLE, MOUSE_BUTTON_XBUTTON1, MOUSE_BUTTON_XBUTTON2]:
 			buttons[event.button_index] = event.pressed
 	elif steering and (event is InputEventKey or event is InputEventJoypadButton) and event.is_pressed():
 		for move in MOVES:
@@ -126,7 +132,9 @@ func _physics_process(delta: float) -> void:
 	var climbing := character.state_machine.state.name == "Climb"
 	up_time -= delta
 	spin_time -= delta
+	dive_time -= delta
 	hold("spin_jump", spin_time > 0 or buttons.get(MOUSE_BUTTON_XBUTTON1, false))
+	hold("dive", dive_time > 0 or buttons.get(MOUSE_BUTTON_XBUTTON2, false))
 	hold("move_right", offset.x > stop and not climbing)
 	hold("move_left", offset.x < -stop and not climbing)
 	hold("move_up", up_time > 0 or (climbing and offset.y < -24))

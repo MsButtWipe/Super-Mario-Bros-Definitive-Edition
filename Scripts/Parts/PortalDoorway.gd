@@ -140,7 +140,7 @@ func can_travel(body: Node) -> bool:
 	if not body.is_inside_tree():
 		return false
 	if body is Player:
-		return body.state_machine.state.name in ["Normal", "GroundPound"] and not body.is_dead
+		return body.state_machine.state.name in ["Normal", "GroundPound", "Dive", "WallSlide"] and not body.is_dead
 	# Most enemies are moved by a part of theirs, so only whether they are active counts.
 	return body.can_process()
 
@@ -309,7 +309,7 @@ func go_through(body: CharacterBody2D, index: int) -> void:
 	if to.normal == -down and from.normal != down:
 		# Slower than this it would only fall back in.
 		speed += to.normal * maxf(sqrt(2 * gravity_of(body) * box.size.y) - speed.dot(to.normal), 0)
-	if body is Player and body.state_machine.state.name == "GroundPound":
+	if body is Player and body.state_machine.state.name in ["GroundPound", "Dive", "WallSlide"]:
 		body.state_machine.transition_to("Normal")
 	var place := body.global_transform
 	place.origin += goal.at - box.get_center()

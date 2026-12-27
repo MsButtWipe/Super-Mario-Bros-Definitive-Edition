@@ -56,6 +56,7 @@ var file := {
 		"run": "X",
 		"action": "X",
 		"spin_jump": "C",
+		"dive": "D",
 		"portal_blue": "V",
 		"portal_orange": "B",
 		"portal_reset": "R",
@@ -74,7 +75,8 @@ var file := {
 		"jump": [0, 1],
 		"run": [2, 3],
 		"action": [2, 3],
-		"spin_jump": [10, 9],
+		"spin_jump": [10],
+		"dive": [9],
 		"portal_blue": "4,1",
 		"portal_orange": "5,1",
 		"portal_reset": 7,
@@ -94,6 +96,7 @@ var file := {
 		"run": ["Shift"],
 		"action": ["Shift"],
 		"spin_jump": ["C"],
+		"dive": ["F"],
 		"portal_blue": [],
 		"portal_orange": [],
 		"portal_reset": ["R"],
@@ -112,7 +115,8 @@ var file := {
 		"jump": [0],
 		"run": [2],
 		"action": [2],
-		"spin_jump": ["4,1", "5,1"],
+		"spin_jump": ["5,1"],
+		"dive": ["4,1"],
 		"portal_blue": [9],
 		"portal_orange": [10],
 		"portal_reset": [3],
@@ -205,6 +209,10 @@ var file := {
 		"skip_cutscenes": 0,
 		"spin_jump": 0,
 		"ground_pound": 0,
+		"wall_jump": 0,
+		"dive": 0,
+		"jump_buffer": 1,
+		"coyote_time": 0,
 		"portal_gun": 0,
 	},
 	"difficulty":
@@ -294,7 +302,24 @@ func load_settings() -> void:
 			file[section][key] = cfg_file.get_value(section, key)
 			print([section, key, cfg_file.get_value(section, key)])
 			print(file[section][key])
+	for section: String in FREE_FOR_DIVE:
+		if not cfg_file.has_section_key(section, "dive"):
+			add_dive(section)
 	fix_broken_settings()
+
+## What the dive can start with in settings from before there was one, as the player may already use a button for something else.
+const FREE_FOR_DIVE := {"keyboard": ["D", "F", "S", "A", "Q"], "controller": [9, 7, 8], "keyboard_mari0": ["F", "Q", "V", "G"], "controller_mari0": ["4,1", 7, 8]}
+
+func add_dive(section: String) -> void:
+	# The Air Twirl used to have two buttons, and gives one of them away.
+	var both: Array = {"controller": [10, 9], "controller_mari0": ["4,1", "5,1"]}.get(section, [])
+	if not both.is_empty() and file[section].spin_jump is Array and file[section].spin_jump == both:
+		file[section].spin_jump = defaults[section].spin_jump.duplicate()
+	var used := []
+	for control: String in file[section]:
+		if control != "dive" and control != "deadzone" and not control.begins_with("ui_"):
+			used.append_array(file[section][control] if file[section][control] is Array else [file[section][control]])
+	file[section].dive = FREE_FOR_DIVE[section].filter(func(button: Variant) -> bool: return not button in used).slice(0, 1)
 
 ## Another profile was chosen, with its own settings.
 func use_folder() -> void:

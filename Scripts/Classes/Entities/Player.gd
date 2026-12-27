@@ -532,6 +532,12 @@ static var ANIMATION_FALLBACKS: Dictionary = {
 	"CrouchJump": "Crouch",
 	"CrouchBump": "Bump",
 
+	# --- Moveset, for characters from mods ---
+	"WallSlide": "Skid",
+	"WallJump": "Jump",
+	"Dive": "SwimIdle",
+	"GroundPound": "Crouch",
+
 	# --- Movement/Interaction States ---
 	"Walk": "Move",
 	"Run": "Move",
@@ -636,8 +642,15 @@ var swim_stroke := false
 var simulated_velocity := Vector2.ZERO
 
 const MoreMoves := preload("res://Scripts/Parts/MoreMoves.gd")
-## In the middle of a spin jump.
+## In the middle of an Air Twirl from the ground.
 var spinning := false
+## What is left of one in the air. Below 0, it is the pause until the next one.
+var twirl_time := 0.0
+## Since kicking off a wall: how long the player can't steer, and whether the picture still shows it.
+var kick_time := 0.0
+var wall_kicked := false
+## Once until the next time on the ground.
+var can_dive := true
 
 func _ready() -> void:
 	get_viewport().size_changed.connect(%CameraHandler.recenter_camera)
@@ -1691,6 +1704,8 @@ func jump() -> void:
 	if spring_bouncing:
 		return
 	spinning = false
+	twirl_time = 0.0
+	wall_kicked = false
 	velocity.y = calculate_jump_height(calculate_speed_param("JUMP_SPEED")) * gravity_vector.y
 	velocity_x_jump_stored = velocity.x
 	gravity = calculate_speed_param("JUMP_GRAVITY")
@@ -1753,7 +1768,7 @@ func on_area_entered(area: Area2D) -> void:
 		if area.owner.velocity.y > 0 and area.owner.is_actually_on_floor() == false:
 			area.owner.enemy_bounce_off(false)
 			velocity.y = sign(gravity_vector.y) * 50
-			if LocalMultiplayer.mode == LocalMultiplayer.Mode.VS and state_machine.state.name == "Normal" and can_hurt:
+			if LocalMultiplayer.mode == LocalMultiplayer.Mode.VS and state_machine.state.name in ["Normal", "Dive", "WallSlide"] and can_hurt:
 				state_machine.transition_to("Stunned")
 			AudioManager.play_sfx("bump", global_position)
 	elif area.owner is WaterArea:

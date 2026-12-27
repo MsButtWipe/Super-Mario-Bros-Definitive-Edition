@@ -209,6 +209,7 @@ func get_resource(json_file: JSON) -> Resource:
 			
 			if animation_json != {} and resource != null:
 				resource = create_sprite_frames_from_image(resource, animation_json, resource_path)
+				add_moves(resource, json_file.resource_path, source_resource_path)
 			else:
 				var sprite_frames = SpriteFrames.new()
 				sprite_frames.add_frame("default", resource)
@@ -597,6 +598,38 @@ func create_sprite_frames_from_image(image: Resource, animation_json := {}, reso
 				
 	sprite_frames.set_meta("loop_offsets", loop_offsets)
 	return sprite_frames
+
+const PLAYER_PICTURES := "res://Assets/Sprites/Players/"
+
+## The pictures of the Moveset lie next to those of each character. A resource pack that only changes the usual ones
+## would look like someone else during a move, so there the usual ones are used for it.
+func add_moves(frames: SpriteFrames, json_path_used: String, picture_path: String) -> void:
+	if not json_path_used.begins_with(PLAYER_PICTURES) or json_path_used.get_basename().ends_with("Moves"):
+		return
+	var moves_path := json_path_used.replace(".json", "Moves.json")
+	if not ResourceLoader.exists(moves_path):
+		return
+	var picture := moves_path.replace(".json", ".png")
+	var from_pack := ""
+	for pack: String in Settings.file.visuals.resource_packs:
+		var found := get_resource_pack_path(moves_path.replace(".json", ".png"), pack)
+		if found != moves_path.replace(".json", ".png"):
+			picture = found
+			from_pack = pack
+	var own := picture_path.begins_with("res://") or picture_path.begins_with(Global.pack_path(Global.ROM_PACK_NAME))
+	if not own and from_pack in ["", Global.ROM_PACK_NAME]:
+		return
+	if from_pack != "":
+		moves_path = get_resource_pack_path(moves_path, from_pack)
+	var moves := create_sprite_frames_from_image(load_image_from_path(picture), PackFiles.content(moves_path).get("animations", {}), moves_path)
+	for animation: String in moves.get_animation_names():
+		if frames.has_animation(animation):
+			continue
+		frames.add_animation(animation)
+		frames.set_animation_loop(animation, moves.get_animation_loop(animation))
+		frames.set_animation_speed(animation, moves.get_animation_speed(animation))
+		for frame in moves.get_frame_count(animation):
+			frames.add_frame(animation, moves.get_frame_texture(animation, frame))
 
 static func clear_cache() -> void:
 	for i in cache.keys():
