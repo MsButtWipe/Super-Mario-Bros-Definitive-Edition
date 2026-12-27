@@ -24,7 +24,17 @@ func _init() -> void:
 		ProjectSettings.load_resource_pack(HOOKED)
 
 func has_mods() -> bool:
-	return Array(DirAccess.get_files_at(folder.get_base_dir().path_join("mods"))).any(func(file: String): return file.get_extension() == "zip")
+	var mods := profile_folder().path_join("mods")
+	return DirAccess.dir_exists_absolute(mods) and Array(DirAccess.get_files_at(mods)).any(func(file: String): return file.get_extension() == "zip")
+
+## Each player profile has its own mods. The same as Profiles.active_folder, which can't be named here.
+func profile_folder() -> String:
+	var home := folder.get_base_dir()
+	var list := home.path_join("profiles.json")
+	var found: Variant = JSON.parse_string(FileAccess.get_file_as_string(list)) if FileAccess.file_exists(list) else null
+	var active := str(found.get("active", "1")) if found is Dictionary else "1"
+	var its_own := home.path_join("profiles").path_join(active)
+	return its_own if active.is_valid_int() and int(active) > 1 and DirAccess.dir_exists_absolute(its_own) else home
 
 func use_patch() -> void:
 	if not FileAccess.file_exists(info_path()):

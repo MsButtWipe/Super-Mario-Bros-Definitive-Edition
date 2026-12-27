@@ -141,6 +141,7 @@ func test_menu() -> void:
 	for i in 3:
 		await get_tree().process_frame
 	check("all of them fit on the screen: %d" % menu.get_child(0).get_child(0).get_combined_minimum_size().y, menu.get_child(0).get_child(0).get_combined_minimum_size().y <= 232)
+	start_finds_mods()
 	menu.go_to("rename")
 	menu.values.name = " Rosie "
 	menu.give_name()
@@ -156,3 +157,27 @@ func test_menu() -> void:
 	check("then it is gone", SaveManager.profiles().size() == 5 and not "2" in SaveManager.profiles())
 	await get_tree().process_frame
 	menu.free()
+
+## The very first script decides whether mods can change the others, so it has to look in the same folder.
+func start_finds_mods() -> void:
+	var patch: Node = load("res://addons/game_patch/game_patch.gd").new()
+	patch.folder = Global.shared_path.path_join("patch")
+	var before: Dictionary = Global.Profiles.read(Global.shared_path)
+	var agrees := true
+	var found := []
+	var mod: String = Global.Profiles.folder(Global.shared_path, "3").path_join("mods/Test-Start.zip")
+	DirAccess.make_dir_recursive_absolute(mod.get_base_dir())
+	FileAccess.open(mod, FileAccess.WRITE).store_string("mod")
+	for id: String in ["1", "2", "3"]:
+		Global.Profiles.choose(Global.shared_path, id)
+		agrees = agrees and patch.profile_folder() == Global.Profiles.active_folder(Global.shared_path)
+		if patch.has_mods():
+			found.append(id)
+	check("the start looks at the mods of the profile in use: %s" % [found], agrees and found == ["3"])
+	for text in ["broken", "[]", '{"active": "9"}', '{"active": "../2"}', '{"active": null}']:
+		FileAccess.open(Global.shared_path.path_join("profiles.json"), FileAccess.WRITE).store_string(text)
+		agrees = agrees and patch.profile_folder() == Global.Profiles.active_folder(Global.shared_path)
+	check("also with a damaged list", agrees and patch.profile_folder() == Global.shared_path)
+	DirAccess.remove_absolute(mod)
+	Global.Profiles.write(Global.shared_path, before)
+	patch.free()
