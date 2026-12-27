@@ -750,6 +750,7 @@ func transition_to_scene(scene_path = "") -> void:
 			get_tree().change_scene_to_file(scene_path)
 	elif scene_path is PackedScene:
 		get_tree().change_scene_to_packed(scene_path)
+	go_on()
 	await get_tree().scene_changed
 	await get_tree().create_timer(0.15, true).timeout
 	if fade_transition:
@@ -766,6 +767,11 @@ func transition_to_scene(scene_path = "") -> void:
 			SpeedrunHandler.paused_time = max(SpeedrunHandler.paused_time, 0)
 	transitioning_scene = false
 	transition_finished.emit()
+
+## Whatever paused the old scene (someone growing, or the screen scrolling) is gone, and can't end the pause itself.
+func go_on() -> void:
+	get_tree().paused = false
+	game_paused = false
 
 func do_fake_transition(duration := 0.2) -> void:
 	if fade_transition:

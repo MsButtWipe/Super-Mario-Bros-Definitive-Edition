@@ -193,6 +193,7 @@ func run() -> void:
 					Settings.file.game["battle_levels"] = int(parts[1])
 					Global.current_campaign = "SMB35"
 					get_tree().current_scene.open_battle()
+				"coins": Global.coins = int(parts[1])
 				"battle":
 					# battle:2 starts Super Mario Bros. 35 with that kind of previews
 					Settings.file.game.battle_previews = int(parts[1])

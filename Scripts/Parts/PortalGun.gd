@@ -100,12 +100,16 @@ func _process(_delta: float) -> void:
 
 ## The mouse belongs to whoever plays with the keyboard, or to the only one here.
 func uses_mouse() -> bool:
-	return player.player_id == LocalMultiplayer.active_player() and (not LocalMultiplayer.together() or LocalMultiplayer.devices[player.player_id].begins_with("keys"))
+	return player.player_id == LocalMultiplayer.active_player() and (not LocalMultiplayer.together() or device().begins_with("keys"))
+
+## While players come and go, there can be more of them than devices.
+func device() -> String:
+	return LocalMultiplayer.devices[player.player_id] if player.player_id < LocalMultiplayer.devices.size() else ""
 
 func joypads() -> Array:
 	if not LocalMultiplayer.together():
 		return Input.get_connected_joypads()
-	var held: String = LocalMultiplayer.devices[player.player_id]
+	var held := device()
 	return [int(held.trim_prefix("pad"))] if held.begins_with("pad") else []
 
 func read_stick() -> Vector2:
@@ -217,7 +221,7 @@ func fit(at: Vector2, normal: Vector2, old := {}) -> Dictionary:
 	var side := normal.round()
 	if side.length() != 1 or side.dot(normal) < 0.99:
 		return {}
-	if Global.portal_chamber > 0:
+	if in_chamber():
 		return Global.current_level.fit_portal(at, side, old)
 	var along := Vector2(absf(side.y), absf(side.x))
 	var wall := (at * (Vector2.ONE - along)).round()
@@ -233,15 +237,18 @@ func fit(at: Vector2, normal: Vector2, old := {}) -> Dictionary:
 
 ## No block can have two portals.
 func is_taken(portal: Dictionary, old: Dictionary) -> bool:
-	for guy in get_tree().get_nodes_in_group("Players"):
-		if guy.has_node("PortalGun"):
-			for other: Dictionary in guy.get_node("PortalGun").portals:
-				if not other.is_empty() and not is_same(other, old) and PortalDoorway.hole(other).grow(-1).intersects(PortalDoorway.hole(portal).grow(-1)):
-					return true
+	for way in get_tree().get_nodes_in_group("PortalDoorways"):
+		for other: Dictionary in way.gun.portals:
+			if not other.is_empty() and not is_same(other, old) and PortalDoorway.hole(other).grow(-1).intersects(PortalDoorway.hole(portal).grow(-1)):
+				return true
 	return false
 
+## The level before a chamber is still there while the chamber loads.
+func in_chamber() -> bool:
+	return is_instance_valid(Global.current_level) and Global.current_level.has_method("fit_portal")
+
 func has_room(at: Vector2, normal: Vector2) -> bool:
-	if Global.portal_chamber > 0:
+	if in_chamber():
 		return Global.current_level.holds_portal({"at": at, "normal": normal})
 	var along := Vector2(absf(normal.y), absf(normal.x))
 	for step in range(-14, 15, 4):

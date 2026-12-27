@@ -82,7 +82,7 @@ func aim_box() -> Rect2:
 
 ## The box of someone (a number), "item", "aim" or null.
 func part_at(point: Vector2) -> Variant:
-	if item_box().grow(6).has_point(point):
+	if item_box().grow_individual(8, 6, 8, 12).has_point(point):
 		return "item"
 	if aim_box().has_point(point):
 		return "aim"
@@ -210,13 +210,19 @@ func draw_item() -> void:
 		else:
 			draw_fitting(self, picture("res://Assets/Sprites/Items/%s.json" % ITEM_PICTURES[item]), box.grow(-1))
 	else:
-		write("?", box.position + Vector2(3, 0), Color.WHITE if can_buy else Color("9c9c9c"))
-		write(str(Battle.ITEM_COST), box.position + Vector2(-2, 8), GOLD if can_buy else Color("9c9c9c"))
+		write("?", box.position + Vector2(3, 5), Color.WHITE if can_buy else Color("9c9c9c"))
+	# What it costs, written like the coins at the top.
+	var price := Vector2(box.get_center().x - 17, box.end.y + 1)
+	var coin := picture("res://Assets/Sprites/UI/CoinIcon.json")
+	if coin != null:
+		draw_texture(coin, price + Vector2.ONE, Color.BLACK)
+		draw_texture(coin, price, Color.WHITE if can_buy or Battle.rolling > 0.0 else Color("9c9c9c"))
+	write("*%d" % Battle.ITEM_COST, price + Vector2(8, 0), Color.WHITE if can_buy or Battle.rolling > 0.0 else Color("9c9c9c"))
 	var now := Time.get_ticks_msec()
 	if now < bonus_until:
 		write(bonus, Vector2(item_box().end.x + 3, ROW_TOP), GOLD)
 	if now < note_until:
-		write(note, Vector2(6, ROW_TOP + (22 if Battle.previews() != Battle.Previews.ONE else 58)), Color.WHITE, size.x - 12, HORIZONTAL_ALIGNMENT_CENTER)
+		write(note, Vector2(6, ROW_TOP + (32 if Battle.previews() != Battle.Previews.ONE else 58)), Color.WHITE, size.x - 12, HORIZONTAL_ALIGNMENT_CENTER)
 
 func draw_bar() -> void:
 	var top := size.y - BAR

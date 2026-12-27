@@ -35,7 +35,8 @@ func lose() -> void:
 	lost.emit()
 
 func _physics_process(delta: float) -> void:
-	if held_by != null:
+	# Whoever had it may be gone, and then it isn't held by anyone, but still can't be touched.
+	if held_by != null or collision_layer == 0:
 		if not is_instance_valid(held_by) or held_by.is_dead or not held_by.is_inside_tree():
 			let_go()
 		else:

@@ -30,7 +30,8 @@ func on_timeout() -> void:
 			return
 		elif time < 3:
 			AudioManager.play_global_sfx("timer_beep")
-	update_sprite()
+	if time > 0:
+		update_sprite()
 
 func update_sprite() -> void:
 	if active:

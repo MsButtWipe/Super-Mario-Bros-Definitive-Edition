@@ -29,6 +29,7 @@ func run(part: String) -> void:
 			await rules()
 			await aiming()
 		"24": await own_controls()
+		"25": await found_by_robots()
 		_: await solve(int(part))
 
 ## Counted in steps of the game instead of seconds, so that every run is the same, however busy the computer is.
@@ -803,3 +804,63 @@ func its_own_game() -> void:
 	check("and the story is still there", own.World == 2 and own.Score == 4321)
 	Global.world_num = 1
 	Global.level_num = 1
+
+## What pressing random buttons for hours found.
+func found_by_robots() -> void:
+	LocalMultiplayer.start(LocalMultiplayer.Mode.COOP, ["keys", "keys2"])
+	await enter(1)
+	var two: Array = LocalMultiplayer.players_of(scene())
+	var partner: Player = two[1]
+	# Dying in a portal
+	var way: Node2D = two[0].get_node("PortalGun").doorway
+	var mask := partner.collision_mask
+	way.take_in(partner, 0)
+	check("in a portal other walls count", partner.collision_mask != mask and partner.collision_mask & way.WALLS != 0)
+	Global.lives = 5
+	partner.die()
+	check("dying in it ends that", partner.is_dead and not way.guests.has(partner))
+	await wait(0.2)
+	check("and nothing is touched any more", partner.collision_mask & (way.WALLS | way.SOLID) == 0)
+	await until(func(): return not partner.is_dead, 8.0)
+	await wait(0.2)
+	check("back in the level everything is as before", not partner.is_dead and partner.collision_mask == mask)
+	# The portals of someone who is away
+	var gun_of: Node2D = partner.get_node("PortalGun")
+	gun_of.portals.assign([{"at": spot(5, 12), "normal": Vector2.UP}, {"at": spot(9, 12), "normal": Vector2.UP}])
+	partner.remove_from_group("Players")
+	check("their portals are still open", way.open_holes().size() == 2)
+	partner.add_to_group("Players")
+	gun_of.portals.assign([{}, {}])
+	# Leaving with a cube
+	var cube: Node2D = scene().add_cube(partner.global_position, [])
+	await wait(0.1)
+	cube.held_by = partner
+	cube.collision_layer = 0
+	partner.get_parent().remove_child(partner)
+	partner.free()
+	await wait(0.2)
+	check("a cube falls when its player leaves", cube.held_by == null and cube.collision_layer != 0)
+	LocalMultiplayer.stop()
+	# From a chamber into another level
+	await enter(1)
+	Global.current_level = null
+	check("a gun can wait for its level", not gun().in_chamber())
+	Global.current_level = scene()
+	# Starting beside a wall
+	LocalMultiplayer.start(LocalMultiplayer.Mode.COOP, ["keys", "keys2", "pad0", "pad1"])
+	for place: Array in [["MARI0LL", 1, 2], ["MARI0S", 8, 3]]:
+		Global.set_game(place[0])
+		Global.current_game_mode = Global.GameMode.CAMPAIGN
+		Global.world_num = place[1]
+		Global.level_num = place[2]
+		await go(OnlinePlay.level_path(place[0], place[1], place[2]))
+		await wait(0.5)
+		var four: Array = LocalMultiplayer.players_of(scene())
+		check("nobody starts in a wall in %s %d-%d" % place, four.size() == 4 and not four.any(LocalMultiplayer.is_in_wall))
+	LocalMultiplayer.stop()
+	# A pause that nothing can end any more
+	get_tree().paused = true
+	Global.game_paused = true
+	Global.transition_to_scene("res://Scenes/Levels/SMB1/World1/1-1.tscn")
+	await until(func(): return settled() and scene().scene_file_path.ends_with("1-1.tscn"), 12.0)
+	check("the next level doesn't stay paused", not get_tree().paused and not Global.game_paused)

@@ -1341,6 +1341,7 @@ func die(pit: bool = false, type: String = "") -> void:
 		return
 	if type != "": last_damage_source = type if type in valid_death_types else ""
 	is_dead = true
+	get_tree().call_group("PortalDoorways", "lose", self)
 	visible = not pit
 	dead.emit()
 	if Global.current_game_mode == Global.GameMode.BATTLE:

@@ -186,6 +186,24 @@ func spawn_partners(level: Level) -> void:
 		partner.position = first.position - Vector2(minf(10.0, 30.0 / (player_count() - 1)) * id, 0)
 		first.get_parent().add_child(partner)
 	add_split(level)
+	free_partners(level, first)
+
+## Some levels have a wall right behind the start, so whoever stands in it goes to the first player.
+func free_partners(level: Level, first: Player) -> void:
+	# The blocks of the level only become solid in the first moments.
+	for i in 6:
+		await get_tree().physics_frame
+		if not is_instance_valid(level) or not is_instance_valid(first) or first.is_dead:
+			return
+		for player in players_of(level):
+			if player != first and not player.is_dead and player.state_machine.state.name in ["Normal", "Stunned"] and is_in_wall(player):
+				player.global_position = first.global_position
+				player.reset_physics_interpolation()
+
+## Standing right at a wall doesn't count.
+func is_in_wall(player: Player) -> bool:
+	var hit := KinematicCollision2D.new()
+	return player.test_move(player.global_transform, Vector2.ZERO, hit) and hit.get_depth() > 1.0
 
 func add_split(level: Level) -> void:
 	split = load(SPLIT_SCREEN).new() if not Global.battle.shows_everyone() else Global.battle.BattleView.new()

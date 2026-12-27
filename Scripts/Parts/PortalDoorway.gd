@@ -41,6 +41,7 @@ var copy := []
 
 func _ready() -> void:
 	physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
+	add_to_group("PortalDoorways")
 	walls.collision_layer = WALLS
 	walls.collision_mask = 0
 	add_child(walls)
@@ -65,10 +66,10 @@ static func hole(portal: Dictionary) -> Rect2:
 ## Every hole that is open now, of all players.
 func open_holes() -> Array:
 	var found := []
-	for guy in get_tree().get_nodes_in_group("Players"):
-		var other: Node = guy.get_node_or_null("PortalGun")
-		if other != null and not other.portals[0].is_empty() and not other.portals[1].is_empty():
-			for portal: Dictionary in other.portals:
+	# Also those of someone who isn't there at the moment.
+	for way in get_tree().get_nodes_in_group("PortalDoorways"):
+		if way.is_open():
+			for portal: Dictionary in way.gun.portals:
 				found.append(hole(portal))
 	return found
 
@@ -196,6 +197,12 @@ func take_in(body: CharacterBody2D, index: int) -> void:
 		return
 	guests[body] = {"index": index, "taken": body.collision_mask & SOLID}
 	body.collision_mask = (body.collision_mask & ~SOLID) | WALLS
+
+## Whoever dies in a portal no longer belongs to it, and touches the same things as before.
+func lose(body: Node2D) -> void:
+	if guests.has(body):
+		let_go(body)
+	turning.erase(body)
 
 func let_go(body: Variant) -> void:
 	if is_instance_valid(body):
