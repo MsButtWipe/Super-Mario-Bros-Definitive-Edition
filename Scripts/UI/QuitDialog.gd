@@ -11,6 +11,11 @@ func _physics_process(delta: float) -> void:
 		$AnimationPlayer.stop()
 
 func start() -> void:
+	# A page is closed by the browser. Quitting in it would only leave a frozen picture.
+	if OS.has_feature("web"):
+		await get_tree().process_frame
+		cancelled.emit()
+		return
 	$AnimationPlayer.play("Animation")
 	is_active = true
 	await $AnimationPlayer.animation_finished

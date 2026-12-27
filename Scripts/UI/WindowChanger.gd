@@ -83,6 +83,9 @@ func show_fps_changed(new_value := 0) -> void:
 	Settings.file.video.show_fps = new_value
 
 func set_window_size(value := []) -> void:
+	# A page decides that itself.
+	if OS.has_feature("web"):
+		return
 	print(Settings.file.video)
 	print(value)
 	var new_size = Vector2(value[0], value[1])

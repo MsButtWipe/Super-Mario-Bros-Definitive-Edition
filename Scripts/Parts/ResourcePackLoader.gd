@@ -1,4 +1,5 @@
 extends Node
+const WebFiles := preload("res://Scripts/Parts/WebFiles.gd")
 const RESOURCE_PACK_CONTAINER = preload("uid://lggi3b4310yl")
 
 var resource_packs := []
@@ -9,7 +10,7 @@ func _ready() -> void:
 	get_resource_packs()
 
 func open_folder() -> void:
-	OS.shell_show_in_file_manager(ProjectSettings.globalize_path(Global.config_path.path_join("resource_packs")), true)
+	WebFiles.open_folder(Global.config_path.path_join("resource_packs"), ".zip", get_resource_packs)
 
 func get_resource_packs() -> void:
 	for i in containers:

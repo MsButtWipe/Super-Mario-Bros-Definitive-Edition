@@ -3,6 +3,7 @@ extends RefCounted
 ## Adds the options that every Definitive Edition game has and Remastered didn't.
 ## Their names, order and values are written down in Docs/SETTINGS_STANDARD.md.
 
+const WebFiles := preload("res://Scripts/Parts/WebFiles.gd")
 const OPTION := preload("res://Scenes/Parts/SelectableOptionNode.tscn")
 const BUTTON := preload("res://Scenes/Parts/SelectableOptionButton.tscn")
 
@@ -28,7 +29,7 @@ static func add_to(menu: Control) -> void:
 	backup.button_pressed.connect(back_up.bind(backup))
 	var reset := add_button(data, "DATA_RESET_SETTINGS", Callable())
 	reset.button_pressed.connect(reset_settings.bind(reset))
-	if not OS.has_feature("mobile"):
+	if not OS.has_feature("mobile") and not WebFiles.is_web():
 		add_button(data, "DATA_OPEN_FOLDER", open_folder)
 	# A half-finished question or an old answer shouldn't be there the next time.
 	menu.closed.connect(func():
@@ -58,7 +59,9 @@ static func add_button(section: Control, title: String, action: Callable) -> Con
 	return button
 
 static func back_up(button: Control) -> void:
-	button.title = "DATA_BACKED_UP" if SaveManager.back_up() else "DATA_BACK_UP_FAILED"
+	# A browser can forget its copy, so there the player gets a file.
+	var worked: bool = WebFiles.save_folder(Global.config_path.path_join("saves"), "smbde-saves.zip") if WebFiles.is_web() else SaveManager.back_up()
+	button.title = "DATA_BACKED_UP" if worked else "DATA_BACK_UP_FAILED"
 
 ## Asks once more before doing it.
 static func reset_settings(button: Control) -> void:

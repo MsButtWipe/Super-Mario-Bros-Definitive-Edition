@@ -181,8 +181,8 @@ static var SETTINGS_DIR: String = Global.config_path.path_join("settings.cfg")
 
 func _enter_tree() -> void:
 	ExtraControls.add_controls()
-	if OS.has_feature("mobile"):
-		# Phones are wider than any fixed size, so fill the screen unless the player chose otherwise.
+	if OS.has_feature("mobile") or OS.has_feature("web"):
+		# Phones and browsers are wider than any fixed size, so fill the screen unless the player chose otherwise.
 		file.video.size = Global.RESOLUTIONS.size() - 1
 		file.video.scaling = 1
 	defaults = file.duplicate_deep()

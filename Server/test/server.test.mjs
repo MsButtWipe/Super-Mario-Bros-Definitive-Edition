@@ -17,6 +17,16 @@ function client(env = makeEnv(), ip = "1.1.1.1") {
   };
 }
 
+test("a page in a browser may ask, and gets errors it can read", async () => {
+  const env = makeEnv();
+  const asked = await worker.fetch(new Request("http://x/v1/login", { method: "OPTIONS", headers: { origin: "https://game.example" } }), env);
+  assert.equal(asked.status, 204);
+  assert.match(asked.headers.get("access-control-allow-headers"), /authorization/);
+  const wrong = await worker.fetch(new Request("http://x/v1/save"), env);
+  assert.equal(wrong.status, 401);
+  assert.equal(wrong.headers.get("access-control-allow-origin"), "*");
+});
+
 test("sign up, log in and log out", async () => {
   const env = makeEnv(), api = client(env);
   const made = await api("POST", "/signup", { username: "Rose", key: key("a") });

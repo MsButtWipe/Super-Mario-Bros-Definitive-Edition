@@ -468,20 +468,35 @@ const routes = {
   },
 };
 
+// The browser version asks from a page of its own. Nothing here depends on cookies, so any page may ask.
+const FOR_BROWSERS = {
+  "access-control-allow-origin": "*",
+  "access-control-allow-methods": "GET, POST, PUT, DELETE",
+  "access-control-allow-headers": "authorization, content-type",
+  "access-control-max-age": "86400",
+};
+
 export default {
   async fetch(request, env) {
-    const { pathname } = new URL(request.url);
-    const route = `${request.method} ${pathname}`;
-    try {
-      const [, game, thing] = pathname.match(/^\/v1\/games\/([a-z0-9]+)\/([a-z]+)$/) ?? [];
-      const gameRoute = `${request.method} ${thing}`;
-      if (GAMES.has(game) && Object.hasOwn(gameRoutes, gameRoute)) return await gameRoutes[gameRoute](request, env, game);
-      if (!Object.hasOwn(routes, route)) throw new ApiError(404, "not_found");
-      return await routes[route](request, env, request.headers.get("cf-connecting-ip") ?? "unknown");
-    } catch (error) {
-      if (error instanceof ApiError) return reply(error.status, { error: error.code, ...error.extra });
-      console.error(JSON.stringify({ message: "request failed", route, error: String(error?.stack ?? error) }));
-      return reply(500, { error: "server_error" });
-    }
+    if (request.method === "OPTIONS") return new Response(null, { status: 204, headers: FOR_BROWSERS });
+    const response = await answer(request, env);
+    for (const [name, value] of Object.entries(FOR_BROWSERS)) response.headers.set(name, value);
+    return response;
   },
 };
+
+async function answer(request, env) {
+  const { pathname } = new URL(request.url);
+  const route = `${request.method} ${pathname}`;
+  try {
+    const [, game, thing] = pathname.match(/^\/v1\/games\/([a-z0-9]+)\/([a-z]+)$/) ?? [];
+    const gameRoute = `${request.method} ${thing}`;
+    if (GAMES.has(game) && Object.hasOwn(gameRoutes, gameRoute)) return await gameRoutes[gameRoute](request, env, game);
+    if (!Object.hasOwn(routes, route)) throw new ApiError(404, "not_found");
+    return await routes[route](request, env, request.headers.get("cf-connecting-ip") ?? "unknown");
+  } catch (error) {
+    if (error instanceof ApiError) return reply(error.status, { error: error.code, ...error.extra });
+    console.error(JSON.stringify({ message: "request failed", route, error: String(error?.stack ?? error) }));
+    return reply(500, { error: "server_error" });
+  }
+}

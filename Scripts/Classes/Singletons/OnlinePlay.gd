@@ -1,7 +1,6 @@
 extends Node
 ## Playing online, like Super Mario World Definitive Edition: one player hosts the game on their own device and
-## the others join with a code made from that device's address (see HostCode), or find the game on their Wi-Fi (see
-## WifiGames). Everyone plays their own copy of the game, sees the others who
+## the others join with a short code (see OnlineRoom), or find the game on their Wi-Fi (see WifiGames). Everyone plays their own copy of the game, sees the others who
 ## are in the same level, and can chat.
 ## The host picks the save that everyone plays, and can let the others pick too. Everyone else plays along
 ## from the same place, without touching their own saves.
@@ -17,6 +16,7 @@ signal changed
 signal game_picked
 
 ## The same as Super Mario World Definitive Edition, so one router setting covers both.
+const Room := preload("res://Scripts/Classes/OnlineRoom.gd")
 const DEFAULT_PORT := 25565
 const PORTS_TO_TRY := 4
 const MAX_PLAYERS := 8
@@ -50,10 +50,6 @@ var address := ""
 var port := DEFAULT_PORT
 ## The first port to try over Wi-Fi. Another one is only for tests.
 var wifi_port := DEFAULT_PORT
-## The address this network has on the internet, or "" if the router doesn't tell.
-var internet_address := ""
-var asking_router := false
-var router_task: Thread = null
 var my_id := 0
 var my_name := ""
 ## The others, by number: {name, state, stand_in}. A state is what "my_state" makes.
@@ -79,7 +75,12 @@ var piece_wait := 0.0
 var known_file: Variant = null
 var known_hash := ""
 
-var peer: ENetMultiplayerPeer = null
+## ENet over Wi-Fi, and WebRTC over the internet.
+var peer: MultiplayerPeer = null
+## What brings the players of a code together, or null over Wi-Fi.
+var room: Room = null
+## The code of the room I am in or want to be in, or "".
+var room_code := ""
 ## What the host knows about each connection: {id, since, second, count}. The id is 0 until it said hello.
 var guests: Dictionary[int, Dictionary] = {}
 var refusal := ""
@@ -87,7 +88,7 @@ var refusal := ""
 var over_wifi := false
 var wifi := WifiGames.new()
 ## A game we just stopped hosting, until the others have left it.
-var closing: ENetMultiplayerPeer = null
+var closing: MultiplayerPeer = null
 var closing_until := 0
 var chat := OnlineChat.new()
 var last_sent := {}
@@ -118,9 +119,6 @@ func in_room() -> bool:
 
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_EXIT_TREE:
-		if router_task != null:
-			router_task.wait_to_finish()
-			router_task = null
 		say_goodbye()
 		# The game is closing, so this is the last chance for the goodbye to arrive.
 		var deadline := Time.get_ticks_msec() + GOODBYE_TIME
@@ -139,20 +137,47 @@ func host(player_name: String, new_port := DEFAULT_PORT, for_wifi := false) -> S
 		server.set_bind_ip("127.0.0.1")
 	if server.create_server(new_port, MAX_PLAYERS) != OK:
 		return "port"
+	port = new_port
+	start_hosting(server, player_name, for_wifi)
+	return ""
+
+## Hosts for everyone who gets the code.
+func host_room(player_name: String) -> String:
+	leave()
+	finish_goodbye(true)
+	var new_room := open_room()
+	var error := await new_room.host()
+	if room != new_room:
+		return "offline"
+	if error != "":
+		close_room()
+		return error
+	room_code = room.code
+	start_hosting(room.peer, player_name, false)
+	return ""
+
+func open_room() -> Room:
+	close_room()
+	room = Room.new()
+	add_child(room)
+	return room
+
+func close_room() -> void:
+	if room != null:
+		room.close()
+		room = null
+
+func start_hosting(server: MultiplayerPeer, player_name: String, for_wifi: bool) -> void:
 	peer = server
 	peer.peer_connected.connect(guest_came)
 	peer.peer_disconnected.connect(guest_left)
 	hosting = true
 	connected = true
-	port = new_port
 	others_pick = bool(Settings.file.game.get("online_others_pick", false))
 	my_id = HOST_ID
 	my_name = cleaned(player_name, NAME_LENGTH, "Host")
 	over_wifi = for_wifi
-	if not over_wifi:
-		ask_router()
 	changed.emit()
-	return ""
 
 ## Hosts for the people on this Wi-Fi, who find the game by themselves.
 func host_over_wifi(player_name: String) -> String:
@@ -172,6 +197,15 @@ func join(new_address: String, new_port: int, player_name: String, on_wifi := fa
 	if address == "":
 		return "address"
 	my_name = cleaned(player_name, NAME_LENGTH, "Player")
+	return await come_in(on_wifi)
+
+func join_room(code: String, player_name: String) -> String:
+	leave()
+	room_code = Room.tidy(code)
+	my_name = cleaned(player_name, NAME_LENGTH, "Player")
+	return await come_in(false)
+
+func come_in(on_wifi: bool) -> String:
 	var error := await connect_to_host()
 	if error == "":
 		connected = true
@@ -187,6 +221,7 @@ func leave() -> void:
 	over_wifi = false
 	wifi.stop()
 	close_connection()
+	room_code = ""
 	chat.clear()
 	changed.emit()
 
@@ -205,11 +240,15 @@ func finish_goodbye(at_once := false) -> void:
 	if closing == null:
 		return
 	closing.poll()
-	if at_once or closing.host.get_peers().is_empty() or Time.get_ticks_msec() > closing_until:
+	if at_once or is_deserted(closing) or Time.get_ticks_msec() > closing_until:
 		closing.close()
 		closing = null
 
+func is_deserted(server: MultiplayerPeer) -> bool:
+	return server.host.get_peers().is_empty() if server is ENetMultiplayerPeer else server.get_peers().is_empty()
+
 func close_connection() -> void:
+	close_room()
 	if peer != null:
 		var old := peer
 		peer = null
@@ -227,9 +266,20 @@ func close_connection() -> void:
 func connect_to_host() -> String:
 	close_connection()
 	refusal = ""
-	var attempt := ENetMultiplayerPeer.new()
-	if attempt.create_client(address, port) != OK:
-		return "offline"
+	var attempt: MultiplayerPeer
+	if room_code != "":
+		var new_room := open_room()
+		var error := await new_room.join(room_code)
+		if room != new_room:
+			return "offline"
+		attempt = room.peer
+		if error != "":
+			close_room()
+			return error
+	else:
+		attempt = ENetMultiplayerPeer.new()
+		if attempt.create_client(address, port) != OK:
+			return "offline"
 	peer = attempt
 	var greeted := false
 	var deadline := Time.get_ticks_msec() + int(CONNECT_TIME * 1000)
@@ -282,48 +332,27 @@ func my_addresses() -> Array[String]:
 				found.append(place)
 	return found
 
-## Asks the router for the address the internet sees. It only asks: no setting of the router is changed.
-func ask_router() -> void:
-	if router_task != null or internet_address != "" or OS.get_cmdline_user_args().has("--online-here"):
-		return
-	asking_router = true
-	router_task = Thread.new()
-	router_task.start(func():
-		var found := ""
-		var router := UPNP.new()
-		if router.discover(2000, 2, "InternetGatewayDevice") == UPNP.UPNP_RESULT_SUCCESS:
-			found = router.query_external_address()
-		router_answered.call_deferred(found))
-
-func router_answered(found: String) -> void:
-	if router_task != null:
-		router_task.wait_to_finish()
-		router_task = null
-	asking_router = false
-	if internet_address == "" and HostCode.is_public(found):
-		internet_address = found
-	changed.emit()
-
 ## The code for someone on the same network, or "".
 func network_code() -> String:
 	var places := my_addresses()
 	return "" if places.is_empty() else HostCode.make(places[0], port)
-
-## The code for everyone else, or "".
-func internet_code() -> String:
-	return HostCode.make(internet_address, port)
 
 # --- Sending ---
 
 func send(target: int, message: Dictionary) -> void:
 	if peer == null or peer.get_connection_status() != MultiplayerPeer.CONNECTION_CONNECTED:
 		return
-	var other := peer.get_peer(target)
-	if other == null or other.get_state() != ENetPacketPeer.STATE_CONNECTED:
+	if not is_reachable(target):
 		return
 	peer.set_target_peer(target)
 	peer.transfer_mode = MultiplayerPeer.TRANSFER_MODE_RELIABLE
 	peer.put_packet(JSON.stringify(message).to_utf8_buffer())
+
+func is_reachable(target: int) -> bool:
+	if peer is WebRTCMultiplayerPeer:
+		return peer.has_peer(target) and peer.get_peer(target).connected and peer.get_peer(target).channels[0].get_ready_state() == WebRTCDataChannel.STATE_OPEN
+	var other: ENetPacketPeer = peer.get_peer(target)
+	return other != null and other.get_state() == ENetPacketPeer.STATE_CONNECTED
 
 ## From the host to everyone who has said hello.
 func pass_on(message: Dictionary, except := 0) -> void:
@@ -382,7 +411,7 @@ func cleaned(text: String, length: int, otherwise := "") -> String:
 
 func be_patient(target: int) -> void:
 	# Notices a lost connection after 5 to 12 seconds, instead of up to 30.
-	var other := peer.get_peer(target)
+	var other: ENetPacketPeer = peer.get_peer(target) if peer is ENetMultiplayerPeer else null
 	if other != null:
 		other.set_timeout(32, 5000, 12000)
 
@@ -409,7 +438,7 @@ func _process(delta: float) -> void:
 		for guest in guests.keys():
 			if guests[guest].id == 0 and Time.get_ticks_msec() - guests[guest].since > HELLO_WITHIN * 1000:
 				drop(guest)
-	elif current.get_connection_status() == MultiplayerPeer.CONNECTION_DISCONNECTED:
+	elif current.get_connection_status() == MultiplayerPeer.CONNECTION_DISCONNECTED or (current is WebRTCMultiplayerPeer and not is_reachable(HOST_ID)):
 		rejoin()
 		return
 	send_pieces(delta)
@@ -436,7 +465,13 @@ func guest_left(guest: int) -> void:
 
 func drop(guest: int) -> void:
 	guest_left(guest)
-	if peer != null and peer.get_peer(guest) != null:
+	if peer is WebRTCMultiplayerPeer:
+		# It has nothing that waits until the last message is through.
+		var server := peer
+		await get_tree().create_timer(GOODBYE_TIME / 1000.0).timeout
+		if peer == server and server.has_peer(guest):
+			server.remove_peer(guest)
+	elif peer != null and peer.get_peer(guest) != null:
 		peer.get_peer(guest).peer_disconnect_later()
 
 func hear_guest(guest: int, message: Variant) -> void:

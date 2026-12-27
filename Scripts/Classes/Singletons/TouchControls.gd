@@ -72,7 +72,7 @@ var floating_centre := Vector2.ZERO
 var stick := Vector2.ZERO
 var options: Dictionary:
 	get: return Settings.file.touch
-var enabled := OS.has_feature("mobile") or OS.get_cmdline_user_args().has("--touch")
+var enabled := OS.has_feature("mobile") or (OS.has_feature("web") and DisplayServer.is_touchscreen_available()) or OS.get_cmdline_user_args().has("--touch")
 
 func _ready() -> void:
 	layer = 120

@@ -27,7 +27,7 @@ func open(refresh_list := true) -> void:
 
 func open_folder() -> void:
 	var custom_level_path = Global.config_path.path_join("custom_levels")
-	OS.shell_show_in_file_manager(ProjectSettings.globalize_path(custom_level_path))
+	preload("res://Scripts/Parts/WebFiles.gd").open_folder(custom_level_path, ".lvl", refresh)
 
 func _process(_delta: float) -> void:
 	if (Global.multibind_action_just_pressed("ui_back") || Input.is_action_just_pressed("mb_right")) and CustomLineEdit.editing == false:

@@ -6,6 +6,8 @@ const VALID_HASHES := [
 	"c9b34443c0414f3b91ef496d8cfee9fdd72405d673985afa11fb56732c96152b"
 ]
 
+const WebFiles := preload("res://Scripts/Parts/WebFiles.gd")
+
 var args: PackedStringArray
 var rom_arg: String = ""
 @onready var file_dialog = $FileDialog
@@ -118,11 +120,29 @@ func on_file_dropped(files: PackedStringArray) -> void:
 	error()
 	
 func file_prompt_open() -> void:
+	if WebFiles.is_web():
+		WebFiles.pick(".nes,.zip", func(file: Dictionary): file_from_page(file.name, file.bytes))
+		return
 	$FileDialog.show()
 	%SelectRom.disabled = true
 	
 func file_prompt_closed() -> void:
 	%SelectRom.disabled = false
+
+## The page only has what's in the file, so it becomes a file of the game's own first.
+func file_from_page(file_name: String, bytes: PackedByteArray) -> void:
+	if verified_already:
+		return
+	var path := "user://chosen." + file_name.get_extension().to_lower()
+	var file := FileAccess.open(path, FileAccess.WRITE)
+	if file == null:
+		error()
+		return
+	file.store_buffer(bytes)
+	file.close()
+	if handle_rom(path, true):
+		Global.rom_path = Global.ROM_PATH
+	DirAccess.remove_absolute(path)
 
 func file_chosen(path: String) -> void:
 	handle_rom(path, true)

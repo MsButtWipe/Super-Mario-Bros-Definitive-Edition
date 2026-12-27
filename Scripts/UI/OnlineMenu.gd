@@ -47,14 +47,11 @@ func games_changed() -> void:
 func open() -> void:
 	if OnlinePlay.in_room():
 		over_wifi = OnlinePlay.over_wifi
-	for field in ["name", "address", "port"]:
+	for field in ["name", "address"]:
 		if values.get(field, "") == "":
 			values[field] = str(Settings.file.game.get("online_" + field, ""))
 	if values.name == "":
 		values.name = AccountManager.username()
-	if values.port == "":
-		values.port = str(OnlinePlay.DEFAULT_PORT)
-	values.internet = ""
 	super()
 
 func room_changed() -> void:
@@ -73,7 +70,7 @@ func room_changed() -> void:
 		refresh()
 
 func room_needs() -> Array:
-	return [OnlinePlay.may_pick(), OnlinePlay.can_join_in(), needs_internet_address()]
+	return [OnlinePlay.may_pick(), OnlinePlay.can_join_in()]
 
 func row_index(text: String) -> int:
 	return rows.find_custom(func(row): return row.text == text)
@@ -89,14 +86,9 @@ func build_page() -> void:
 			selected_index = 0 if values.get("name", "") == "" else 1
 		"start":
 			add_field("name", "MENU_ONLINE_NAME")
-			add_row("MENU_ONLINE_HOST", go_to.bind("host"))
+			add_row("MENU_ONLINE_HOST", host_game)
 			add_row("MENU_ONLINE_JOIN", go_to.bind("join"))
 			selected_index = 0 if values.get("name", "") == "" else 1
-		"host":
-			title.text = tr("MENU_ONLINE_HOST")
-			add_field("port", "MENU_ONLINE_PORT")
-			add_row("MENU_ONLINE_HOST", host_game)
-			selected_index = 1
 		"join":
 			title.text = tr("MENU_ONLINE_JOIN")
 			add_field("address", "MENU_ONLINE_CODE")
@@ -118,11 +110,7 @@ func build_page() -> void:
 			if OnlinePlay.hosting:
 				add_row("MENU_ONLINE_OTHERS_PICK", change_others_pick)
 			if OnlinePlay.hosting:
-				if not OnlinePlay.over_wifi:
-					add_row("MENU_ONLINE_INTERNET", copy_code.bind(true))
-				add_row("MENU_ONLINE_AT_HOME", copy_code.bind(false))
-				if needs_internet_address():
-					add_field("internet", "MENU_ONLINE_INTERNET_IP")
+				add_row("MENU_ONLINE_ROOM_CODE" if OnlinePlay.room_code != "" else "MENU_ONLINE_AT_HOME", copy_code)
 			add_row("MENU_ONLINE_STOP" if OnlinePlay.hosting else "MENU_ONLINE_LEAVE", leave_game)
 	add_row("MENU_ACCOUNT_BACK", step_back)
 	# The host's room has a lot of rows, and the chat needs some space below it.
@@ -135,7 +123,7 @@ func row_text(row: Dictionary) -> String:
 		var found: Dictionary = finder.games[row.text].game
 		return "%s: %s %d/%d" % [tr("MENU_WIFI_JOIN"), found.name, found.players, OnlinePlay.MAX_PLAYERS]
 	match row.text:
-		"MENU_ONLINE_INTERNET": code = "..." if OnlinePlay.asking_router else OnlinePlay.internet_code()
+		"MENU_ONLINE_ROOM_CODE": code = OnlinePlay.Room.shown(OnlinePlay.room_code)
 		"MENU_ONLINE_AT_HOME": code = OnlinePlay.network_code()
 		"MENU_ONLINE_SAVE" when Global.current_campaign == "SMBANN":
 			# Its levels are chosen one by one.
@@ -160,7 +148,6 @@ func page_note() -> String:
 			if WifiGames.places_to_ask().is_empty():
 				return tr("MENU_ONLINE_ERROR_NO_NETWORK")
 			return tr("MENU_WIFI_LOOKING" if finder.games.is_empty() else "MENU_WIFI_FOUND")
-		"host": return tr("MENU_ONLINE_HOST_NOTE").replace("{PORT}", values.get("port", ""))
 		"join": return tr("MENU_ONLINE_JOIN_NOTE")
 		"room": return tr("MENU_ONLINE_REJOINING") if OnlinePlay.rejoining else room_note()
 	return ""
@@ -178,12 +165,8 @@ func room_note() -> String:
 		text = tr("MENU_ONLINE_WAITING") + "\n" + text
 	return text
 
-## An address that made a code doesn't have to stay in sight.
-func is_hidden_field(field: String) -> bool:
-	return field == "internet" and editing == "" and OnlinePlay.internet_address != ""
-
 func length_of(field: String) -> int:
-	return {"address": 64, "port": 5, "internet": 15}.get(field, OnlinePlay.NAME_LENGTH)
+	return {"address": 64}.get(field, OnlinePlay.NAME_LENGTH)
 
 func error_text(error: String) -> String:
 	var key := "MENU_ONLINE_ERROR_" + error.to_upper()
@@ -192,26 +175,25 @@ func error_text(error: String) -> String:
 	return tr(key) if tr(key) != key else super(error)
 
 func remember() -> void:
-	for field in ["name", "address", "port"]:
+	for field in ["name", "address"]:
 		values[field] = values.get(field, "").strip_edges()
 		Settings.file.game["online_" + field] = values[field]
 	Settings.save_settings()
 
-## The port that was typed, or 0 if it can't be one.
-func typed_port() -> int:
-	var typed: String = values.get("port", "")
-	var number := int(typed) if typed.is_valid_int() else 0
-	return number if number >= 1024 and number <= 65535 else 0
-
 func host_game() -> void:
 	remember()
-	if typed_port() == 0:
-		show_error("port")
-		return
-	await enter(OnlinePlay.host.bind(values.name, typed_port()))
+	await enter(OnlinePlay.host_room.bind(values.name))
 
 func join_game() -> void:
 	remember()
+	if OnlinePlay.Room.is_code(values.address):
+		await enter(OnlinePlay.join_room.bind(values.address, values.name))
+		return
+	# Only the room codes work from a page.
+	if OS.has_feature("web"):
+		show_error("code")
+		return
+	# The longer codes of older versions and of Wi-Fi rooms, which stand for an address.
 	var place := HostCode.read(values.address)
 	if place.is_empty():
 		if HostCode.looks_like_one(values.address):
@@ -254,35 +236,15 @@ func enter(action: Callable) -> void:
 	AudioManager.play_global_sfx("switch")
 	go_to("room")
 
-## The router didn't tell, so the host can type it.
-func needs_internet_address() -> bool:
-	return OnlinePlay.hosting and not OnlinePlay.over_wifi and not OnlinePlay.asking_router and (OnlinePlay.internet_address == "" or values.get("internet", "") != "")
-
-func copy_code(internet: bool) -> void:
-	if internet and OnlinePlay.asking_router:
-		return
-	var code: String = OnlinePlay.internet_code() if internet else OnlinePlay.network_code()
+func copy_code() -> void:
+	var code: String = OnlinePlay.Room.shown(OnlinePlay.room_code) if OnlinePlay.room_code != "" else OnlinePlay.network_code()
 	if code == "":
-		show_error("no_internet" if internet else "no_network")
+		show_error("no_network")
 		return
 	DisplayServer.clipboard_set(code)
 	message = tr("MENU_ACCOUNT_COPIED")
 	message_is_error = false
 	refresh()
-
-func finish_editing() -> void:
-	var field := editing
-	super()
-	if field != "internet":
-		return
-	var typed: String = values.get("internet", "").strip_edges()
-	OnlinePlay.internet_address = typed if HostCode.is_public(typed) else ""
-	if typed != "" and OnlinePlay.internet_address == "":
-		selected_index = rows.find_custom(func(row): return row.field == "internet")
-		show_error("internet_ip")
-	else:
-		selected_index = row_index("MENU_ONLINE_INTERNET")
-		refresh()
 
 func select_row(index: int) -> void:
 	if page == "room" and index != selected_index:

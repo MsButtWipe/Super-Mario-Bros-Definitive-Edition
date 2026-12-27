@@ -10,6 +10,7 @@ var server_url: String = ProjectSettings.get_setting("application/account_server
 
 ## Butt Wipe Accounts work in every Definitive Edition game. Each game has its own save in the account.
 const SAVE_PATH := "/games/smb/save"
+const WebFiles := preload("res://Scripts/Parts/WebFiles.gd")
 const KEY_ITERATIONS := 100_000
 const MAX_UNPACKED_BYTES := 8_000_000
 const SYNC_DELAY := 5.0
@@ -317,6 +318,15 @@ func is_safe_path(path: String) -> bool:
 ## Turns a password into a key slowly, so the password itself never leaves the device.
 func make_key(account_name: String, password: String) -> String:
 	var result := [""]
+	if WebFiles.is_web():
+		var made := [false]
+		WebFiles.make_key(password, "smbde:" + account_name.to_lower(), KEY_ITERATIONS, func(key: String):
+			result[0] = key
+			made[0] = true)
+		while not made[0]:
+			await get_tree().process_frame
+		if result[0] != "":
+			return result[0]
 	var task := WorkerThreadPool.add_task(func():
 		result[0] = pbkdf2(password.to_utf8_buffer(), ("smbde:" + account_name.to_lower()).to_utf8_buffer(), KEY_ITERATIONS).hex_encode())
 	while not WorkerThreadPool.is_task_completed(task):

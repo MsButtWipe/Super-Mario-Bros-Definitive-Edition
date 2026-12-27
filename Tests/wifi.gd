@@ -63,8 +63,8 @@ func run(_part: String) -> void:
 	menu().rows[1].action.call()
 	await until(func(): return menu().page == "room")
 	var texts := menu().rows.map(func(row): return row.text)
-	check("the host's room needs no internet address", OnlinePlay.hosting and OnlinePlay.over_wifi and not OnlinePlay.asking_router
-		and "MENU_ONLINE_AT_HOME" in texts and not "MENU_ONLINE_INTERNET" in texts and not "MENU_ONLINE_INTERNET_IP" in texts)
+	check("the host's room needs no internet address", OnlinePlay.hosting and OnlinePlay.over_wifi
+		and "MENU_ONLINE_AT_HOME" in texts and not "MENU_ONLINE_ROOM_CODE" in texts)
 	var finder := WifiGames.new()
 	finder.port = WIFI_PORT
 	add_child(finder)

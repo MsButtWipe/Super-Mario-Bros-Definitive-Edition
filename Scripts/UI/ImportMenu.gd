@@ -77,7 +77,8 @@ func build_page() -> void:
 			if AccountManager.is_signed_in():
 				if ImportTransfer.is_linked():
 					add_row("IMPORT_FROM_DRIVE", get_from_drive)
-				add_row("IMPORT_FROM_WIFI", go_to.bind("find"))
+				if not OS.has_feature("web"):
+					add_row("IMPORT_FROM_WIFI", go_to.bind("find"))
 				add_row("IMPORT_OWN_FILE", close)
 			else:
 				add_row("MENU_ACCOUNT_LOG_IN", choose_account)
@@ -87,7 +88,8 @@ func build_page() -> void:
 				add_row("IMPORT_UNLINK", go_to.bind("unlink"))
 			elif ImportTransfer.can_link():
 				add_row("IMPORT_LINK", link)
-			add_row("IMPORT_TO_WIFI", go_to.bind("send"))
+			if not OS.has_feature("web"):
+				add_row("IMPORT_TO_WIFI", go_to.bind("send"))
 			add_row("MENU_ACCOUNT_BACK", close)
 		"offer":
 			if AccountManager.is_signed_in():

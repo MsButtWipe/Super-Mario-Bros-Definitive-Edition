@@ -360,7 +360,7 @@ func _process(delta: float) -> void:
 		log_comment("Reloaded resource packs!")
 	
 	## Imagine being such a shit game engine, that you somehow BROKE ALT-F4, SERIOUSLY.
-	if Input.is_key_pressed(KEY_ALT) and Input.is_key_pressed(KEY_4):
+	if Input.is_key_pressed(KEY_ALT) and Input.is_key_pressed(KEY_4) and not OS.has_feature("web"):
 		get_tree().quit()
 	
 	if multibind_action_just_pressed("toggle_fps_count"):

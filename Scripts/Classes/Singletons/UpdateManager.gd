@@ -41,6 +41,11 @@ func folder() -> String:
 func check(again := false) -> void:
 	if state == "checking" or download != null or (state != "" and not again):
 		return
+	# The page always has the newest version.
+	if OS.has_feature("web"):
+		state = "latest"
+		changed.emit()
+		return
 	state = "checking"
 	changed.emit()
 	var http := HTTPRequest.new()
