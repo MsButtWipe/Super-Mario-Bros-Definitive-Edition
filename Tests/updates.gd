@@ -17,6 +17,7 @@ var base := ""
 func _ready() -> void:
 	base = Updater.server
 	Global.config_path = "user://test_updates"
+	Global.shared_path = "user://test_updates"
 	# A run that was stopped halfway leaves things behind.
 	SaveManager.delete_folder("user://test_updates")
 	Updater.platform = "Windows"

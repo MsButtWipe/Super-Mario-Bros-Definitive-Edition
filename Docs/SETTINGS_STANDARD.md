@@ -96,7 +96,7 @@ The rest depends on the game.
 - **Controller** starts with **Deadzone**, 0 to 10, default 5 (half way), saved as `controller/deadzone`. Even at 0, a resting stick must never count as held.
 - Then one row per action. Each has **two** slots; left and right choose the slot, accept starts listening, and Escape clears it.
 - For a platform game, in this order: Jump, Run, Action, Left, Right, Up, Down, Accept, Back, Pause. Other games list their own actions and end with Accept, Back, Pause.
-- The first row is **Profile**, for a mode that comes from another game with other controls, such as mari0. It starts with the controls of the current game, and switching it changes which ones the page shows. Choosing a game switches to its controls by itself. They are saved as `keyboard_mari0` and `controller_mari0`, and the deadzone is the same for all.
+- The first row is **Game**, for a mode that comes from another game with other controls, such as mari0. It starts with the controls of the current game, and switching it changes which ones the page shows. Choosing a game switches to its controls by itself. They are saved as `keyboard_mari0` and `controller_mari0`, and the deadzone is the same for all.
 - The last row is **Reset bindings**. It only resets the section and the profile it is in. F5 does the same.
 - Show button names for the connected controller: Xbox, Nintendo or PlayStation.
 

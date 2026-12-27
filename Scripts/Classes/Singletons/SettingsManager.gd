@@ -224,8 +224,8 @@ const ExtraControls := preload("res://Scripts/Parts/ExtraControls.gd")
 const DEVICES := ["keyboard", "controller"]
 ## What each set of controls adds to the names above: the one for most games, and the one for mari0.
 const PROFILES := ["", "_mari0"]
-## In the font of the game, mari0 alone looks like Mario.
-const PROFILE_NAMES := ["Super Mario", "mari0 Portal"]
+## In the font of the game, mari0 looks like Mario, so it is called Portal Mario.
+const PROFILE_NAMES := ["Super Mario", "Portal Mario"]
 const MENU_DIRECTIONS := ["ui_left", "ui_right", "ui_up", "ui_down"]
 
 ## The set that the settings menu shows, or -1 for the one of the current game.
