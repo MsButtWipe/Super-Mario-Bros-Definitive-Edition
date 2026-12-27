@@ -10,6 +10,10 @@ func _ready() -> void:
 	Global.get_node("GameHUD").hide()
 	if updating: $MarginContainer/ProgressBar/Label.text = "UPDATING ASSETS..."
 	rom = FileAccess.get_file_as_bytes(Global.rom_path)
+	# Without the whole ROM every picture would be wrong, and it would stay that way.
+	if not ROMVerifier.is_valid_copy(rom):
+		error.show()
+		return
 	prg_rom_size = rom[4] * 16384
 	chr_rom = rom.slice(16 + prg_rom_size)
 	await get_tree().create_timer(1, false).timeout
@@ -35,6 +39,7 @@ func generate_resource_pack() -> void:
 	var pack_json: String = FileAccess.get_file_as_string("res://Resources/AssetRipper/ResourcePack/pack_info.json")
 	var pack_dict: Dictionary = JSON.parse_string(pack_json)
 	pack_dict.set("version", Global.ROM_ASSETS_VERSION)
+	pack_dict.set("rom_checked", true)
 	
 	var list_json: String = FileAccess.get_file_as_string(SPRITE_LIST_PATH)
 	var list_dict: Dictionary = JSON.parse_string(list_json)

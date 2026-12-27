@@ -5,6 +5,7 @@ var page_number := 1
 @onready var loading: Label = $LoadingMSG
 @onready var separator: HSeparator = $HSeparator
 
+const WebFiles := preload("res://Scripts/Parts/WebFiles.gd")
 const LSS_URL := "https://levelsharesquare.com"
 
 signal closed
@@ -96,7 +97,7 @@ func grab_levels() -> void:
 	var page_str = "&page=" + str(page_number)
 	var search_query = "&name=" + search.uri_encode()
 	var url = LSS_URL + "/api/levels/filter/" + get_type + "game=" + str(Global.LSS_GAME_ID) + "&authors=1" + filter_str + page_str + "&sortType=" + str(order) + search_query
-	http_request.request(url, [], HTTPClient.METHOD_GET)
+	http_request.request(WebFiles.level_site(url), [], HTTPClient.METHOD_GET)
 
 func level_list_retrieved(result := 0, response_code := 0, headers: PackedStringArray = [], body: PackedByteArray = []) -> void:
 	loading.hide()

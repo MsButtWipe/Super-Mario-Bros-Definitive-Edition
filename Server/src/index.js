@@ -485,10 +485,23 @@ export default {
   },
 };
 
+// LevelShareSquare doesn't let other pages read its levels, so the browser version asks here. Only public levels, only
+// reading, and nothing is stored. Answers are shared for a short while, because the site counts how often it is asked.
+const LEVELS = /^\/v1\/levels\/(filter\/(?:get|featured)|[0-9a-f]{24}(?:\/code)?)$/;
+
+async function passLevels(path, search, env) {
+  const response = await fetch(`${env.LEVEL_SITE ?? "https://levelsharesquare.com"}/api/levels/${path}${search}`, {
+    headers: { "user-agent": "Definitive-Edition" }, cf: { cacheEverything: true, cacheTtlByStatus: { "200-299": 60, "300-599": 0 } },
+  }).catch(() => { throw new ApiError(502, "no_level_site"); });
+  return new Response(response.body, { status: response.status, headers: { "content-type": response.headers.get("content-type") ?? "application/json", "cache-control": "max-age=60" } });
+}
+
 async function answer(request, env) {
-  const { pathname } = new URL(request.url);
+  const { pathname, search } = new URL(request.url);
   const route = `${request.method} ${pathname}`;
   try {
+    const [, levels] = (request.method === "GET" && pathname.match(LEVELS)) || [];
+    if (levels) return await passLevels(levels, search, env);
     const [, game, thing] = pathname.match(/^\/v1\/games\/([a-z0-9]+)\/([a-z]+)$/) ?? [];
     const gameRoute = `${request.method} ${thing}`;
     if (GAMES.has(game) && Object.hasOwn(gameRoutes, gameRoute)) return await gameRoutes[gameRoute](request, env, game);

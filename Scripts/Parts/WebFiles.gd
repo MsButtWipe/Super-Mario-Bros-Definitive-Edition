@@ -92,6 +92,17 @@ static func add_to_zip(zip: ZIPPacker, folder: String, inside: String) -> void:
 
 # --- Other things only a page has ---
 
+const LSS := "https://levelsharesquare.com/api/levels/"
+
+## LevelShareSquare only answers its own pages. So a page asks the account server to pass the question on, or the program
+## that started the page when that runs on this computer.
+static func level_site(url: String) -> String:
+	if not is_web() or not url.begins_with(LSS):
+		return url
+	var here := str(JavaScriptBridge.eval("location.hostname === 'localhost' ? location.origin : ''", true))
+	var server: String = here if here != "" else AccountManager.server_url.trim_suffix("/") + "/v1"
+	return server + "/levels/" + url.trim_prefix(LSS)
+
 ## The same slow key that AccountManager makes, by the browser itself, which takes a moment instead of a minute.
 static func make_key(password: String, salt: String, iterations: int, done: Callable) -> void:
 	waiting = JavaScriptBridge.create_callback(func(args: Array) -> void: done.call(str(args[0])))

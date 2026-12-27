@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
+import { createServer } from "node:http";
 import worker from "../src/index.js";
 import { makeEnv } from "./local.mjs";
 import { listen as listenAsGoogle, makeGoogle } from "./google.mjs";
@@ -25,6 +26,28 @@ test("a page in a browser may ask, and gets errors it can read", async () => {
   const wrong = await worker.fetch(new Request("http://x/v1/save"), env);
   assert.equal(wrong.status, 401);
   assert.equal(wrong.headers.get("access-control-allow-origin"), "*");
+});
+
+test("levels are passed on for browsers, and nothing else is", async () => {
+  const asked = [];
+  const site = createServer((req, res) => { asked.push(req.url); res.writeHead(req.url.includes("9") ? 429 : 200, { "content-type": "application/json" }); res.end('{"levels":[]}'); });
+  await new Promise((done) => site.listen(0, "127.0.0.1", done));
+  const env = { ...makeEnv(), LEVEL_SITE: `http://127.0.0.1:${site.address().port}` };
+  const get = (path, method = "GET") => worker.fetch(new Request("http://x/v1/levels/" + path, { method }), env);
+  const id = "a".repeat(24);
+  const list = await get("filter/get?game=5&page=2");
+  assert.equal(list.headers.get("access-control-allow-origin"), "*");
+  assert.deepEqual(await list.json(), { levels: [] });
+  assert.equal((await get(id)).status, 200);
+  assert.equal((await get(id + "/code")).status, 200);
+  assert.equal((await get("9".repeat(24))).status, 429);
+  const before = asked.length;
+  assert.deepEqual(asked.slice(0, 3), ["/api/levels/filter/get?game=5&page=2", `/api/levels/${id}`, `/api/levels/${id}/code`]);
+  for (const path of ["filter/bookmarks", id + "/delete", "../users", "http://example.com/", "%2e%2e/users", ""]) assert.equal((await get(path)).status, 404, path);
+  assert.equal((await get(id, "POST")).status, 404);
+  assert.equal(asked.length, before);
+  await new Promise((done) => site.close(done));
+  assert.equal((await get(id)).status, 502);
 });
 
 test("sign up, log in and log out", async () => {

@@ -140,8 +140,7 @@ func file_from_page(file_name: String, bytes: PackedByteArray) -> void:
 		return
 	file.store_buffer(bytes)
 	file.close()
-	if handle_rom(path, true):
-		Global.rom_path = Global.ROM_PATH
+	handle_rom(path, true)
 	DirAccess.remove_absolute(path)
 
 func file_chosen(path: String) -> void:
@@ -158,13 +157,15 @@ func handle_rom(path: String, by_player := false) -> bool:
 		else: extension_error()
 		return false
 	Global.rom_path = path
-	copy_rom(path)
+	# A page throws away a dropped or chosen file right after this, before the pictures are made from it.
+	if copy_rom(path) and WebFiles.is_web():
+		Global.rom_path = Global.ROM_PATH
 	verified(by_player)
 	return true
 
-func copy_rom(file_path: String) -> void:
+func copy_rom(file_path: String) -> bool:
 	# Read and written by hand, because files picked on Android are not plain paths.
-	store_copy(FileAccess.get_file_as_bytes(file_path))
+	return store_copy(FileAccess.get_file_as_bytes(file_path))
 
 func store_copy(bytes: PackedByteArray) -> bool:
 	var copy := FileAccess.open(Global.ROM_PATH, FileAccess.WRITE)

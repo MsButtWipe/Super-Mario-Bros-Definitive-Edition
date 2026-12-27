@@ -342,7 +342,9 @@ func check_for_rom() -> void:
 		var pack_dict := {}
 		if FileAccess.file_exists(ROM_ASSETS_PATH + "/pack_info.json"):
 			pack_dict = JSONParser.parse_to_dict(ROM_ASSETS_PATH + "/pack_info.json")
-		if pack_dict.get("version", -1) >= ROM_ASSETS_VERSION:
+		# The first browser version could make wrong pictures from a dropped ROM. Those are made again.
+		var wrong := OS.has_feature("web") and not pack_dict.has("rom_checked")
+		if pack_dict.get("version", -1) >= ROM_ASSETS_VERSION and not wrong:
 			rom_assets_exist = true 
 		else:
 			ResourceGenerator.updating = true

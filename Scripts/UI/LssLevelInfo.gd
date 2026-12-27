@@ -2,6 +2,7 @@ extends VBoxContainer
 
 signal closed
 
+const WebFiles := preload("res://Scripts/Parts/WebFiles.gd")
 const LEVEL_INFO_URL := "https://levelsharesquare.com/api/levels/"
 
 static var level_id := ""
@@ -42,7 +43,7 @@ func setup_visuals(container: OnlineLevelContainer) -> void:
 	%LSSDescription.text = "Fetching Description..."
 	print(saved_stuff)
 	if saved_stuff.is_empty():
-		$Description.request(LEVEL_INFO_URL + container.level_id)
+		$Description.request(WebFiles.level_site(LEVEL_INFO_URL + container.level_id))
 	elif saved_stuff.has("description"):
 		%LSSDescription.text = saved_stuff.description
 	for i in ["level_name", "level_author", "level_id", "thumbnail_url", "level_thumbnail", "difficulty"]:
@@ -69,7 +70,7 @@ func close() -> void:
 func download_level() -> void:
 	DirAccess.make_dir_recursive_absolute(Global.config_path.path_join("custom_levels/downloaded"))
 	var url = "https://levelsharesquare.com/api/levels/" + level_id + "/code"
-	$DownloadLevel.request(url, [], HTTPClient.METHOD_GET)
+	$DownloadLevel.request(WebFiles.level_site(url), [], HTTPClient.METHOD_GET)
 	%Download.text = "DOWNLOADING..."
 
 func open_lss() -> void:
