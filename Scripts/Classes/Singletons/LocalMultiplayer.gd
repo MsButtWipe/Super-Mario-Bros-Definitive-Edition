@@ -10,13 +10,13 @@ const PLAYER_SCENE := "res://Scenes/Prefabs/Entities/Player.tscn"
 const MAX_PLAYERS := 4
 const RESPAWN_TIME := 3.0
 const LEFT_BEHIND_TIME := 0.75
-const ACTIONS := ["jump", "run", "action", "move_left", "move_right", "move_up", "move_down"]
+const ACTIONS := ["jump", "run", "action", "move_left", "move_right", "move_up", "move_down", "spin_jump", "portal_blue", "portal_orange"]
 const COLOURS := [Color("5050FF"), Color("F73910"), Color("1A912E"), Color("FFB762")]
 
 ## Two sets of keys that fit on one keyboard, for playing without controllers.
 const KEY_SETS := [
-	{"move_up": KEY_W, "move_left": KEY_A, "move_down": KEY_S, "move_right": KEY_D, "run": KEY_F, "action": KEY_F, "jump": KEY_G},
-	{"move_up": KEY_UP, "move_left": KEY_LEFT, "move_down": KEY_DOWN, "move_right": KEY_RIGHT, "run": KEY_COMMA, "action": KEY_COMMA, "jump": KEY_PERIOD},
+	{"move_up": KEY_W, "move_left": KEY_A, "move_down": KEY_S, "move_right": KEY_D, "run": KEY_F, "action": KEY_F, "jump": KEY_G, "spin_jump": KEY_H, "portal_blue": KEY_Q, "portal_orange": KEY_E},
+	{"move_up": KEY_UP, "move_left": KEY_LEFT, "move_down": KEY_DOWN, "move_right": KEY_RIGHT, "run": KEY_COMMA, "action": KEY_COMMA, "jump": KEY_PERIOD, "spin_jump": KEY_SLASH, "portal_blue": KEY_K, "portal_orange": KEY_L},
 ]
 
 var mode := Mode.SINGLE
@@ -37,6 +37,8 @@ var last_game := {}
 var split: CanvasLayer = null
 
 var original_controls := {}
+## What someone who plays alone holds. Whoever presses Jump on anything else can join them.
+var first_device := "keys"
 var left_behind := {}
 
 ## Points to everyone who is outside of the picture.
@@ -91,10 +93,14 @@ func stop() -> void:
 func keys_of_first_player() -> Array:
 	var used := []
 	for action in ACTIONS:
-		for event in InputMap.action_get_events(action + "_0"):
+		for event in own_events(action):
 			if event is InputEventKey:
 				used.append(event.keycode if event.keycode != 0 else event.physical_keycode)
 	return used
+
+## The first player's own controls, also while everyone has different ones.
+func own_events(action: String) -> Array:
+	return original_controls.get(action + "_0", InputMap.action_get_events(action + "_0"))
 
 ## The set that doesn't share keys with the first player's own controls.
 func second_key_set() -> int:
@@ -167,8 +173,100 @@ func spawn_partners(level: Level) -> void:
 		partner.player_id = id
 		partner.position = first.position - Vector2(10 * id, 0)
 		first.get_parent().add_child(partner)
+	add_split(level)
+
+func add_split(level: Level) -> void:
 	split = load(SPLIT_SCREEN).new()
 	level.add_child(split)
+
+# --- Joining in the middle of a level ---
+
+func can_join_in_level() -> bool:
+	if Settings.file.gameplay.get("join_in_level", 0) == 0 or mode == Mode.TURNS or player_count() >= MAX_PLAYERS or OnlinePlay.in_room():
+		return false
+	if get_tree().paused or Global.transitioning_scene or not is_instance_valid(Global.current_level) or Global.in_title_screen:
+		return false
+	if not Global.current_game_mode in [Global.GameMode.NONE, Global.GameMode.CAMPAIGN, Global.GameMode.CUSTOM_LEVEL, Global.GameMode.DISCO]:
+		return false
+	var partner := leader()
+	return partner != null and partner.state_machine.state.name == "Normal" and not partner.pipe_cutscene and not (together() and level_over)
+
+func _input(event: InputEvent) -> void:
+	if not event.is_pressed() or event.is_echo():
+		return
+	if can_join_in_level():
+		var device := device_that_jumped(event)
+		if device != "" and not device in (devices if together() else [first_device]):
+			get_viewport().set_input_as_handled()
+			let_in.call_deferred(device)
+	elif mode == Mode.SINGLE:
+		if event is InputEventJoypadButton:
+			first_device = "pad%d" % event.device
+		elif event is InputEventKey or event is InputEventMouseButton or event is InputEventScreenTouch:
+			first_device = "keys"
+
+func device_that_jumped(event: InputEvent) -> String:
+	if event is InputEventKey:
+		if event.physical_keycode == KEY_SETS[second_key_set()]["jump"]:
+			return "keys2"
+		return "keys" if own_events("jump").any(func(own): return own is InputEventKey and own.is_match(event, false)) else ""
+	if event is InputEventJoypadButton:
+		return "pad%d" % event.device if own_events("jump").any(func(own): return own is InputEventJoypadButton and own.button_index == event.button_index) else ""
+	return ""
+
+## Someone who wasn't playing yet appears next to the others.
+func let_in(device: String) -> void:
+	if not can_join_in_level() or device in devices:
+		return
+	var level: Level = Global.current_level
+	var partner := leader()
+	if mode == Mode.SINGLE:
+		mode = Mode.COOP
+		devices.assign([first_device])
+		wins = [0, 0, 0, 0]
+		last_game = {}
+		level_over = false
+		time_is_up = false
+		left_behind.clear()
+	var id := devices.size()
+	devices.append(device)
+	Global.connected_players = devices.size()
+	Global.player_power_states[id] = "0"
+	apply_controls()
+	keep_holding()
+	var player: Player = load(PLAYER_SCENE).instantiate()
+	player.name = "Player%d" % (id + 1)
+	player.player_id = id
+	player.position = partner.position
+	partner.get_parent().add_child(player)
+	player.gravity_vector = partner.gravity_vector
+	player.global_rotation = partner.global_rotation
+	move_to_partner(player, partner)
+	AudioManager.play_global_sfx("switch")
+	# It has a view for everyone, so it starts again with one more.
+	if is_instance_valid(split):
+		split.free()
+	add_split(level)
+
+## New controls forget what is being held, but whoever was walking should go on.
+func keep_holding() -> void:
+	for id in devices.size():
+		for action in ACTIONS:
+			var full_name := "%s_%d" % [action, id]
+			Input.action_release(full_name)
+			if not action in ["move_left", "move_right", "move_up", "move_down", "run"]:
+				continue
+			for event in InputMap.action_get_events(full_name):
+				var again: InputEvent = event.duplicate()
+				if event is InputEventKey and (Input.is_physical_key_pressed(event.physical_keycode) if event.physical_keycode != 0 else Input.is_key_pressed(event.keycode)):
+					again.pressed = true
+				elif event is InputEventJoypadButton and Input.is_joy_button_pressed(event.device, event.button_index):
+					again.pressed = true
+				elif event is InputEventJoypadMotion and Input.get_joy_axis(event.device, event.axis) * event.axis_value > 0.25:
+					again.axis_value = Input.get_joy_axis(event.device, event.axis)
+				else:
+					continue
+				Input.parse_input_event(again)
 
 func is_split() -> bool:
 	return is_instance_valid(split) and split.active

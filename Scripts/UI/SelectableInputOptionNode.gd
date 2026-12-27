@@ -54,6 +54,13 @@ func _process(_delta: float) -> void:
 	$Title.text = tr(title) + ":"
 	$Cursor.modulate.a = int(selected)
 
+## The tab of the settings that this is on.
+func page() -> Node:
+	var found := get_parent()
+	while not "can_input" in found:
+		found = found.get_parent()
+	return found
+
 func update_value() -> void:
 	if awaiting_input:
 		$Value.text = "Press Any..."
@@ -80,7 +87,7 @@ func begin_remap() -> void:
 	$Timer.start()
 	rebinding_input = true
 	can_remap = false
-	get_parent().can_input = false
+	page().can_input = false
 	await get_tree().create_timer(0.1).timeout
 	awaiting_input = true
 	update_value()
@@ -133,7 +140,7 @@ func map_event_to_action(event, idx := 0) -> void:
 	awaiting_input = false
 	await get_tree().create_timer(0.1).timeout
 	rebinding_input = false
-	get_parent().can_input = true
+	page().can_input = true
 	can_remap = true
 	update_value()
 
@@ -191,6 +198,6 @@ func cancel_remap() -> void:
 	awaiting_input = false
 	await get_tree().create_timer(0.1).timeout
 	rebinding_input = false
-	get_parent().can_input = true
+	page().can_input = true
 	can_remap = true
 	update_value()

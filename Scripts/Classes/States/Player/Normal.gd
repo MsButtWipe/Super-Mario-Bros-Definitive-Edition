@@ -1,5 +1,7 @@
 extends PlayerState
 
+const MoreMoves := preload("res://Scripts/Parts/MoreMoves.gd")
+
 var swim_up_meter := 0.0
 
 var jump_queued := false
@@ -27,6 +29,8 @@ func physics_update(delta: float) -> void:
 		grounded(delta)
 	else:
 		in_air()
+		if state_machine.state != self:
+			return
 	handle_movement(delta)
 	handle_death_pits()
 
@@ -73,6 +77,9 @@ func grounded(delta: float) -> void:
 			return
 		else:
 			player.jump()
+	elif MoreMoves.wants_spin(player):
+		MoreMoves.spin_jump(player)
+		return
 	if jump_queued and not (player.in_water or player.flight_meter > 0):
 		if player.spring_bouncing == false:
 			player.jump()
@@ -179,13 +186,16 @@ func in_air() -> void:
 		else:
 			jump_queued = true
 			jump_buffer = player.physics_params("JUMP_BUFFER")
+	elif Global.player_action_just_pressed("move_down", player.player_id) and MoreMoves.is_allowed("ground_pound") \
+			and not (player.in_water or player.flight_meter > 0 or player.crouching or player.spring_bouncing):
+		state_machine.transition_to("GroundPound")
 
 func handle_air_movement(delta: float) -> void:
 	if player.input_direction != 0:
 		air_acceleration(delta)
 	else:
 		deceleration(delta, true)
-	if Global.player_action_pressed("jump", player.player_id) == false and player.has_jumped and not player.jump_cancelled:
+	if not MoreMoves.holds_jump(player) and player.has_jumped and not player.jump_cancelled:
 		player.jump_cancelled = true
 		if sign(player.gravity_vector.y * player.velocity.y) < 0.0:
 			player.velocity.y /= player.physics_params("JUMP_CANCEL_DIVIDE")
@@ -265,6 +275,9 @@ func handle_animations() -> void:
 	var animation = get_animation_name()
 	player.sprite.speed_scale = 1
 	player.sprite.scale.x = player.direction * player.gravity_vector.y
+	if player.spinning:
+		MoreMoves.show_spin(player)
+		return
 	for i in ["Walk", "Move", "Run", "Jog"]:
 		if animation.ends_with(i):
 			player.sprite.speed_scale = abs(player.velocity.x) / player.physics_params("MOVE_ANIM_SPEED_DIV", player.COSMETIC_PARAMETERS)

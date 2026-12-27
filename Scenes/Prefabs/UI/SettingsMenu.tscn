@@ -43,7 +43,7 @@ script/source = "extends Node
 
 var input_nodes := []
 
-var actions := [\"jump\", \"run\", \"action\", \"move_left\", \"move_right\", \"move_up\", \"move_down\", \"ui_accept\", \"ui_back\", \"pause\"]
+var actions := [\"jump\", \"run\", \"action\", \"spin_jump\", \"portal_blue\", \"portal_orange\", \"move_left\", \"move_right\", \"move_up\", \"move_down\", \"ui_accept\", \"ui_back\", \"pause\"]
 
 @export_enum(\"Keyboard\", \"Controller\") var type := 0
 
@@ -53,7 +53,7 @@ func _ready() -> void:
 
 func get_input_nodes() -> void:
 	input_nodes.clear()
-	for i in get_parent().get_children():
+	for i in get_parent().options:
 		if i is SelectableInputOption:
 			input_nodes.append(i)
 
@@ -65,9 +65,8 @@ func _process(_delta: float) -> void:
 func reset_inputs() -> void:
 	if Global.connected_players > 1:
 		return
-	InputMap.load_from_project_settings()
+	Settings.load_first_controls()
 	save_inputs()
-	Settings.apply_deadzone()
 	Settings.save_settings()
 	get_tree().call_group(\"Options\", \"update_starting_values\")
 
@@ -631,7 +630,7 @@ size_flags_vertical = 3
 theme_override_constants/separation = -4
 script = ExtResource("4_avtty")
 category_name = "SETTINGS_GAMEPLAY"
-options = [NodePath("ScrollContainer/VBoxContainer/PhysicsStyle"), NodePath("ScrollContainer/VBoxContainer/Checkpoints"), NodePath("ScrollContainer/VBoxContainer/BackScroll"), NodePath("ScrollContainer/VBoxContainer/BowserBehaviour"), NodePath("ScrollContainer/VBoxContainer/HammerBroBehaviour"), NodePath("ScrollContainer/VBoxContainer/LakituBehaviour"), NodePath("ScrollContainer/VBoxContainer/SpinyBehaviour"), NodePath("ScrollContainer/VBoxContainer/SplitScreen")]
+options = [NodePath("ScrollContainer/VBoxContainer/PhysicsStyle"), NodePath("ScrollContainer/VBoxContainer/Checkpoints"), NodePath("ScrollContainer/VBoxContainer/BackScroll"), NodePath("ScrollContainer/VBoxContainer/BowserBehaviour"), NodePath("ScrollContainer/VBoxContainer/HammerBroBehaviour"), NodePath("ScrollContainer/VBoxContainer/LakituBehaviour"), NodePath("ScrollContainer/VBoxContainer/SpinyBehaviour"), NodePath("ScrollContainer/VBoxContainer/SplitScreen"), NodePath("ScrollContainer/VBoxContainer/JoinInLevel"), NodePath("ScrollContainer/VBoxContainer/SkipCutscenes"), NodePath("ScrollContainer/VBoxContainer/SpinJump"), NodePath("ScrollContainer/VBoxContainer/GroundPound"), NodePath("ScrollContainer/VBoxContainer/PortalGun")]
 description_node = NodePath("Description/AutoScrollContainer/MarginContainer/Desc")
 scroll_container = NodePath("ScrollContainer")
 
@@ -712,6 +711,46 @@ option_key = "split_screen"
 title = "DIFFI_SPLIT"
 value_descs = Array[String](["DESC_SPLIT_0", "DESC_SPLIT_1", "DESC_SPLIT_2"])
 values = ["DIFFI_SPLIT_0", "DIFFI_SPLIT_1", "DIFFI_SPLIT_2"]
+settings_category = "gameplay"
+
+[node name="JoinInLevel" parent="PanelContainer/MarginContainer/VBoxContainer/Gameplay/ScrollContainer/VBoxContainer" unique_id=439411458 groups=["Options"] instance=ExtResource("3_dl6kk")]
+layout_mode = 2
+option_key = "join_in_level"
+title = "DIFFI_JOIN"
+value_descs = Array[String](["DESC_JOIN_0", "DESC_JOIN_1"])
+values = ["SETTING_OFF", "SETTING_ON"]
+settings_category = "gameplay"
+
+[node name="SkipCutscenes" parent="PanelContainer/MarginContainer/VBoxContainer/Gameplay/ScrollContainer/VBoxContainer" unique_id=439411459 groups=["Options"] instance=ExtResource("3_dl6kk")]
+layout_mode = 2
+option_key = "skip_cutscenes"
+title = "DIFFI_SKIP"
+value_descs = Array[String](["DESC_SKIP_0", "DESC_SKIP_1"])
+values = ["SETTING_OFF", "SETTING_ON"]
+settings_category = "gameplay"
+
+[node name="SpinJump" parent="PanelContainer/MarginContainer/VBoxContainer/Gameplay/ScrollContainer/VBoxContainer" unique_id=439411460 groups=["Options"] instance=ExtResource("3_dl6kk")]
+layout_mode = 2
+option_key = "spin_jump"
+title = "DIFFI_SPIN"
+value_descs = Array[String](["DESC_SPIN_0", "DESC_SPIN_1"])
+values = ["SETTING_OFF", "SETTING_ON"]
+settings_category = "gameplay"
+
+[node name="GroundPound" parent="PanelContainer/MarginContainer/VBoxContainer/Gameplay/ScrollContainer/VBoxContainer" unique_id=439411461 groups=["Options"] instance=ExtResource("3_dl6kk")]
+layout_mode = 2
+option_key = "ground_pound"
+title = "DIFFI_POUND"
+value_descs = Array[String](["DESC_POUND_0", "DESC_POUND_1"])
+values = ["SETTING_OFF", "SETTING_ON"]
+settings_category = "gameplay"
+
+[node name="PortalGun" parent="PanelContainer/MarginContainer/VBoxContainer/Gameplay/ScrollContainer/VBoxContainer" unique_id=439411462 groups=["Options"] instance=ExtResource("3_dl6kk")]
+layout_mode = 2
+option_key = "portal_gun"
+title = "DIFFI_PORTAL"
+value_descs = Array[String](["DESC_PORTAL_0", "DESC_PORTAL_1"])
+values = ["SETTING_OFF", "SETTING_ON"]
 settings_category = "gameplay"
 
 [node name="HSeparator" type="HSeparator" parent="PanelContainer/MarginContainer/VBoxContainer/Gameplay" unique_id=1702276510]
@@ -867,65 +906,92 @@ uppercase = true
 [node name="DifficultySetter" type="Node" parent="PanelContainer/MarginContainer/VBoxContainer/Difficulty" unique_id=1509049297]
 script = ExtResource("10_2qqpf")
 
-[node name="KeyboardControls" type="VBoxContainer" parent="PanelContainer/MarginContainer/VBoxContainer" unique_id=458097214 node_paths=PackedStringArray("options")]
+[node name="KeyboardControls" type="VBoxContainer" parent="PanelContainer/MarginContainer/VBoxContainer" unique_id=458097214 node_paths=PackedStringArray("options", "scroll_container")]
 visible = false
 layout_mode = 2
 size_flags_vertical = 3
 theme_override_constants/separation = -4
 script = ExtResource("4_avtty")
 category_name = "SETTINGS_KEYBOARD"
-options = [NodePath("Jump"), NodePath("Run"), NodePath("Action"), NodePath("Left"), NodePath("Right"), NodePath("Up"), NodePath("Down"), NodePath("Accept"), NodePath("Back"), NodePath("Pause")]
+options = [NodePath("ScrollContainer/VBoxContainer/Jump"), NodePath("ScrollContainer/VBoxContainer/Run"), NodePath("ScrollContainer/VBoxContainer/Action"), NodePath("ScrollContainer/VBoxContainer/SpinJump"), NodePath("ScrollContainer/VBoxContainer/PortalBlue"), NodePath("ScrollContainer/VBoxContainer/PortalOrange"), NodePath("ScrollContainer/VBoxContainer/Left"), NodePath("ScrollContainer/VBoxContainer/Right"), NodePath("ScrollContainer/VBoxContainer/Up"), NodePath("ScrollContainer/VBoxContainer/Down"), NodePath("ScrollContainer/VBoxContainer/Accept"), NodePath("ScrollContainer/VBoxContainer/Back"), NodePath("ScrollContainer/VBoxContainer/Pause")]
+scroll_container = NodePath("ScrollContainer")
 
 [node name="Control" type="Control" parent="PanelContainer/MarginContainer/VBoxContainer/KeyboardControls" unique_id=415842357]
 custom_minimum_size = Vector2(0, 4)
 layout_mode = 2
 
-[node name="Jump" parent="PanelContainer/MarginContainer/VBoxContainer/KeyboardControls" unique_id=1891226481 groups=["Options"] instance=ExtResource("9_ksnto")]
+[node name="ScrollContainer" type="ScrollContainer" parent="PanelContainer/MarginContainer/VBoxContainer/KeyboardControls" unique_id=790001]
+layout_mode = 2
+size_flags_vertical = 3
+follow_focus = true
+
+[node name="VBoxContainer" type="VBoxContainer" parent="PanelContainer/MarginContainer/VBoxContainer/KeyboardControls/ScrollContainer" unique_id=790002]
+layout_mode = 2
+size_flags_horizontal = 3
+size_flags_vertical = 3
+theme_override_constants/separation = -4
+
+[node name="Jump" parent="PanelContainer/MarginContainer/VBoxContainer/KeyboardControls/ScrollContainer/VBoxContainer" unique_id=1891226481 groups=["Options"] instance=ExtResource("9_ksnto")]
 layout_mode = 2
 action_names = ["jump"]
 title = "ACTION_JUMP"
 
-[node name="Run" parent="PanelContainer/MarginContainer/VBoxContainer/KeyboardControls" unique_id=207402182 groups=["Options"] instance=ExtResource("9_ksnto")]
+[node name="Run" parent="PanelContainer/MarginContainer/VBoxContainer/KeyboardControls/ScrollContainer/VBoxContainer" unique_id=207402182 groups=["Options"] instance=ExtResource("9_ksnto")]
 layout_mode = 2
 action_names = ["run"]
 title = "ACTION_RUN"
 
-[node name="Action" parent="PanelContainer/MarginContainer/VBoxContainer/KeyboardControls" unique_id=33460155 groups=["Options"] instance=ExtResource("9_ksnto")]
+[node name="Action" parent="PanelContainer/MarginContainer/VBoxContainer/KeyboardControls/ScrollContainer/VBoxContainer" unique_id=33460155 groups=["Options"] instance=ExtResource("9_ksnto")]
 layout_mode = 2
 action_names = ["action"]
 title = "ACTION_ACTION"
 
-[node name="Left" parent="PanelContainer/MarginContainer/VBoxContainer/KeyboardControls" unique_id=462908559 groups=["Options"] instance=ExtResource("9_ksnto")]
+[node name="SpinJump" parent="PanelContainer/MarginContainer/VBoxContainer/KeyboardControls/ScrollContainer/VBoxContainer" unique_id=790003 groups=["Options"] instance=ExtResource("9_ksnto")]
+layout_mode = 2
+action_names = ["spin_jump"]
+title = "ACTION_SPIN_JUMP"
+
+[node name="PortalBlue" parent="PanelContainer/MarginContainer/VBoxContainer/KeyboardControls/ScrollContainer/VBoxContainer" unique_id=790004 groups=["Options"] instance=ExtResource("9_ksnto")]
+layout_mode = 2
+action_names = ["portal_blue"]
+title = "ACTION_PORTAL_BLUE"
+
+[node name="PortalOrange" parent="PanelContainer/MarginContainer/VBoxContainer/KeyboardControls/ScrollContainer/VBoxContainer" unique_id=790005 groups=["Options"] instance=ExtResource("9_ksnto")]
+layout_mode = 2
+action_names = ["portal_orange"]
+title = "ACTION_PORTAL_ORANGE"
+
+[node name="Left" parent="PanelContainer/MarginContainer/VBoxContainer/KeyboardControls/ScrollContainer/VBoxContainer" unique_id=462908559 groups=["Options"] instance=ExtResource("9_ksnto")]
 layout_mode = 2
 action_names = ["move_left", "ui_left"]
 title = "ACTION_LEFT"
 
-[node name="Right" parent="PanelContainer/MarginContainer/VBoxContainer/KeyboardControls" unique_id=1927828576 groups=["Options"] instance=ExtResource("9_ksnto")]
+[node name="Right" parent="PanelContainer/MarginContainer/VBoxContainer/KeyboardControls/ScrollContainer/VBoxContainer" unique_id=1927828576 groups=["Options"] instance=ExtResource("9_ksnto")]
 layout_mode = 2
 action_names = ["move_right", "ui_right"]
 title = "ACTION_RIGHT"
 
-[node name="Up" parent="PanelContainer/MarginContainer/VBoxContainer/KeyboardControls" unique_id=1522221587 groups=["Options"] instance=ExtResource("9_ksnto")]
+[node name="Up" parent="PanelContainer/MarginContainer/VBoxContainer/KeyboardControls/ScrollContainer/VBoxContainer" unique_id=1522221587 groups=["Options"] instance=ExtResource("9_ksnto")]
 layout_mode = 2
 action_names = ["move_up", "ui_up"]
 title = "ACTION_UP"
 
-[node name="Down" parent="PanelContainer/MarginContainer/VBoxContainer/KeyboardControls" unique_id=1135692591 groups=["Options"] instance=ExtResource("9_ksnto")]
+[node name="Down" parent="PanelContainer/MarginContainer/VBoxContainer/KeyboardControls/ScrollContainer/VBoxContainer" unique_id=1135692591 groups=["Options"] instance=ExtResource("9_ksnto")]
 layout_mode = 2
 action_names = ["move_down", "ui_down"]
 title = "ACTION_DOWN"
 
-[node name="Accept" parent="PanelContainer/MarginContainer/VBoxContainer/KeyboardControls" unique_id=1468594018 groups=["Options"] instance=ExtResource("9_ksnto")]
+[node name="Accept" parent="PanelContainer/MarginContainer/VBoxContainer/KeyboardControls/ScrollContainer/VBoxContainer" unique_id=1468594018 groups=["Options"] instance=ExtResource("9_ksnto")]
 layout_mode = 2
 action_names = ["ui_accept"]
 title = "ACTION_ACCEPT"
 
-[node name="Back" parent="PanelContainer/MarginContainer/VBoxContainer/KeyboardControls" unique_id=1594400469 groups=["Options"] instance=ExtResource("9_ksnto")]
+[node name="Back" parent="PanelContainer/MarginContainer/VBoxContainer/KeyboardControls/ScrollContainer/VBoxContainer" unique_id=1594400469 groups=["Options"] instance=ExtResource("9_ksnto")]
 layout_mode = 2
 action_names = ["ui_back"]
 title = "ACTION_BACK"
 
-[node name="Pause" parent="PanelContainer/MarginContainer/VBoxContainer/KeyboardControls" unique_id=954449538 groups=["Options"] instance=ExtResource("9_ksnto")]
+[node name="Pause" parent="PanelContainer/MarginContainer/VBoxContainer/KeyboardControls/ScrollContainer/VBoxContainer" unique_id=954449538 groups=["Options"] instance=ExtResource("9_ksnto")]
 layout_mode = 2
 action_names = ["pause"]
 title = "ACTION_PAUSE"
@@ -940,89 +1006,122 @@ size_flags_vertical = 10
 text = "SETTINGS_INPUT_RESET"
 uppercase = true
 
-[node name="Controller" type="VBoxContainer" parent="PanelContainer/MarginContainer/VBoxContainer" unique_id=1141401155 node_paths=PackedStringArray("options")]
+[node name="Controller" type="VBoxContainer" parent="PanelContainer/MarginContainer/VBoxContainer" unique_id=1141401155 node_paths=PackedStringArray("options", "scroll_container")]
 visible = false
 layout_mode = 2
 size_flags_vertical = 3
 theme_override_constants/separation = -4
 script = ExtResource("4_avtty")
 category_name = "SETTINGS_CONTROLLER"
-options = [NodePath("Deadzone"), NodePath("Jump"), NodePath("Run"), NodePath("Action"), NodePath("Left"), NodePath("Right"), NodePath("Up"), NodePath("Down"), NodePath("Accept"), NodePath("Back"), NodePath("Pause")]
-
-[node name="Deadzone" parent="PanelContainer/MarginContainer/VBoxContainer/Controller" unique_id=1191660399 groups=["Options"] instance=ExtResource("7_om3lc")]
-layout_mode = 2
-settings_key = "controller"
-option_key = "deadzone"
-title = "Deadzone"
+options = [NodePath("ScrollContainer/VBoxContainer/Deadzone"), NodePath("ScrollContainer/VBoxContainer/Jump"), NodePath("ScrollContainer/VBoxContainer/Run"), NodePath("ScrollContainer/VBoxContainer/Action"), NodePath("ScrollContainer/VBoxContainer/SpinJump"), NodePath("ScrollContainer/VBoxContainer/PortalBlue"), NodePath("ScrollContainer/VBoxContainer/PortalOrange"), NodePath("ScrollContainer/VBoxContainer/Left"), NodePath("ScrollContainer/VBoxContainer/Right"), NodePath("ScrollContainer/VBoxContainer/Up"), NodePath("ScrollContainer/VBoxContainer/Down"), NodePath("ScrollContainer/VBoxContainer/Accept"), NodePath("ScrollContainer/VBoxContainer/Back"), NodePath("ScrollContainer/VBoxContainer/Pause")]
+scroll_container = NodePath("ScrollContainer")
 
 [node name="Control" type="Control" parent="PanelContainer/MarginContainer/VBoxContainer/Controller" unique_id=1430586928]
 custom_minimum_size = Vector2(0, 4)
 layout_mode = 2
 
-[node name="Jump" parent="PanelContainer/MarginContainer/VBoxContainer/Controller" unique_id=1393611242 groups=["Options"] instance=ExtResource("9_ksnto")]
+[node name="ScrollContainer" type="ScrollContainer" parent="PanelContainer/MarginContainer/VBoxContainer/Controller" unique_id=790101]
+layout_mode = 2
+size_flags_vertical = 3
+follow_focus = true
+
+[node name="VBoxContainer" type="VBoxContainer" parent="PanelContainer/MarginContainer/VBoxContainer/Controller/ScrollContainer" unique_id=790102]
+layout_mode = 2
+size_flags_horizontal = 3
+size_flags_vertical = 3
+theme_override_constants/separation = -4
+
+[node name="Deadzone" parent="PanelContainer/MarginContainer/VBoxContainer/Controller/ScrollContainer/VBoxContainer" unique_id=1191660399 groups=["Options"] instance=ExtResource("7_om3lc")]
+layout_mode = 2
+settings_key = "controller"
+option_key = "deadzone"
+title = "Deadzone"
+
+[node name="Jump" parent="PanelContainer/MarginContainer/VBoxContainer/Controller/ScrollContainer/VBoxContainer" unique_id=1393611242 groups=["Options"] instance=ExtResource("9_ksnto")]
 layout_mode = 2
 settings_category = "controller"
 action_names = ["jump"]
 title = "ACTION_JUMP"
 type = 1
 
-[node name="Run" parent="PanelContainer/MarginContainer/VBoxContainer/Controller" unique_id=1985367240 groups=["Options"] instance=ExtResource("9_ksnto")]
+[node name="Run" parent="PanelContainer/MarginContainer/VBoxContainer/Controller/ScrollContainer/VBoxContainer" unique_id=1985367240 groups=["Options"] instance=ExtResource("9_ksnto")]
 layout_mode = 2
 settings_category = "controller"
 action_names = ["run"]
 title = "ACTION_RUN"
 type = 1
 
-[node name="Action" parent="PanelContainer/MarginContainer/VBoxContainer/Controller" unique_id=1028563316 groups=["Options"] instance=ExtResource("9_ksnto")]
+[node name="Action" parent="PanelContainer/MarginContainer/VBoxContainer/Controller/ScrollContainer/VBoxContainer" unique_id=1028563316 groups=["Options"] instance=ExtResource("9_ksnto")]
 layout_mode = 2
 settings_category = "controller"
 action_names = ["action"]
 title = "ACTION_ACTION"
 type = 1
 
-[node name="Left" parent="PanelContainer/MarginContainer/VBoxContainer/Controller" unique_id=1304857299 groups=["Options"] instance=ExtResource("9_ksnto")]
+[node name="SpinJump" parent="PanelContainer/MarginContainer/VBoxContainer/Controller/ScrollContainer/VBoxContainer" unique_id=790103 groups=["Options"] instance=ExtResource("9_ksnto")]
+layout_mode = 2
+settings_category = "controller"
+action_names = ["spin_jump"]
+title = "ACTION_SPIN_JUMP"
+type = 1
+
+[node name="PortalBlue" parent="PanelContainer/MarginContainer/VBoxContainer/Controller/ScrollContainer/VBoxContainer" unique_id=790104 groups=["Options"] instance=ExtResource("9_ksnto")]
+layout_mode = 2
+settings_category = "controller"
+action_names = ["portal_blue"]
+title = "ACTION_PORTAL_BLUE"
+type = 1
+
+[node name="PortalOrange" parent="PanelContainer/MarginContainer/VBoxContainer/Controller/ScrollContainer/VBoxContainer" unique_id=790105 groups=["Options"] instance=ExtResource("9_ksnto")]
+layout_mode = 2
+settings_category = "controller"
+action_names = ["portal_orange"]
+title = "ACTION_PORTAL_ORANGE"
+type = 1
+
+[node name="Left" parent="PanelContainer/MarginContainer/VBoxContainer/Controller/ScrollContainer/VBoxContainer" unique_id=1304857299 groups=["Options"] instance=ExtResource("9_ksnto")]
 layout_mode = 2
 settings_category = "controller"
 action_names = ["move_left", "ui_left"]
 title = "ACTION_LEFT"
 type = 1
 
-[node name="Right" parent="PanelContainer/MarginContainer/VBoxContainer/Controller" unique_id=835561740 groups=["Options"] instance=ExtResource("9_ksnto")]
+[node name="Right" parent="PanelContainer/MarginContainer/VBoxContainer/Controller/ScrollContainer/VBoxContainer" unique_id=835561740 groups=["Options"] instance=ExtResource("9_ksnto")]
 layout_mode = 2
 settings_category = "controller"
 action_names = ["move_right", "ui_right"]
 title = "ACTION_RIGHT"
 type = 1
 
-[node name="Up" parent="PanelContainer/MarginContainer/VBoxContainer/Controller" unique_id=1499533474 groups=["Options"] instance=ExtResource("9_ksnto")]
+[node name="Up" parent="PanelContainer/MarginContainer/VBoxContainer/Controller/ScrollContainer/VBoxContainer" unique_id=1499533474 groups=["Options"] instance=ExtResource("9_ksnto")]
 layout_mode = 2
 settings_category = "controller"
 action_names = ["move_up", "ui_up"]
 title = "ACTION_UP"
 type = 1
 
-[node name="Down" parent="PanelContainer/MarginContainer/VBoxContainer/Controller" unique_id=948140637 groups=["Options"] instance=ExtResource("9_ksnto")]
+[node name="Down" parent="PanelContainer/MarginContainer/VBoxContainer/Controller/ScrollContainer/VBoxContainer" unique_id=948140637 groups=["Options"] instance=ExtResource("9_ksnto")]
 layout_mode = 2
 settings_category = "controller"
 action_names = ["move_down", "ui_down"]
 title = "ACTION_DOWN"
 type = 1
 
-[node name="Accept" parent="PanelContainer/MarginContainer/VBoxContainer/Controller" unique_id=865558204 groups=["Options"] instance=ExtResource("9_ksnto")]
+[node name="Accept" parent="PanelContainer/MarginContainer/VBoxContainer/Controller/ScrollContainer/VBoxContainer" unique_id=865558204 groups=["Options"] instance=ExtResource("9_ksnto")]
 layout_mode = 2
 settings_category = "controller"
 action_names = ["ui_accept"]
 title = "ACTION_ACCEPT"
 type = 1
 
-[node name="Back" parent="PanelContainer/MarginContainer/VBoxContainer/Controller" unique_id=511083773 groups=["Options"] instance=ExtResource("9_ksnto")]
+[node name="Back" parent="PanelContainer/MarginContainer/VBoxContainer/Controller/ScrollContainer/VBoxContainer" unique_id=511083773 groups=["Options"] instance=ExtResource("9_ksnto")]
 layout_mode = 2
 settings_category = "controller"
 action_names = ["ui_back"]
 title = "ACTION_BACK"
 type = 1
 
-[node name="Pause" parent="PanelContainer/MarginContainer/VBoxContainer/Controller" unique_id=415481594 groups=["Options"] instance=ExtResource("9_ksnto")]
+[node name="Pause" parent="PanelContainer/MarginContainer/VBoxContainer/Controller/ScrollContainer/VBoxContainer" unique_id=415481594 groups=["Options"] instance=ExtResource("9_ksnto")]
 layout_mode = 2
 settings_category = "controller"
 action_names = ["pause"]
@@ -1234,6 +1333,11 @@ uppercase = true
 [connection signal="value_changed" from="PanelContainer/MarginContainer/VBoxContainer/Gameplay/ScrollContainer/VBoxContainer/PhysicsStyle" to="PanelContainer/MarginContainer/VBoxContainer/Gameplay/DifficultySetter" method="physics_style_changed"]
 [connection signal="value_changed" from="PanelContainer/MarginContainer/VBoxContainer/Gameplay/ScrollContainer/VBoxContainer/Checkpoints" to="PanelContainer/MarginContainer/VBoxContainer/Gameplay/DifficultySetter" method="checkpoint_changed"]
 [connection signal="value_changed" from="PanelContainer/MarginContainer/VBoxContainer/Gameplay/ScrollContainer/VBoxContainer/SplitScreen" to="PanelContainer/MarginContainer/VBoxContainer/Gameplay/DifficultySetter" method="split_screen_changed"]
+[connection signal="value_changed" from="PanelContainer/MarginContainer/VBoxContainer/Gameplay/ScrollContainer/VBoxContainer/JoinInLevel" to="PanelContainer/MarginContainer/VBoxContainer/Gameplay/DifficultySetter" method="join_in_level_changed"]
+[connection signal="value_changed" from="PanelContainer/MarginContainer/VBoxContainer/Gameplay/ScrollContainer/VBoxContainer/SkipCutscenes" to="PanelContainer/MarginContainer/VBoxContainer/Gameplay/DifficultySetter" method="skip_cutscenes_changed"]
+[connection signal="value_changed" from="PanelContainer/MarginContainer/VBoxContainer/Gameplay/ScrollContainer/VBoxContainer/SpinJump" to="PanelContainer/MarginContainer/VBoxContainer/Gameplay/DifficultySetter" method="spin_jump_changed"]
+[connection signal="value_changed" from="PanelContainer/MarginContainer/VBoxContainer/Gameplay/ScrollContainer/VBoxContainer/GroundPound" to="PanelContainer/MarginContainer/VBoxContainer/Gameplay/DifficultySetter" method="ground_pound_changed"]
+[connection signal="value_changed" from="PanelContainer/MarginContainer/VBoxContainer/Gameplay/ScrollContainer/VBoxContainer/PortalGun" to="PanelContainer/MarginContainer/VBoxContainer/Gameplay/DifficultySetter" method="portal_gun_changed"]
 [connection signal="value_changed" from="PanelContainer/MarginContainer/VBoxContainer/Gameplay/ScrollContainer/VBoxContainer/BackScroll" to="PanelContainer/MarginContainer/VBoxContainer/Gameplay/DifficultySetter" method="backscroll_changed"]
 [connection signal="value_changed" from="PanelContainer/MarginContainer/VBoxContainer/Gameplay/ScrollContainer/VBoxContainer/BowserBehaviour" to="PanelContainer/MarginContainer/VBoxContainer/Gameplay/DifficultySetter" method="bowser_style_changed"]
 [connection signal="value_changed" from="PanelContainer/MarginContainer/VBoxContainer/Gameplay/ScrollContainer/VBoxContainer/HammerBroBehaviour" to="PanelContainer/MarginContainer/VBoxContainer/Gameplay/DifficultySetter" method="hammer_bro_style_changed"]
@@ -1246,7 +1350,7 @@ uppercase = true
 [connection signal="value_changed" from="PanelContainer/MarginContainer/VBoxContainer/Difficulty/ScrollContainer/VBoxContainer/GameOverStyle" to="PanelContainer/MarginContainer/VBoxContainer/Difficulty/DifficultySetter" method="game_over_changed"]
 [connection signal="value_changed" from="PanelContainer/MarginContainer/VBoxContainer/Difficulty/ScrollContainer/VBoxContainer/LevelDesign" to="PanelContainer/MarginContainer/VBoxContainer/Difficulty/DifficultySetter" method="level_design_changed"]
 [connection signal="value_changed" from="PanelContainer/MarginContainer/VBoxContainer/Difficulty/ScrollContainer/VBoxContainer/TimeLimit" to="PanelContainer/MarginContainer/VBoxContainer/Difficulty/DifficultySetter" method="time_limit_changed"]
-[connection signal="value_changed" from="PanelContainer/MarginContainer/VBoxContainer/Controller/Deadzone" to="PanelContainer/MarginContainer/VBoxContainer/Controller/InputMapSaving" method="set_deadzone"]
+[connection signal="value_changed" from="PanelContainer/MarginContainer/VBoxContainer/Controller/ScrollContainer/VBoxContainer/Deadzone" to="PanelContainer/MarginContainer/VBoxContainer/Controller/InputMapSaving" method="set_deadzone"]
 [connection signal="deleted" from="PanelContainer/MarginContainer/VBoxContainer/Data/CampaignData" to="PanelContainer/MarginContainer/VBoxContainer/Data/DataDeletion" method="delete_story"]
 [connection signal="deleted" from="PanelContainer/MarginContainer/VBoxContainer/Data/ChallengeModeData" to="PanelContainer/MarginContainer/VBoxContainer/Data/DataDeletion" method="delete_challenge"]
 [connection signal="deleted" from="PanelContainer/MarginContainer/VBoxContainer/Data/BooRaceData" to="PanelContainer/MarginContainer/VBoxContainer/Data/DataDeletion" method="delete_boo"]

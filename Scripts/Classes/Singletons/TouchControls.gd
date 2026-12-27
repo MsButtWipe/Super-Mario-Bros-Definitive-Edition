@@ -11,6 +11,9 @@ const BUTTONS := {
 	"pause": JOY_BUTTON_START,
 	"chat": JOY_BUTTON_RIGHT_STICK,
 }
+## Buttons that no controller has. Each is only there while its setting is on.
+const RUN_BUTTON := "run"
+const EXTRA_BUTTONS := {"run": 11.0, "spin": 14.0, "portal": 12.0}
 const DIRECTIONS := {
 	JOY_BUTTON_DPAD_LEFT: Vector2.LEFT,
 	JOY_BUTTON_DPAD_RIGHT: Vector2.RIGHT,
@@ -32,6 +35,8 @@ enum Run { HOLD, SWITCH, ALWAYS }
 enum Look { GLASS, SOLID, OUTLINE }
 ## A device number that no controller has, so letting go of B doesn't also stop this.
 const RUN_DEVICE := 77
+
+const MoreMoves := preload("res://Scripts/Parts/MoreMoves.gd")
 
 signal editing_done
 
@@ -186,10 +191,16 @@ func _process(delta: float) -> void:
 	if editing and Global.multibind_action_just_pressed("ui_back"):
 		stop_editing()
 
+## Whether the player runs without holding B. The run button turns that around: from walking to running, or back.
+func is_running() -> bool:
+	if options.run_button == 1:
+		return run_switched != (options.run == Run.ALWAYS)
+	return options.run == Run.ALWAYS or (options.run == Run.SWITCH and run_switched)
+
 ## Runs without holding B. Only the running, so nothing gets thrown by itself.
 func update_run() -> void:
 	var wanted := -1
-	if visible and in_level() and (options.run == Run.ALWAYS or (options.run == Run.SWITCH and run_switched)):
+	if visible and in_level() and is_running():
 		wanted = LocalMultiplayer.active_player()
 	if wanted == running_as:
 		return
@@ -242,6 +253,9 @@ func centre_of(control: String) -> Vector2:
 		"A": at = Vector2(area.x - 8 - 18 * size, area.y - 34 - 18 * size)
 		"B": at = Vector2(area.x - 8 - 56 * size, area.y - 14 - 18 * size)
 		"chat": at.x -= 26 * size
+		"run": at = Vector2(area.x - 8 - 60 * size, area.y - 14 - 56 * size)
+		"spin": at = Vector2(area.x - 8 - 18 * size, area.y - 34 - 56 * size)
+		"portal": at = Vector2(area.x - 8 - 90 * size, area.y - 14 - 32 * size)
 		BACK:
 			# Always in the same corner, opposite the pause button.
 			return Vector2(area.x - 22 - insets.y if options.side == 1 else 22 + insets.x, 20)
@@ -283,7 +297,9 @@ func shown_controls() -> Array:
 
 ## The chat button is only there while playing online.
 func shown_buttons() -> Array:
-	return BUTTONS.keys().filter(func(control):
+	return (BUTTONS.keys() + EXTRA_BUTTONS.keys()).filter(func(control):
+		if control in EXTRA_BUTTONS and not has_extra(control):
+			return false
 		if editing:
 			return true
 		if control == "chat":
@@ -296,7 +312,16 @@ func shown_buttons() -> Array:
 			return options.pause_button == 1 or needs_back()
 		return true)
 
+func has_extra(control: String) -> bool:
+	match control:
+		"run": return options.run_button == 1
+		"spin": return Settings.file.gameplay.spin_jump == 1 if editing or preview else MoreMoves.is_allowed("spin_jump")
+		"portal": return Settings.file.gameplay.portal_gun == 1 if editing or preview else MoreMoves.has_portals()
+	return false
+
 func radius_of(control: String) -> float:
+	if control in EXTRA_BUTTONS:
+		return EXTRA_BUTTONS[control] * scale_of(control)
 	if control == BACK:
 		return 16.0
 	return {DPAD: DPAD_RADIUS, "A": 18.0, "B": 18.0}.get(control, 9.0) * scale_of(control)
@@ -336,6 +361,8 @@ func _input(event: InputEvent) -> void:
 			if control != "" and not (control == DPAD and fingers.values().has(DPAD)):
 				press_control(event.index, control, event.position - origin)
 				get_viewport().set_input_as_handled()
+			elif control == "" and in_level() and shoot_portal(event.position):
+				get_viewport().set_input_as_handled()
 		elif fingers.has(event.index):
 			release_finger(event.index)
 			get_viewport().set_input_as_handled()
@@ -364,9 +391,33 @@ func press_control(finger: int, control: String, point: Vector2) -> void:
 		await tap_action("ui_back")
 		back_touched = false
 		return
-	if control == "B" and in_level():
+	if control in EXTRA_BUTTONS:
+		if control == "run":
+			run_switched = not run_switched
+		elif control == "spin":
+			send_extra("spin_jump", true)
+		elif in_level():
+			shoot_portal()
+		return
+	if control == "B" and in_level() and options.run_button == 0:
 		run_switched = not run_switched
 	send_button(control, true)
+
+## A tap anywhere in the level opens a portal there, and the button one where the player looks.
+func shoot_portal(at := Vector2.INF) -> bool:
+	for player in get_tree().get_nodes_in_group("Players"):
+		if player is Player and player.player_id == LocalMultiplayer.active_player() and player.has_node("PortalGun"):
+			player.get_node("PortalGun").shoot_next(at)
+			return true
+	return false
+
+func send_extra(action: String, pressed: bool) -> void:
+	var event := InputEventAction.new()
+	event.device = RUN_DEVICE
+	event.action = "%s_%d" % [action, LocalMultiplayer.active_player()]
+	event.pressed = pressed
+	event.strength = float(pressed)
+	Input.parse_input_event(event)
 
 ## Two fingers can be on the same button, so it's only let go with the last one.
 func send_button(control: String, pressed: bool) -> void:
@@ -418,7 +469,10 @@ func release_finger(finger: int) -> void:
 	if control == DPAD:
 		set_directions(centre_of(DPAD))
 		floating_centre = Vector2.ZERO
-	elif control != BACK:
+	elif control == "spin":
+		if not fingers.values().has("spin"):
+			send_extra("spin_jump", false)
+	elif control in BUTTONS:
 		send_button(control, false)
 
 func release_all() -> void:
@@ -516,7 +570,8 @@ func draw_controls() -> void:
 	for control in controls.filter(func(control): return control != DPAD and control != BACK):
 		var at := centre_of(control)
 		var radius := radius_of(control)
-		var on: bool = held.has(control) or (control == "B" and options.run == Run.SWITCH and run_switched)
+		var on: bool = held.has(control) or (control == "B" and options.run == Run.SWITCH and options.run_button == 0 and run_switched) \
+			or (control == RUN_BUTTON and (is_running() or editing))
 		pad.draw_circle(at, radius, held_fill if on else fill)
 		pad.draw_arc(at, radius, 0, TAU, 24, line, 1)
 		var small := scale_of(control)
@@ -526,10 +581,28 @@ func draw_controls() -> void:
 		elif control == "chat":
 			pad.draw_rect(Rect2(at + Vector2(-5, -4) * small, Vector2(10, 6) * small), mark)
 			pad.draw_colored_polygon([at + Vector2(-3, 2) * small, at + Vector2(1, 2) * small, at + Vector2(-3, 5) * small], mark)
+		elif control in EXTRA_BUTTONS:
+			draw_extra(control, at, small, mark)
 		elif options.labels == 0:
 			draw_text(Rect2(at - Vector2.ONE * radius, Vector2.ONE * radius * 2), control, roundi(16 * small), mark)
 		elif options.labels == 1:
 			draw_text(Rect2(at - Vector2.ONE * radius, Vector2.ONE * radius * 2), tr("TOUCH_JUMP" if control == "A" else "TOUCH_RUN_LABEL"), 8, mark)
+
+## Small pictures made of squares: two arrows for running, one that turns for spinning, and two portals.
+const EXTRA_PICTURES := {
+	"run": ["X...X...", ".X...X..", "..X...X.", "...X...X", "..X...X.", ".X...X..", "X...X..."],
+	"spin": ["..XXXX...", ".X....X..", "X......X.", "X.....XXX", "X......X.", "X........", ".X....X..", "..XXXX..."],
+	"portal": [".XX...XX.", "X..X.X..X", "X..X.X..X", "X..X.X..X", "X..X.X..X", ".XX...XX."],
+}
+
+func draw_extra(control: String, at: Vector2, size: float, colour: Color) -> void:
+	var rows: Array = EXTRA_PICTURES[control]
+	var dot := 1.5 * size
+	var start := at - Vector2(rows[0].length(), rows.size()) * dot / 2
+	for y in rows.size():
+		for x in rows[y].length():
+			if rows[y][x] == "X":
+				pad.draw_rect(Rect2(start + Vector2(x, y) * dot, Vector2.ONE * dot), colour)
 
 func draw_movement(centre: Vector2, size: float, line: Color, fill: Color, held_fill: Color, mark: Color, held: Array, colour: Color) -> void:
 	pad.draw_circle(centre, radius_of(DPAD), fill)

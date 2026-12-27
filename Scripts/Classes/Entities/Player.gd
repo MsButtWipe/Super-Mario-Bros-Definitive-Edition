@@ -635,6 +635,10 @@ var swim_stroke := false
 
 var simulated_velocity := Vector2.ZERO
 
+const MoreMoves := preload("res://Scripts/Parts/MoreMoves.gd")
+## In the middle of a spin jump.
+var spinning := false
+
 func _ready() -> void:
 	get_viewport().size_changed.connect(%CameraHandler.recenter_camera)
 	if LocalMultiplayer.mode == LocalMultiplayer.Mode.TURNS:
@@ -836,6 +840,7 @@ func _physics_process(delta: float) -> void:
 
 	up_direction = -gravity_vector
 	Modifiers.update_player(self)
+	MoreMoves.update(self)
 	handle_water_detection()
 	handle_collision_shapes()
 	handle_step_collision()
@@ -988,9 +993,9 @@ func is_actually_on_ceiling() -> bool:
 func enemy_bounce_off(add_combo := true, award_score := true) -> void:
 	if add_combo:
 		add_stomp_combo(award_score)
-	jump_cancelled = sign(velocity.y * gravity_vector.y) >= 0.0 if physics_params("CLASSIC_BOUNCE_BEHAVIOR") else not Global.player_action_pressed("jump", player_id)
+	jump_cancelled = sign(velocity.y * gravity_vector.y) >= 0.0 if physics_params("CLASSIC_BOUNCE_BEHAVIOR") else not MoreMoves.holds_jump(self)
 	await get_tree().physics_frame
-	if Global.player_action_pressed("jump", player_id):
+	if MoreMoves.holds_jump(self):
 		velocity.y = sign(gravity_vector.y) * -physics_params("BOUNCE_JUMP_SPEED")
 		if physics_params("CLASSIC_BOUNCE_BEHAVIOR"):
 			if jump_cancelled:
@@ -1655,6 +1660,7 @@ func exit_pipe(pipe: PipeArea) -> void:
 func jump() -> void:
 	if spring_bouncing:
 		return
+	spinning = false
 	velocity.y = calculate_jump_height(calculate_speed_param("JUMP_SPEED")) * gravity_vector.y
 	velocity_x_jump_stored = velocity.x
 	gravity = calculate_speed_param("JUMP_GRAVITY")

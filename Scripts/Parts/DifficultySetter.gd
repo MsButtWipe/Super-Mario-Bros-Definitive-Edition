@@ -42,6 +42,21 @@ func bowser_style_changed(new_value := 0) -> void:
 func split_screen_changed(new_value := 0) -> void:
 	Settings.file.gameplay.split_screen = new_value
 
+func join_in_level_changed(new_value := 0) -> void:
+	Settings.file.gameplay.join_in_level = new_value
+
+func skip_cutscenes_changed(new_value := 0) -> void:
+	Settings.file.gameplay.skip_cutscenes = new_value
+
+func spin_jump_changed(new_value := 0) -> void:
+	Settings.file.gameplay.spin_jump = new_value
+
+func ground_pound_changed(new_value := 0) -> void:
+	Settings.file.gameplay.ground_pound = new_value
+
+func portal_gun_changed(new_value := 0) -> void:
+	Settings.file.gameplay.portal_gun = new_value
+
 func physics_style_changed(new_value := 0):
 	Settings.file.gameplay.physics_style = new_value
 	for player in get_tree().get_nodes_in_group("Players"):
@@ -59,5 +74,10 @@ func set_value(value_name := "", value := 0) -> void:
 		"extra_checkpoints": extra_checkpoints_changed,
 		"back_scroll": backscroll_changed,
 		"physics_style": physics_style_changed,
-		"split_screen": split_screen_changed
+		"split_screen": split_screen_changed,
+		"join_in_level": join_in_level_changed,
+		"skip_cutscenes": skip_cutscenes_changed,
+		"spin_jump": spin_jump_changed,
+		"ground_pound": ground_pound_changed,
+		"portal_gun": portal_gun_changed
 	}[value_name].call(value)

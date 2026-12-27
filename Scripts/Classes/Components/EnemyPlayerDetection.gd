@@ -1,6 +1,8 @@
 class_name EnemyPlayerDetection
 extends Node
 
+const MoreMoves := preload("res://Scripts/Parts/MoreMoves.gd")
+
 @export var hitbox: Area2D = null
 
 @export var height := 4
@@ -27,6 +29,8 @@ func player_entered(player: Player) -> void:
 	if player.is_invincible:
 		invincible_player_hit.emit(player)
 	elif (player.actual_velocity_y() >= 15 or is_below_player) and player.in_water == false:
+		if MoreMoves.hit_enemy(player, self):
+			return
 		if player.gravity_vector.y >= 0:
 			player_stomped_on.emit(player)
 		else:

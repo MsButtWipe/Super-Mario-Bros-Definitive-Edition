@@ -6,7 +6,7 @@ extends Node
 const RUN_DISTANCE := 72.0
 const STOP_DISTANCES := [6.0, 14.0, 30.0]
 const IDLE_TIMES := [0.0, 2.0, 5.0]
-const MOVES := ["move_left", "move_right", "move_up", "move_down", "jump", "run", "action"]
+const MOVES := ["move_left", "move_right", "move_up", "move_down", "jump", "run", "action", "spin_jump"]
 const COLOURS := [Color.WHITE, Color("f83800"), Color("38b838"), Color("f8b800"), Color("5c94fc")]
 ## X is the outline and o the filling. The first character is the point.
 const ARROW := ["X", "XX", "XoX", "XooX", "XoooX", "XooooX", "XoooooX", "XooooooX", "XoooooXXX", "XooXooX", "XoX XooX", "XX  XooX", "X    XX"]
@@ -17,6 +17,7 @@ var mouse := Vector2.ZERO
 var held: Dictionary[String, bool] = {}
 var buttons: Dictionary[int, bool] = {}
 var up_time := 0.0
+var spin_time := 0.0
 var idle := 0.0
 
 func _ready() -> void:
@@ -55,18 +56,36 @@ func _input(event: InputEvent) -> void:
 		if event.button_index == MOUSE_BUTTON_LEFT:
 			OnlinePlay.chat.start_typing()
 		return
+	# With a portal gun, clicking shoots until the wheel is pressed. Then the mouse walks, and turning the wheel shoots.
+	if event is InputEventMouseButton and event.pressed and not steering and event.button_index != MOUSE_BUTTON_MIDDLE and shoot(event.button_index):
+		return
 	if event is InputEventMouseButton:
 		if event.pressed and player() != null:
 			steering = true
 			if event.button_index == MOUSE_BUTTON_WHEEL_UP:
 				up_time = 0.2
-		if event.button_index in [MOUSE_BUTTON_LEFT, MOUSE_BUTTON_RIGHT, MOUSE_BUTTON_MIDDLE]:
+			elif event.button_index == MOUSE_BUTTON_WHEEL_DOWN and not shoot(event.button_index):
+				spin_time = 0.2
+		if event.button_index in [MOUSE_BUTTON_LEFT, MOUSE_BUTTON_RIGHT, MOUSE_BUTTON_MIDDLE, MOUSE_BUTTON_XBUTTON1]:
 			buttons[event.button_index] = event.pressed
 	elif steering and (event is InputEventKey or event is InputEventJoypadButton) and event.is_pressed():
 		for move in MOVES:
 			if event.is_action("%s_%d" % [move, LocalMultiplayer.active_player()]):
 				stop_steering()
 				return
+
+## Opens a portal where the mouse is, if this player has a portal gun.
+func shoot(button: int) -> bool:
+	var character := player()
+	if character == null or not character.has_node("PortalGun"):
+		return false
+	var gun: Node = character.get_node("PortalGun")
+	match button:
+		MOUSE_BUTTON_LEFT: gun.shoot_at(0, mouse)
+		MOUSE_BUTTON_RIGHT: gun.shoot_at(1, mouse)
+		MOUSE_BUTTON_WHEEL_DOWN: gun.shoot_next(mouse)
+		_: return false
+	return true
 
 func hold(move: String, pressed: bool) -> void:
 	if held.get(move, false) == pressed:
@@ -102,6 +121,8 @@ func _physics_process(delta: float) -> void:
 		stop *= 0.5
 	var climbing := character.state_machine.state.name == "Climb"
 	up_time -= delta
+	spin_time -= delta
+	hold("spin_jump", spin_time > 0 or buttons.get(MOUSE_BUTTON_XBUTTON1, false))
 	hold("move_right", offset.x > stop and not climbing)
 	hold("move_left", offset.x < -stop and not climbing)
 	hold("move_up", up_time > 0 or (climbing and offset.y < -24))

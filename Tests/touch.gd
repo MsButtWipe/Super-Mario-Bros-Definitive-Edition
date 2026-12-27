@@ -251,6 +251,33 @@ func _ready() -> void:
 	await touch(far_b)
 	await touch(far_b, false)
 	check("another tap stops", not held("run"))
+	await set_options({"run_button": 1})
+	check("the run button is only there when it's on", t.shown_controls().has("run"))
+	await touch(t.centre_of("run") + t.origin)
+	await touch(Vector2.ZERO, false)
+	check("one tap on it runs without throwing", held("run") and not held("action"))
+	await touch(t.centre_of("B") + t.origin)
+	await touch(Vector2.ZERO, false)
+	check("B doesn't switch it off", held("run") and not held("action"))
+	await touch(t.centre_of("run") + t.origin)
+	await touch(Vector2.ZERO, false)
+	check("another tap walks again", not held("run"))
+	for size in 5:
+		await set_options({"run_button": 1, "button_size": size})
+		Settings.file.gameplay.spin_jump = 1
+		Settings.file.gameplay.portal_gun = 1
+		var controls: Array = t.shown_controls().filter(func(control): return control != t.DPAD)
+		check("no button covers another at size %d: %s" % [size, controls.size()], controls.has("spin") and controls.has("portal") and controls.all(func(one): return controls.all(func(two):
+			return one == two or t.centre_of(one).distance_to(t.centre_of(two)) >= t.radius_of(one) + t.radius_of(two) - 0.5)))
+	await set_options()
+	await touch(t.centre_of("spin") + t.origin)
+	check("the spin button spins", Input.is_action_pressed("spin_jump_0") and not held("jump"))
+	await touch(Vector2.ZERO, false)
+	check("until it's let go", not Input.is_action_pressed("spin_jump_0"))
+	Settings.file.gameplay.spin_jump = 0
+	Settings.file.gameplay.portal_gun = 0
+	await frames()
+	check("both are gone with their settings", not t.shown_controls().has("spin") and not t.shown_controls().has("portal") and not t.shown_controls().has("run"))
 	await set_options({"run": 2})
 	check("always running throws nothing", held("run") and not held("action"))
 	await touch(far_b)

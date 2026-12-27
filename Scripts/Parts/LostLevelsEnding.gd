@@ -22,18 +22,31 @@ func _ready() -> void:
 	$Text2/Hero.text = tr("CUTSCENE_LL_PEACH_4" if Global.player_characters[0] != 3 else "CUTSCENE_LL_PEACH_4F")
 	$Text2/Hurrah.text = tr("CUTSCENE_LL_PEACH_3").replace("{PLAYER}", tr(Player.CHARACTER_NAMES[int(Global.player_characters[0])]))
 	$ThankYou.text = tr("CUTSCENE_CASTLE_PEACH_1").replace("{PLAYER}", tr(Player.CHARACTER_NAMES[int(Global.player_characters[0])]))
+	if PipeCutscene.skips_cutscenes():
+		skip()
+
+## The same as watching it to the end.
+func skip() -> void:
+	Global.score += 100000 * Global.lives
+	if Global.transitioning_scene:
+		await Global.transition_finished
+	leave()
+
 func _process(_delta: float) -> void:
 	if can_exit and Global.multibind_action_just_pressed("jump_0"):
-		SaveManager.write_save()
-		if Global.current_game_mode == Global.GameMode.DISCO:
-			can_exit = false
-			Global.open_disco_results()
-		elif seen or Global.world_num > 8 or Global.current_game_mode != Global.GameMode.CAMPAIGN:
-			Global.transition_to_scene("res://Scenes/Levels/TitleScreen.tscn")
-		else:
-			CreditsLevel.go_to_title_screen = false
-			Global.transition_to_scene("res://Scenes/Levels/Credits.tscn")
+		leave()
 	DiscoLevel.can_meter_tick = false
+
+func leave() -> void:
+	SaveManager.write_save()
+	if Global.current_game_mode == Global.GameMode.DISCO:
+		can_exit = false
+		Global.open_disco_results()
+	elif seen or Global.world_num > 8 or Global.current_game_mode != Global.GameMode.CAMPAIGN:
+		Global.transition_to_scene("res://Scenes/Levels/TitleScreen.tscn")
+	else:
+		CreditsLevel.go_to_title_screen = false
+		Global.transition_to_scene("res://Scenes/Levels/Credits.tscn")
 
 func tally_score() -> void:
 	add_lives_to_score()

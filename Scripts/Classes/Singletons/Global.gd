@@ -724,7 +724,7 @@ func level_editor_is_editing() -> bool:
 	return level_editor.current_state != LevelEditor.EditorState.PLAYTESTING
 
 func unlock_achievement(achievement_id := AchievementID.SMB1_CLEAR) -> void:
-	if Modifiers.is_cheating():
+	if Modifiers.is_cheating() or load("res://Scripts/Parts/MoreMoves.gd").has_portals():
 		return
 	achievements[achievement_id] = "1"
 	if achievement_id != AchievementID.COMPLETIONIST:

@@ -48,6 +48,9 @@ var file := {
 		"jump": "Z",
 		"run": "X",
 		"action": "X",
+		"spin_jump": "C",
+		"portal_blue": "V",
+		"portal_orange": "B",
 		"move_left": "Left",
 		"move_right": "Right",
 		"move_up": "Up",
@@ -62,6 +65,9 @@ var file := {
 		"jump": [0, 1],
 		"run": [2, 3],
 		"action": [2, 3],
+		"spin_jump": [10, 9],
+		"portal_blue": "4,1",
+		"portal_orange": "5,1",
 		"move_left": "0,-1",
 		"move_right": "0,1",
 		"move_up": "1,-1",
@@ -100,6 +106,7 @@ var file := {
 		"button_size": 2,
 		"swap": 0,
 		"run": 0,
+		"run_button": 0,
 		"slide": 1,
 		"jump_area": 0,
 		"side": 0,
@@ -144,6 +151,11 @@ var file := {
 		"hammer_bro_style": 1,
 		"bowser_style": 1,
 		"split_screen": 0,
+		"join_in_level": 0,
+		"skip_cutscenes": 0,
+		"spin_jump": 0,
+		"ground_pound": 0,
+		"portal_gun": 0,
 	},
 	"difficulty":
 	{
@@ -158,6 +170,8 @@ var file := {
 	"modifiers": {}
 }
 
+const ExtraControls := preload("res://Scripts/Parts/ExtraControls.gd")
+
 ## What a new player starts with, for resetting.
 var defaults := {}
 
@@ -166,6 +180,7 @@ signal saved
 static var SETTINGS_DIR: String = Global.config_path.path_join("settings.cfg")
 
 func _enter_tree() -> void:
+	ExtraControls.add_controls()
 	if OS.has_feature("mobile"):
 		# Phones are wider than any fixed size, so fill the screen unless the player chose otherwise.
 		file.video.size = Global.RESOLUTIONS.size() - 1
@@ -222,6 +237,13 @@ func apply_deadzone() -> void:
 	for action in InputMap.get_actions():
 		InputMap.action_set_deadzone(action, deadzone)
 
+## The controls that the game starts with. Loading them forgets every control that was added later.
+func load_first_controls() -> void:
+	InputMap.load_from_project_settings()
+	ExtraControls.add_controls()
+	get_node("/root/OnlinePlay").add_chat_action()
+	apply_deadzone()
+
 func apply_settings() -> void:
 	for i in file.video.keys():
 		$Apply/Video.set_value(i, file.video[i])
@@ -253,9 +275,7 @@ func use_new_values() -> void:
 	get_node("/root/TouchControls").refresh()
 	# In a multiplayer game the controls are shared out, so they come back afterwards.
 	if Global.connected_players == 1:
-		InputMap.load_from_project_settings()
-		get_node("/root/OnlinePlay").add_chat_action()
-		apply_deadzone()
+		load_first_controls()
 	get_tree().call_group("Options", "update_starting_values")
 	save_settings()
 

@@ -3,6 +3,11 @@ extends Level
 
 static var seen_cutscene := false
 
+## Whether to leave out the scenes where nobody plays. Runs against the clock keep them, so that times stay comparable.
+static func skips_cutscenes() -> bool:
+	return Settings.file.gameplay.get("skip_cutscenes", 0) == 1 \
+		and not Global.current_game_mode in [Global.GameMode.MARATHON, Global.GameMode.MARATHON_PRACTICE, Global.GameMode.BOO_RACE]
+
 func _enter_tree() -> void:
 	Global.current_room_type = room_type
 	if is_inside_tree():

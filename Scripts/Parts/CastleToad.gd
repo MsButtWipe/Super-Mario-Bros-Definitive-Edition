@@ -20,6 +20,10 @@ func begin() -> void:
 	if play_end_music:
 		Global.game_beaten = true
 		SaveManager.write_save()
+	if PipeCutscene.skips_cutscenes():
+		skip()
+		return
+	if play_end_music:
 		play_music()
 	%Time.text = tr(%Time.text).replace("{TIME}", SpeedrunHandler.gen_time_string(SpeedrunHandler.format_time(SpeedrunHandler.timer)))
 	$CameraRightLimit._enter_tree()
@@ -31,6 +35,18 @@ func begin() -> void:
 		show_message($StandardMSG)
 	if not play_end_music:
 		await get_tree().create_timer(7, false).timeout
+		exit_level()
+
+## Leaves as soon as the time that was left is counted.
+func skip() -> void:
+	$CameraRightLimit._enter_tree()
+	await get_tree().create_timer(1.2, false).timeout
+	if Global.tallying_score:
+		await Global.score_tally_finished
+	await get_tree().create_timer(0.3, false).timeout
+	if play_end_music:
+		peach_level_exit()
+	else:
 		exit_level()
 
 func exit_level() -> void:
