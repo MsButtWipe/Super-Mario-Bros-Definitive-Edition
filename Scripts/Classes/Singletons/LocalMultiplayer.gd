@@ -184,7 +184,7 @@ func spawn_partners(level: Level) -> void:
 	add_split(level)
 
 func add_split(level: Level) -> void:
-	split = load(SPLIT_SCREEN).new()
+	split = load(SPLIT_SCREEN).new() if not Global.battle.shows_everyone() else Global.battle.BattleView.new()
 	level.add_child(split)
 
 # --- Joining in the middle of a level ---

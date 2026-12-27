@@ -1404,5 +1404,9 @@
 	"BATTLE_AIM_TIME": "Kaunting oras",
 	"BATTLE_AIM_COINS": "Barya",
 	"BATTLE_AIM_ATTACKERS": "Umaatake",
-	"BATTLE_AIM_SOMEONE": "Napili"
+	"BATTLE_AIM_SOMEONE": "Napili",
+	"BATTLE_PREVIEWS": "Mga preview",
+	"BATTLE_PREVIEWS_OFF": "Wala",
+	"BATTLE_PREVIEWS_ONE": "Isang manlalaro",
+	"BATTLE_PREVIEWS_ALL": "Lahat"
 }

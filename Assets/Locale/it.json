@@ -1404,5 +1404,9 @@
 	"BATTLE_AIM_TIME": "Poco tempo",
 	"BATTLE_AIM_COINS": "Monete",
 	"BATTLE_AIM_ATTACKERS": "Attaccanti",
-	"BATTLE_AIM_SOMEONE": "Scelto"
+	"BATTLE_AIM_SOMEONE": "Scelto",
+	"BATTLE_PREVIEWS": "Anteprime",
+	"BATTLE_PREVIEWS_OFF": "No",
+	"BATTLE_PREVIEWS_ONE": "Un giocatore",
+	"BATTLE_PREVIEWS_ALL": "Tutti"
 }

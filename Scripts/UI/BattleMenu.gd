@@ -5,6 +5,7 @@ signal again_chosen
 signal leave_chosen
 
 const LEVELS := ["BATTLE_EASY", "BATTLE_NORMAL", "BATTLE_HARD"]
+const PREVIEWS := ["BATTLE_PREVIEWS_OFF", "BATTLE_PREVIEWS_ONE", "BATTLE_PREVIEWS_ALL"]
 
 func home_page() -> String:
 	return "result" if Battle.playing else "home"
@@ -23,6 +24,7 @@ func build_page() -> void:
 		add_row("BATTLE_START", choose.bind(again_chosen))
 		add_row("MENU_ONLINE_CHARACTER", change_character.bind(1))
 		add_row("BATTLE_LEVEL", change_level.bind(1))
+		add_row("BATTLE_PREVIEWS", change_previews.bind(1))
 		add_row("BATTLE_HOW", go_to.bind("how"))
 		add_row("MENU_ACCOUNT_BACK", step_back)
 	elif page == "how":
@@ -47,6 +49,8 @@ func row_text(row: Dictionary) -> String:
 			return "%s: %s" % [tr(row.text), tr(Player.CHARACTER_NAMES[int(Global.player_characters[0])])]
 		"BATTLE_LEVEL":
 			return "%s: %s" % [tr(row.text), tr(LEVELS[level()])]
+		"BATTLE_PREVIEWS":
+			return "%s: %s" % [tr(row.text), tr(PREVIEWS[Battle.previews()])]
 	return super(row)
 
 func page_note() -> String:
@@ -72,6 +76,11 @@ func change_level(direction: int) -> void:
 	Settings.save_settings()
 	refresh()
 
+func change_previews(direction: int) -> void:
+	Settings.file.game["battle_previews"] = wrapi(Battle.previews() + direction, 0, PREVIEWS.size())
+	Settings.save_settings()
+	refresh()
+
 func change_character(direction: int) -> void:
 	var chosen := wrapi(int(Global.player_characters[0]) + direction, 0, Player.CHARACTERS.size())
 	Global.player_characters[0] = chosen
@@ -85,6 +94,7 @@ func step_sideways(direction: int) -> void:
 	match rows[selected_index].text:
 		"MENU_ONLINE_CHARACTER": change_character(direction)
 		"BATTLE_LEVEL": change_level(direction)
+		"BATTLE_PREVIEWS": change_previews(direction)
 
 ## The result doesn't go away by accident.
 func step_back() -> void:

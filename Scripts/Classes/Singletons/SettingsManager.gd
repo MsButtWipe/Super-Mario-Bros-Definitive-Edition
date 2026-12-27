@@ -30,6 +30,7 @@ var file := {
 	"game": {
 		"campaign": "SMB1",
 		"battle_level": 1,
+		"battle_previews": 1,
 		"save_slot": 1,
 		"lang": "en",
 	},

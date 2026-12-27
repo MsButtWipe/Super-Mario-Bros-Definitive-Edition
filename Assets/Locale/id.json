@@ -1404,5 +1404,9 @@
 	"BATTLE_AIM_TIME": "Waktu sedikit",
 	"BATTLE_AIM_COINS": "Koin",
 	"BATTLE_AIM_ATTACKERS": "Penyerang",
-	"BATTLE_AIM_SOMEONE": "Pilihan"
+	"BATTLE_AIM_SOMEONE": "Pilihan",
+	"BATTLE_PREVIEWS": "Pratinjau",
+	"BATTLE_PREVIEWS_OFF": "Mati",
+	"BATTLE_PREVIEWS_ONE": "Satu pemain",
+	"BATTLE_PREVIEWS_ALL": "Semua"
 }

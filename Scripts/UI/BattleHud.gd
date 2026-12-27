@@ -30,7 +30,6 @@ var note_until := 0
 var sent: Array[Array] = []
 
 func _ready() -> void:
-	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	enemies.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	enemies.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -87,7 +86,7 @@ func part_at(point: Vector2) -> Variant:
 		return "item"
 	if aim_box().has_point(point):
 		return "aim"
-	if absf(point.y - BOXES_TOP - BOX / 2) > TOUCH_REACH:
+	if Battle.shows_everyone() or absf(point.y - BOXES_TOP - BOX / 2) > TOUCH_REACH:
 		return null
 	var nearest: Variant = null
 	for slot in Battle.PLACES:
@@ -155,7 +154,8 @@ func write(text: String, at: Vector2, colour := Color.WHITE, width := -1.0, alig
 func _draw() -> void:
 	if Battle.slots.is_empty():
 		return
-	draw_boxes()
+	if not Battle.shows_everyone():
+		draw_boxes()
 	draw_aim()
 	draw_item()
 	draw_bar()
@@ -214,9 +214,9 @@ func draw_item() -> void:
 		write(str(Battle.ITEM_COST), box.position + Vector2(-2, 8), GOLD if can_buy else Color("9c9c9c"))
 	var now := Time.get_ticks_msec()
 	if now < bonus_until:
-		write(bonus, Vector2(size.x - 60, ROW_TOP), GOLD, 54, HORIZONTAL_ALIGNMENT_RIGHT)
+		write(bonus, Vector2(item_box().end.x + 3, ROW_TOP), GOLD)
 	if now < note_until:
-		write(note, Vector2(6, ROW_TOP + 22), Color.WHITE, size.x - 12, HORIZONTAL_ALIGNMENT_CENTER)
+		write(note, Vector2(6, ROW_TOP + (22 if Battle.previews() != Battle.Previews.ONE else 58)), Color.WHITE, size.x - 12, HORIZONTAL_ALIGNMENT_CENTER)
 
 func draw_bar() -> void:
 	var top := size.y - BAR
@@ -241,7 +241,9 @@ func draw_enemies() -> void:
 	sent = sent.filter(func(one: Array): return now - one[1] < 400)
 	var target: int = Battle.slots[Battle.me].aim
 	if target != Battle.NOBODY:
+		var seen: Rect2 = Battle.preview.area_of(target) if Battle.preview.visible else Rect2()
+		var goes_to := seen.get_center() - position if seen.has_area() else box_of(target).get_center()
 		for one in sent:
 			var way: float = (now - one[1]) / 400.0
-			var at := Vector2(size.x / 2, size.y * 0.55).lerp(box_of(target).get_center(), way)
+			var at := Vector2(size.x / 2, size.y * 0.55).lerp(goes_to, way)
 			draw_fitting(enemies, enemy_picture(one[0]), Rect2(at - Vector2(6, 6), Vector2(12, 12)))

@@ -9,6 +9,9 @@ extends Node
 
 const BattleHud := preload("res://Scripts/UI/BattleHud.gd")
 const BattleMenu := preload("res://Scripts/UI/BattleMenu.gd")
+const BattlePreviews := preload("res://Scripts/UI/BattlePreviews.gd")
+const BattleView := preload("res://Scripts/Parts/BattleView.gd")
+const LevelMaps := preload("res://Scripts/Parts/LevelMaps.gd")
 const GREY := preload("res://Resources/BattleGrey.gdshader")
 const CAMPAIGN := "SMB35"
 const PLACES := 35
@@ -72,6 +75,16 @@ const ACTIONS := {
 ## Where the right stick chooses each aim.
 const STICK := [Vector2.UP, Vector2.RIGHT, Vector2.DOWN, Vector2.LEFT]
 
+## What is seen of the others.
+enum Previews { NONE, ONE, EVERYONE }
+## The size of the whole picture with everyone around the level, in a wide window and in a tall one.
+const WIDE_SCREEN := Vector2i(426, 240)
+const TALL_SCREEN := Vector2i(256, 375)
+const MIDDLE := Vector2(256, 240)
+## Where someone is gets sent in steps of so many pixels.
+const SPOT := 4
+const SPOT_LIMIT := 9999
+
 signal changed
 
 ## Whether a match is going on, which can also be one that only the others still play.
@@ -112,6 +125,8 @@ var stick_used := false
 var watching_computers := false
 var hud: BattleHud
 var menu: BattleMenu
+var preview: BattlePreviews
+var has_wide_screen := false
 
 func _enter_tree() -> void:
 	Global.battle = self
@@ -123,6 +138,8 @@ func _ready() -> void:
 	layer.layer = 2
 	add_child(layer)
 	hud = BattleHud.new()
+	preview = BattlePreviews.new()
+	layer.add_child(preview)
 	layer.add_child(hud)
 	var above := CanvasLayer.new()
 	above.layer = 5
@@ -189,7 +206,8 @@ func set_up(new_seed: int, everyone: Array) -> void:
 	var skills: Array = SKILLS[clampi(int(Settings.file.game.battle_level), 0, SKILLS.size() - 1)]
 	for i in PLACES:
 		var slot := {"id": 0, "name": "CPU %d" % (i + 1), "alive": true, "time": START_TIME, "coins": 0, "aim": NOBODY, "place": 0, "bot": true,
-			"skill": randf_range(skills[0], skills[1]), "mode": randi_range(0, 3), "pressure": 0.0, "level": 0.0, "blame": NOBODY, "blamed": 0, "seen": Time.get_ticks_msec()}
+			"skill": randf_range(skills[0], skills[1]), "mode": randi_range(0, 3), "pressure": 0.0, "level": 0.0, "blame": NOBODY, "blamed": 0, "seen": Time.get_ticks_msec(),
+			"stage": 0, "map": NOBODY, "x": 0, "y": 0, "look": i % 4}
 		if i < everyone.size():
 			slot.id = int(everyone[i][0])
 			slot.name = str(everyone[i][1]).left(OnlinePlay.NAME_LENGTH)
@@ -381,7 +399,43 @@ func my_player() -> Player:
 			return node
 	return null
 
+# --- The picture ---
+
+func previews() -> int:
+	return clampi(int(Settings.file.game.get("battle_previews", Previews.ONE)), Previews.NONE, Previews.EVERYONE)
+
+func shows_everyone() -> bool:
+	return playing and previews() == Previews.EVERYONE and not Global.in_title_screen
+
+## Where the level itself is on the screen.
+func middle() -> Rect2:
+	var whole := get_viewport().get_visible_rect().size
+	if not has_wide_screen:
+		return Rect2(Vector2.ZERO, whole)
+	var free := whole - MIDDLE
+	return Rect2(Vector2(free.x / 2, free.y / 2 if whole.x > whole.y else minf(free.y, TALL_SCREEN.y - MIDDLE.y)).round(), MIDDLE)
+
+## Everyone around the level needs a larger picture than the settings give it. Levels also call this.
+func fit_screen() -> bool:
+	var wanted := shows_everyone()
+	var root := get_tree().root
+	if wanted:
+		var size := WIDE_SCREEN if root.size.x >= root.size.y else TALL_SCREEN
+		if root.content_scale_size != size or root.content_scale_aspect != Window.CONTENT_SCALE_ASPECT_EXPAND:
+			root.content_scale_size = size
+			root.content_scale_aspect = Window.CONTENT_SCALE_ASPECT_EXPAND
+	elif has_wide_screen:
+		var chosen := int(Settings.file.video.size)
+		root.content_scale_size = Global.RESOLUTIONS[chosen]
+		root.content_scale_aspect = Window.CONTENT_SCALE_ASPECT_EXPAND if chosen == Global.RESOLUTIONS.size() - 1 else Window.CONTENT_SCALE_ASPECT_KEEP
+	has_wide_screen = wanted
+	return wanted
+
 func _process(delta: float) -> void:
+	fit_screen()
+	var area := middle()
+	hud.position = area.position
+	hud.size = area.size
 	hud.visible = playing and is_instance_valid(Global.current_level) and Global.current_level.is_inside_tree()
 	if not active:
 		return
@@ -407,6 +461,7 @@ func run(delta: float) -> void:
 		slots[me].time = time
 		slots[me].coins = Global.coins
 		slots[me].aim = aim()
+		look_where_i_am()
 	send_wait -= delta
 	if online and send_wait <= 0:
 		send_wait = 1.0 / SENDS_PER_SECOND
@@ -414,7 +469,19 @@ func run(delta: float) -> void:
 			look_for_silent_ones()
 			OnlinePlay.pass_on({"t": "b", "k": "d", "d": snapshot()})
 		elif i_am_alive:
-			OnlinePlay.send(OnlinePlay.HOST_ID, {"t": "b", "k": "s", "d": [ceili(time), Global.coins, slots[me].aim]})
+			OnlinePlay.send(OnlinePlay.HOST_ID, {"t": "b", "k": "s", "d": [ceili(time), Global.coins, slots[me].aim, slots[me].map, slots[me].x, slots[me].y, slots[me].look]})
+
+## A number for the level, and the place in it. Rooms without a map leave the last one.
+func look_where_i_am() -> void:
+	var player := my_player() if in_level() else null
+	if player == null:
+		return
+	var number := LevelMaps.names().find(LevelMaps.name_of(Global.current_level.scene_file_path))
+	if number >= 0:
+		slots[me].map = number
+		slots[me].x = clampi(int(player.global_position.x / SPOT), -SPOT_LIMIT, SPOT_LIMIT)
+		slots[me].y = clampi(int(player.global_position.y / SPOT), -SPOT_LIMIT, SPOT_LIMIT)
+	slots[me].look = clampi(int(Global.player_characters[0]), 0, 3)
 
 func run_mine(delta: float) -> void:
 	var paused := get_tree().paused
@@ -603,7 +670,7 @@ func let_one_in() -> void:
 	var camera := get_viewport().get_camera_2d()
 	if player == null or camera == null or player.state_machine.state.name != "Normal" or not Global.current_level.room_type in [Level.RoomType.NORMAL, Level.RoomType.BONUS_ROOM]:
 		return
-	var edge := camera.get_screen_center_position().x + get_viewport().get_visible_rect().size.x / 2
+	var edge := camera.get_screen_center_position().x + middle().size.x / 2
 	var x := edge + 8.0
 	if x > goal_line() - 24:
 		return
@@ -755,7 +822,10 @@ func _input(event: InputEvent) -> void:
 func use_hud(point: Vector2) -> bool:
 	if not can_control():
 		return false
-	var part: Variant = hud.part_at(point)
+	var part: Variant = hud.part_at(point - hud.position)
+	var previewed := preview.slot_at(point)
+	if previewed != NOBODY and not part is String:
+		part = previewed
 	if part == null:
 		return false
 	if part is int:
@@ -823,7 +893,9 @@ func step_bots(delta: float) -> void:
 		bot.level += delta
 		if bot.level > lerpf(70, 40, skill):
 			bot.level = 0.0
+			bot.stage += 1
 			bot.time += LEVEL_BONUS
+		place_bot(bot)
 		if randf() < delta * 0.5:
 			bot.coins += 1
 			if bot.coins > ITEM_COST + 10:
@@ -837,6 +909,17 @@ func step_bots(delta: float) -> void:
 			danger *= 0.2
 		if bot.time <= 0 or randf() < delta * danger:
 			out(i)
+
+## Nobody plays there, but this is where they would be.
+func place_bot(bot: Dictionary) -> void:
+	var level := order[int(bot.stage) % order.size()]
+	var route := LevelMaps.route_of("SMB1/World%d/%d-%d" % [level.x, level.x, level.y])
+	if route.parts.is_empty():
+		return
+	var spot := LevelMaps.place_on(route, route.time * bot.level / lerpf(70, 40, bot.skill))
+	bot.map = LevelMaps.names().find(spot.scene)
+	bot.x = int(spot.at.x / SPOT)
+	bot.y = int(spot.at.y / SPOT)
 
 ## What is met most often, and more of the dangerous ones later.
 func random_kind() -> int:
@@ -852,13 +935,23 @@ func random_kind() -> int:
 func snapshot() -> Array:
 	var numbers := []
 	for slot in slots:
-		numbers.append_array([ceili(slot.time) if slot.alive else -1, slot.coins, slot.aim])
+		numbers.append_array([ceili(slot.time) if slot.alive else -1, slot.coins, slot.aim, slot.map, slot.x, slot.y, slot.look])
 	return numbers
 
 func look_for_silent_ones() -> void:
 	for i in PLACES:
 		if i != me and not slots[i].bot and slots[i].alive and Time.get_ticks_msec() - slots[i].seen > SILENT_AFTER:
 			hand_over(i)
+
+const NUMBERS := 7
+
+## Where someone says that they are: the numbers of the map, the place and the character.
+func read_spot(slot: Dictionary, numbers: Array) -> void:
+	if is_number(numbers[0], 0, LevelMaps.names().size() - 1) and is_number(numbers[1], -SPOT_LIMIT, SPOT_LIMIT) and is_number(numbers[2], -SPOT_LIMIT, SPOT_LIMIT) and is_number(numbers[3], 0, 3):
+		slot.map = int(numbers[0])
+		slot.x = int(numbers[1])
+		slot.y = int(numbers[2])
+		slot.look = int(numbers[3])
 
 static func is_number(value: Variant, least: int, most: int) -> bool:
 	return (value is float or value is int) and is_finite(value) and value >= least and value <= most
@@ -886,10 +979,11 @@ func hear_player(id: int, message: Dictionary) -> void:
 	match message.get("k"):
 		"s":
 			var numbers: Variant = message.get("d")
-			if numbers is Array and numbers.size() == 3 and is_number(numbers[0], 0, int(MAX_TIME)) and is_number(numbers[1], 0, 999) and is_number(numbers[2], NOBODY, PLACES - 1):
+			if numbers is Array and numbers.size() == NUMBERS and is_number(numbers[0], 0, int(MAX_TIME)) and is_number(numbers[1], 0, 999) and is_number(numbers[2], NOBODY, PLACES - 1):
 				slots[slot].time = numbers[0]
 				slots[slot].coins = int(numbers[1])
 				slots[slot].aim = int(numbers[2])
+				read_spot(slots[slot], numbers.slice(3))
 		"hit":
 			if is_number(message.get("to"), 0, PLACES - 1) and is_number(message.get("e"), 0, KINDS.size() - 1):
 				attack(slot, int(message.to), int(message.e))
@@ -908,13 +1002,15 @@ func hear_host(message: Dictionary) -> void:
 	match message.get("k"):
 		"d":
 			var numbers: Variant = message.get("d")
-			if not numbers is Array or numbers.size() != PLACES * 3 or not numbers.all(is_number.bind(-1, 100000)):
+			if not numbers is Array or numbers.size() != PLACES * NUMBERS or not numbers.all(is_number.bind(-SPOT_LIMIT, 100000)):
 				return
 			for i in PLACES:
 				if i != me and slots[i].alive:
-					slots[i].time = maxi(0, int(numbers[i * 3]))
-					slots[i].coins = int(numbers[i * 3 + 1])
-					slots[i].aim = mini(int(numbers[i * 3 + 2]), PLACES - 1)
+					var first := i * NUMBERS
+					slots[i].time = maxi(0, int(numbers[first]))
+					slots[i].coins = maxi(0, int(numbers[first + 1]))
+					slots[i].aim = clampi(int(numbers[first + 2]), NOBODY, PLACES - 1)
+					read_spot(slots[i], numbers.slice(first + 3, first + NUMBERS))
 		"hit":
 			if is_number(message.get("from"), 0, PLACES - 1) and is_number(message.get("e"), 0, KINDS.size() - 1):
 				arrive(int(message.from), int(message.e))

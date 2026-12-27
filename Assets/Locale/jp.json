@@ -1404,5 +1404,9 @@
 	"BATTLE_AIM_TIME": "じかんギリギリ",
 	"BATTLE_AIM_COINS": "コイン",
 	"BATTLE_AIM_ATTACKERS": "カウンター",
-	"BATTLE_AIM_SOMEONE": "えらんだ"
+	"BATTLE_AIM_SOMEONE": "えらんだ",
+	"BATTLE_PREVIEWS": "プレビュー",
+	"BATTLE_PREVIEWS_OFF": "なし",
+	"BATTLE_PREVIEWS_ONE": "ひとり",
+	"BATTLE_PREVIEWS_ALL": "ぜんいん"
 }

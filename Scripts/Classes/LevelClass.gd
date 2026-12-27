@@ -116,7 +116,7 @@ func _enter_tree() -> void:
 	if Settings.file.gameplay.back_scroll == 1 and Global.current_game_mode != Global.GameMode.CUSTOM_LEVEL:
 		can_backscroll = true
 	first_load = false
-	if Global.connected_players > 1:
+	if Global.connected_players > 1 or Global.battle.shows_everyone():
 		spawn_in_extra_players()
 	Global.current_campaign = campaign
 	await get_tree().process_frame
@@ -139,6 +139,8 @@ func apply_resolution_enforcement() -> void:
 		reset_resolution()
 
 func reset_resolution() -> void:
+	if Global.battle.fit_screen():
+		return
 	var idx = Settings.file.video.size
 	var res = Global.RESOLUTIONS[idx]
 	get_tree().root.content_scale_size = res

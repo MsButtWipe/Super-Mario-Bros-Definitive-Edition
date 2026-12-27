@@ -1404,5 +1404,9 @@
 	"BATTLE_AIM_TIME": "Low time",
 	"BATTLE_AIM_COINS": "Most coins",
 	"BATTLE_AIM_ATTACKERS": "Attackers",
-	"BATTLE_AIM_SOMEONE": "Picked"
+	"BATTLE_AIM_SOMEONE": "Picked",
+	"BATTLE_PREVIEWS": "Previews",
+	"BATTLE_PREVIEWS_OFF": "Off",
+	"BATTLE_PREVIEWS_ONE": "One player",
+	"BATTLE_PREVIEWS_ALL": "Everyone"
 }

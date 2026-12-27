@@ -181,6 +181,10 @@ func run() -> void:
 					# together:3 starts with that many players, who all hold something else
 					var devices: Array[String] = ["keys", "keys2", "pad0", "pad1", "pad2", "pad3", "pad4", "pad5"]
 					LocalMultiplayer.start(LocalMultiplayer.Mode.COOP, devices.slice(0, int(parts[1])))
+				"battle":
+					# battle:2 starts Super Mario Bros. 35 with that kind of previews
+					Settings.file.game.battle_previews = int(parts[1])
+					Battle.begin()
 				"say": print("STEP %s at %d" % [parts[1], Time.get_ticks_msec()])
 				"cursor": print("CURSOR %s: mode=%d steering=%s" % [parts[1], Input.mouse_mode, MousePlay.steering])
 				"savecursor":

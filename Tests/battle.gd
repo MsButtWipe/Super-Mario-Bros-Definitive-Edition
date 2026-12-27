@@ -17,6 +17,8 @@ func run(part: String) -> void:
 
 	if part in ["6", "7"]:
 		await every_level(int(part) - 6)
+	if part == "11":
+		await previews()
 	if part in ["8", "9", "10"]:
 		await real_copies(int(part) - 8)
 
@@ -168,6 +170,9 @@ func menus() -> void:
 	check("its menu opens", Battle.menu.visible and Battle.menu.page == "home")
 	Battle.menu.change_level(1)
 	check("the computers can be stronger", Settings.file.game.battle_level == 2)
+	Battle.menu.change_previews(1)
+	check("everyone can be seen", Battle.previews() == Battle.Previews.EVERYONE)
+	Battle.menu.change_previews(1)
 	Battle.menu.go_to("how")
 	Battle.menu.step_back()
 	Battle.menu.step_back()
@@ -335,6 +340,63 @@ func in_a_level() -> void:
 	await until(at_title, 15)
 	check("the save shows the best place", not SaveManager.slot_is_empty(SaveManager.current_slot) and scene().get_node("CanvasLayer/SaveSlotSelect").campaign_summary(SaveManager.current_slot).contains("35:1"))
 
+## Small pictures of the others.
+func previews() -> void:
+	Settings.file.game["battle_previews"] = Battle.Previews.NONE
+	await start_battle()
+	await wait(0.3)
+	check("no previews", not Battle.preview.visible and Battle.preview.slot_at(Vector2(220, 60)) == -1)
+	Settings.file.game["battle_previews"] = Battle.Previews.ONE
+	await wait(0.3)
+	var first: int = Battle.preview.one
+	var area: Rect2 = Battle.preview.area_of(first)
+	check("one of the others in the upper right corner", Battle.preview.visible and first > 0 and area.position.x > 170 and area.end.x <= 256 and area.end.y < 120)
+	check("a tap picks who it is", Battle.use_hud(area.get_center()) and Battle.chosen_one == first)
+	Battle.preview.one_for = 0.0
+	await wait(0.1)
+	check("then someone else", Battle.preview.one != first and Battle.preview.one > 0)
+	first = Battle.preview.one
+	Battle.out(first)
+	check("also when they are out", await until(func(): return Battle.preview.one != first, 3))
+	check("everyone knows where I am", Battle.slots[0].map == Battle.LevelMaps.names().find("SMB1/World1/1-1") and Battle.slots[0].x == -52)
+	Battle.bot_wait = 0.0
+	var place: int = Battle.slots[3].x
+	check("the computers move along", await until(func(): return Battle.slots[3].map == Battle.slots[0].map and Battle.slots[3].x > place + 8, 8))
+	Battle.slots[3].stage = 1
+	Battle.slots[3].level = 0.0
+	check("to the next level too", await until(func(): return Battle.LevelMaps.names()[Battle.slots[3].map] == "SMB1/World1/1-2", 3))
+	Battle.quit()
+	await until(at_title, 15)
+	var root := get_tree().root
+	var before := [root.content_scale_size, root.content_scale_aspect]
+	Settings.file.game["battle_previews"] = Battle.Previews.EVERYONE
+	await start_battle()
+	await wait(0.5)
+	var screen := get_viewport().get_visible_rect()
+	var middle: Rect2 = Battle.middle()
+	check("everyone gets a wider screen", root.content_scale_size == Battle.WIDE_SCREEN and screen.size.x >= 426 and Battle.hud.size == Vector2(256, 240))
+	check("with the level in the middle", LocalMultiplayer.is_split() and LocalMultiplayer.split.places[0] == middle)
+	var player: Player = Battle.my_player()
+	check("where I am in view", middle.has_point(LocalMultiplayer.seen_at(player)))
+	var areas := range(1, 35).map(func(i): return Battle.preview.area_of(i))
+	check("and all 34 around it", areas.all(func(one): return screen.encloses(one) and not one.intersects(middle) and one.size.x >= 20) and areas.all(func(one): return areas.filter(func(two): return two.intersects(one)).size() == 1))
+	check("a tap picks them too", Battle.use_hud(areas[20].get_center()) and Battle.chosen_one == 21)
+	check("the item stays where it is", Battle.hud.part_at(Battle.hud.item_box().get_center()) == "item" and Battle.hud.item_box().get_center().x == 128)
+	Global.current_level.transition_to_next_level()
+	await until(func(): return battling() and Global.level_num == 2, 15)
+	await wait(0.5)
+	check("the next level does the same", root.content_scale_size == Battle.WIDE_SCREEN and LocalMultiplayer.is_split())
+	root.size = Vector2i(540, 960)
+	await wait(0.3)
+	middle = Battle.middle()
+	areas = range(1, 35).map(func(i): return Battle.preview.area_of(i))
+	check("above it in a tall window", root.content_scale_size == Battle.TALL_SCREEN and middle.position.x == 0 and areas.all(func(one): return one.end.y <= middle.position.y and one.size.y > 12 and one.end.x <= 256))
+	root.size = Vector2i(1152, 648)
+	Battle.quit()
+	await until(at_title, 15)
+	await wait(0.3)
+	check("and it all goes back afterwards", root.content_scale_size == before[0] and root.content_scale_aspect == before[1] and not Battle.has_wide_screen)
+
 ## Defeated ones that say so later or in another way.
 const KINDS_WITHOUT := []
 
@@ -355,14 +417,16 @@ func with_a_friend() -> void:
 	got = got.filter(func(message): return message.get("k") == "go")
 	check("with the same levels", Battle.online and Battle.in_charge and int(heard("go").seed) >= 0 and heard("go").p.size() == 2)
 	check("and are both real", not Battle.slots[0].bot and not Battle.slots[1].bot and Battle.slots[2].bot)
-	tell({"t": "b", "k": "s", "d": [77, 12, 0]})
+	tell({"t": "b", "k": "s", "d": [77, 12, 0, 40, -20, -9, 2]})
 	check("the friend's time arrives", await until(func(): return Battle.slots[1].time == 77 and Battle.slots[1].coins == 12))
-	check("the friend hears about everyone", await until(func(): return heard("d") != {} and heard("d").d.size() == 105))
+	check("and where they are", Battle.slots[1].map == 40 and Battle.slots[1].x == -20 and Battle.slots[1].y == -9 and Battle.slots[1].look == 2)
+	check("the friend hears about everyone", await until(func(): return heard("d") != {} and heard("d").d.size() == 245))
+	check("and where I am", await until(func(): return heard("d").d[3] == Battle.slots[0].map and heard("d").d[3] >= 0))
 	tell({"t": "b", "k": "hit", "to": 0, "e": 5})
 	check("the friend's enemies arrive", await until(func(): return Battle.incoming.has([5, 1]) or not Battle.here.is_empty(), 3))
 	Battle.attack(0, 1, 3)
 	check("and mine at the friend", await until(func(): return heard("hit") != {} and heard("hit").from == 0 and heard("hit").e == 3))
-	for wrong in [{"k": "hit", "to": 99, "e": 1}, {"k": "hit", "to": "x", "e": 1}, {"k": "hit", "to": 1}, {"k": "s", "d": [1]}, {"k": "s", "d": ["a", 1, 1]}, {"k": "s", "d": [1e30, 1, 1]}, {"k": 5}, {}]:
+	for wrong in [{"k": "hit", "to": 99, "e": 1}, {"k": "hit", "to": "x", "e": 1}, {"k": "hit", "to": 1}, {"k": "s", "d": [1]}, {"k": "s", "d": ["a", 1, 1, 0, 0, 0, 0]}, {"k": "s", "d": [1e30, 1, 1, 0, 0, 0, 0]}, {"k": "s", "d": [77, 12, 0, 9000, 1e9, "x", 7]}, {"k": 5}, {}]:
 		tell({"t": "b"}.merged(wrong))
 	await wait(0.4)
 	check("nonsense does nothing", Battle.slots[1].time == 77 and OnlinePlay.players.size() == 1)
@@ -408,9 +472,10 @@ func as_a_guest() -> void:
 	check("the host hears about me", await until(func(): return heard("s") != {}))
 	var numbers := []
 	for i in 35:
-		numbers.append_array([100 + i, i, 1])
+		numbers.append_array([100 + i, i, 1, i, 50, -3, 1])
 	tell({"t": "b", "k": "d", "d": numbers})
 	check("everyone's time arrives", await until(func(): return Battle.slots[10].time == 110) and Battle.slots[1].time < 40)
+	check("and where they are", Battle.slots[10].map == 10 and Battle.slots[10].x == 50 and Battle.slots[10].look == 1)
 	tell({"t": "b", "k": "hit", "from": 0, "e": 0})
 	check("so do enemies", await until(func(): return not Battle.incoming.is_empty() or not Battle.here.is_empty()))
 	Battle.choose_someone(12)

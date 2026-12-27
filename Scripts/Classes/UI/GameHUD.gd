@@ -8,6 +8,8 @@ static var character_icons := [("res://Assets/Sprites/Players/Mario/LifeIcon.jso
 const RANK_COLOURS := {"F": Color.DIM_GRAY, "D": Color.WEB_MAROON, "C": Color.PALE_GREEN, "B": Color.DODGER_BLUE, "A": Color.RED, "S": Color.GOLD, "P": Color.PURPLE}
 
 var delta_time := 0.0
+## How far down the display is, because of the previews above the level.
+var lowered := 0.0
 
 func _ready() -> void:
 	# The HUD covers the whole screen, so it must let the mouse through to the menus.
@@ -38,8 +40,14 @@ func handle_main_hud() -> void:
 	%PB.hide()
 	$Main/CoinCount/KeyCount.visible = KeyItem.total_collected > 0
 	%KeyAmount.text = "*" + str(KeyItem.total_collected).pad_zeros(2)
-	$Main.set_anchors_preset(Control.PRESET_CENTER_TOP if Settings.file.video.hud_size == 1 else Control.PRESET_TOP_WIDE, true)
-	$ModernHUD.set_anchors_preset(Control.PRESET_CENTER_TOP if Settings.file.video.hud_size == 1 else Control.PRESET_TOP_WIDE, true)
+	var is_narrow: bool = Settings.file.video.hud_size == 1 or Global.battle.has_wide_screen
+	var top: float = Global.battle.middle().position.y
+	for display: Control in [$Main, $ModernHUD]:
+		display.set_anchors_preset(Control.PRESET_CENTER_TOP if is_narrow else Control.PRESET_TOP_WIDE, true)
+		if top != lowered:
+			display.offset_top += top - lowered
+			display.offset_bottom += top - lowered
+	lowered = top
 	%Score.text = str(clamp(Global.score, 0, 9999990)).pad_zeros(6)
 	%CoinLabel.text = "*" + str(Global.coins).pad_zeros(2)
 	if current_chara != Global.player_characters[LocalMultiplayer.active_player()]:

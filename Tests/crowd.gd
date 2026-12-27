@@ -54,7 +54,7 @@ class Guest extends Node:
 		wait -= delta
 		if wait <= 0:
 			wait = 0.5
-			tell({"t": "b", "k": "s", "d": [100, 5, randi_range(0, 34)]})
+			tell({"t": "b", "k": "s", "d": [100, 5, randi_range(0, 34), randi_range(0, 200), randi_range(-50, 800), -5, 1]})
 		hit_wait -= delta
 		if hit_wait <= 0:
 			hit_wait = randf_range(0.8, 2.4)
