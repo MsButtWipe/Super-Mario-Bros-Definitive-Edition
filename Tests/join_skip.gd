@@ -8,6 +8,7 @@ func run(part: String) -> void:
 	await go("res://Scenes/Levels/TitleScreen.tscn")
 	if part in ["", "9"]:
 		await joining_in()
+		await from_the_pause_menu()
 	if part in ["", "10"]:
 		await skipping()
 
@@ -80,13 +81,105 @@ func joining_in() -> void:
 	check("the other side of the keyboard is the fourth", players().size() == 4 and LocalMultiplayer.devices[3] == "keys2")
 	await wait(0.3)
 	check("with four views", LocalMultiplayer.split.views.size() == 4)
-	await tap_pad(2)
-	check("nobody else fits", players().size() == 4)
+	for device in range(2, 6):
+		await tap_pad(device)
+	check("up to eight", players().size() == 8 and LocalMultiplayer.split.views.size() == 8)
+	await tap_pad(6)
+	check("nobody else fits", players().size() == 8)
 	Level.first_load = true
 	await go(FIRST_LEVEL)
-	check("they are all in the next level too", players().size() == 4)
+	check("they are all in the next level too", players().size() == 8)
 	LocalMultiplayer.stop()
 	check("and alone again afterwards", LocalMultiplayer.player_count() == 1 and InputMap.action_get_events("jump_0").size() > 1)
+
+func tap_key(code: Key) -> void:
+	key(code)
+	await wait(0.1)
+	key(code, false)
+	await wait(0.15)
+
+func pause_menu() -> Control:
+	return get_tree().get_first_node_in_group("StoryPauses")
+
+func unpause() -> void:
+	pause_menu().players_menu.close()
+	await wait(0.1)
+	pause_menu().close()
+	await wait(0.4)
+
+func from_the_pause_menu() -> void:
+	Settings.file.gameplay.join_in_level = 0
+	Settings.file.gameplay.split_screen = 1
+	await start()
+	LocalMultiplayer.first_device = "keys"
+	Global.player_characters = [2, 1, 0, 3, 0, 1, 2, 3]
+	var pause := pause_menu()
+	pause.open()
+	await wait(0.2)
+	check("the pause menu has the row", pause.options.has(pause.players_row) and pause.players_row.visible and tr(pause.players_row.text) == tr("PAUSE_PLAYERS"))
+	pause.open_players()
+	await wait(0.1)
+	var menu: FormMenu = pause.players_menu
+	check("with only the first player", menu.visible and menu.players.size() == 1 and menu.rows.size() == 2)
+	await tap_pad(1)
+	check("Jump on a controller adds one and does nothing else", menu.visible and menu.players.size() == 2 and menu.players[1].device == "pad1")
+	await tap_pad(1)
+	check("only once", menu.players.size() == 2)
+	menu.close()
+	await wait(0.2)
+	pause.open_players()
+	await wait(0.1)
+	check("the page remembers it", menu.players.size() == 2 and players().size() == 1)
+	await tap_pad(2)
+	await tap_key(LocalMultiplayer.KEY_SETS[LocalMultiplayer.second_key_set()]["jump"])
+	check("four in all", menu.players.size() == 4 and players().size() == 1)
+	menu.remove(0)
+	check("the first player can't leave", menu.players.size() == 4)
+	await unpause()
+	check("they appear once the game goes on", players().size() == 4 and LocalMultiplayer.mode == LocalMultiplayer.Mode.COOP and LocalMultiplayer.devices == (["keys", "pad1", "pad2", "keys2"] as Array[String]))
+	await wait(0.4)
+	check("with a view each", LocalMultiplayer.split.views.size() == 4)
+	Global.player_power_states = "0120"
+	pause.open()
+	await wait(0.2)
+	pause.open_players()
+	menu.remove(1)
+	menu.remove(1)
+	await tap_pad(3)
+	await unpause()
+	check("two leave and one comes", players().size() == 3 and LocalMultiplayer.devices == (["keys", "keys2", "pad3"] as Array[String]))
+	check("everyone keeps their character", Global.player_characters.slice(0, 2).map(func(i): return int(i)) == [2, 3] and players().map(func(player): return player.player_id) == [0, 1, 2])
+	pad(3, JOY_BUTTON_A)
+	await wait(0.05)
+	check("and controls their own player", Input.is_action_pressed("jump_2") and not Input.is_action_pressed("jump_1"))
+	pad(3, JOY_BUTTON_A, false)
+	await wait(0.4)
+	check("with three views", LocalMultiplayer.split.views.size() == 3)
+	players()[0].die()
+	await wait(0.2)
+	pause.open()
+	await wait(0.2)
+	pause.open_players()
+	menu.remove(2)
+	menu.remove(1)
+	await unpause()
+	check("nobody leaves while the only one who stays is out", players().size() == 3)
+	await until(func(): return players().size() == 1, 8.0)
+	check("but then they do", players().size() == 1 and LocalMultiplayer.mode == LocalMultiplayer.Mode.SINGLE and LocalMultiplayer.split == null or not is_instance_valid(LocalMultiplayer.split))
+	check("one alone has all their controls again", InputMap.action_get_events("jump_0").size() > 1 and Global.connected_players == 1)
+	check("and the camera", LocalMultiplayer.camera_handler().player == players()[0] and get_viewport().get_camera_2d() != null)
+	key(KEY_RIGHT)
+	var from: float = players()[0].global_position.x
+	await wait(0.8)
+	key(KEY_RIGHT, false)
+	check("and walks on", players()[0].global_position.x > from + 20)
+	Global.current_game_mode = Global.GameMode.CHALLENGE
+	check("not in challenges", not LocalMultiplayer.can_change_players())
+	Global.current_game_mode = Global.GameMode.CAMPAIGN
+	LocalMultiplayer.mode = LocalMultiplayer.Mode.TURNS
+	check("nor while taking turns", not LocalMultiplayer.can_change_players())
+	LocalMultiplayer.mode = LocalMultiplayer.Mode.SINGLE
+	Global.player_characters = [0, 1, 2, 3, 0, 1, 2, 3]
 
 func skipping() -> void:
 	Settings.file.gameplay.skip_cutscenes = 1

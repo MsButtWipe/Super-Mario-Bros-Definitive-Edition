@@ -1436,5 +1436,9 @@
 	"RACE_AGAIN": "Balapan lagi",
 	"RACE_CHANGE": "Ubah pengaturan",
 	"RACE_FINISHED": "{NAME} sudah sampai!",
-	"RACE_GO": "Mulai!"
+	"RACE_GO": "Mulai!",
+	"PAUSE_PLAYERS": "Tambah/hapus pemain",
+	"PLAYERS_ADD_NOTE": "Tekan lompat di kontroler lain untuk menambah pemain. Di keyboard ini: {KEY}",
+	"PLAYERS_REMOVE_NOTE": "Pilih untuk menghapus pemain ini",
+	"PLAYERS_FULL_NOTE": "Sudah penuh. Pilih pemain untuk menghapusnya"
 }

@@ -1436,5 +1436,9 @@
 	"RACE_AGAIN": "Race again",
 	"RACE_CHANGE": "Change something",
 	"RACE_FINISHED": "{NAME} is there!",
-	"RACE_GO": "Go!"
+	"RACE_GO": "Go!",
+	"PAUSE_PLAYERS": "Add/Remove Players",
+	"PLAYERS_ADD_NOTE": "Press jump on another controller to add a player. On this keyboard: {KEY}",
+	"PLAYERS_REMOVE_NOTE": "Choose to remove this player",
+	"PLAYERS_FULL_NOTE": "Everyone is in. Choose a player to remove them"
 }

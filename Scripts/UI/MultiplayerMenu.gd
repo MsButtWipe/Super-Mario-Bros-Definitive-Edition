@@ -216,7 +216,7 @@ func refresh() -> void:
 		elif i == player_count:
 			text = tr("MENU_MULTIPLAYER_START")
 		else:
-			text = "%s %d: %s" % [tr("MENU_MULTIPLAYER_PLAYER"), i + 1, device_name(devices[i]) if i < devices.size() else tr("MENU_MULTIPLAYER_JOIN")]
+			text = "%s %d: %s" % [tr("MENU_MULTIPLAYER_PLAYER"), i + 1, LocalMultiplayer.device_name(devices[i]) if i < devices.size() else tr("MENU_MULTIPLAYER_JOIN")]
 		rows[i].text = ("►" if i == selected_index and can_select(i) else " ") + text
 		rows[i].modulate = Color.WHITE
 		if choosing_count and i < COUNTS.size():
@@ -240,12 +240,6 @@ func refresh() -> void:
 
 func second_jump_key() -> String:
 	return OS.get_keycode_string(LocalMultiplayer.KEY_SETS[LocalMultiplayer.second_key_set()]["jump"])
-
-func device_name(device: String) -> String:
-	match device:
-		"keys": return tr("MENU_MULTIPLAYER_KEYS")
-		"keys2": return tr("MENU_MULTIPLAYER_KEYS") + " 2"
-	return "%s %d" % [tr("MENU_MULTIPLAYER_PAD"), int(device.trim_prefix("pad")) + 1]
 
 # --- Input ---
 

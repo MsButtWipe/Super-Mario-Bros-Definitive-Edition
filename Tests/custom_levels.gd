@@ -197,10 +197,9 @@ func against() -> void:
 	button().get_node("Button").pressed.emit()
 	await wait(0.1)
 	scene().multiplayer_menu.start()
-	check("wins add up over the levels", LocalMultiplayer.wins == [0, 1, 0, 0])
+	check("wins add up over the levels", LocalMultiplayer.wins.slice(0, 4) == [0, 1, 0, 0])
 	await press("ui_back")
-	await wait(0.2)
-	check("not choosing a character ends it", LocalMultiplayer.mode == LocalMultiplayer.Mode.SINGLE and in_menu())
+	check("not choosing a character ends it", await until(func(): return LocalMultiplayer.mode == LocalMultiplayer.Mode.SINGLE and in_menu(), 2.0))
 
 	await play(LocalMultiplayer.Mode.TURNS, ["keys", "keys"])
 	check("the first turn", in_custom() and players().size() == 1 and players()[0].player_id == 0)

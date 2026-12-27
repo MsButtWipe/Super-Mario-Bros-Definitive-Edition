@@ -197,6 +197,18 @@ func run() -> void:
 							Race.set_option("level", parts[1].get_slice(",", 0))
 							Race.set_option("bots", int(parts[1].get_slice(",", 1)))
 							Race.begin()
+				"pause":
+					# pause:players opens the pause menu, and that page of it. pause:join adds a controller there, pause:off goes on
+					var pause: Control = get_tree().get_first_node_in_group("StoryPauses")
+					if parts[1] == "off":
+						pause.close()
+					elif parts[1] == "join":
+						pause.players_menu.players.append({"device": "pad%d" % (pause.players_menu.players.size() - 1), "id": -1})
+						pause.players_menu.build()
+					else:
+						await pause.open()
+						if parts[1] == "players":
+							pause.open_players()
 				"goal":
 					for node in get_tree().root.find_children("EndFlagpole", "", true, false):
 						Race.my_player().global_position = node.global_position + Vector2(-20, -40)

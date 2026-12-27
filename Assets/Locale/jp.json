@@ -1436,5 +1436,9 @@
 	"RACE_AGAIN": "もういちど",
 	"RACE_CHANGE": "せっていをかえる",
 	"RACE_FINISHED": "{NAME} ゴール!",
-	"RACE_GO": "スタート!"
+	"RACE_GO": "スタート!",
+	"PAUSE_PLAYERS": "プレイヤーのへんこう",
+	"PLAYERS_ADD_NOTE": "ほかのコントローラーでジャンプをおすとふえます。このキーボードでは {KEY}",
+	"PLAYERS_REMOVE_NOTE": "えらぶとこのプレイヤーがぬけます",
+	"PLAYERS_FULL_NOTE": "いっぱいです。えらぶとぬけます"
 }

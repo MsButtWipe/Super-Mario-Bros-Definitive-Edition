@@ -41,6 +41,8 @@ var original_controls := {}
 ## What someone who plays alone holds. Whoever presses Jump on anything else can join them.
 var first_device := "keys"
 var left_behind := {}
+## Who should be playing once the game goes on: {device, id}, with the id they have now or -1. Empty without changes.
+var wanted: Array[Dictionary] = []
 
 ## Points to everyone who is outside of the picture.
 var markers: CanvasLayer = null
@@ -71,6 +73,7 @@ func player_name(id: int) -> String:
 func start(new_mode: Mode, new_devices: Array[String]) -> void:
 	OnlinePlay.leave()
 	OnlinePlay.chosen_level = {}
+	wanted.clear()
 	mode = new_mode
 	devices = new_devices.duplicate()
 	turn = 0
@@ -84,6 +87,7 @@ func start(new_mode: Mode, new_devices: Array[String]) -> void:
 	apply_controls()
 
 func stop() -> void:
+	wanted.clear()
 	if mode == Mode.SINGLE:
 		return
 	last_game = {"mode": mode, "devices": devices.duplicate(), "wins": wins.duplicate()}
@@ -190,11 +194,7 @@ func add_split(level: Level) -> void:
 # --- Joining in the middle of a level ---
 
 func can_join_in_level() -> bool:
-	if Settings.file.gameplay.get("join_in_level", 0) == 0 or mode == Mode.TURNS or player_count() >= MAX_PLAYERS or OnlinePlay.in_room():
-		return false
-	if get_tree().paused or Global.transitioning_scene or not is_instance_valid(Global.current_level) or Global.in_title_screen:
-		return false
-	if not Global.current_game_mode in [Global.GameMode.NONE, Global.GameMode.CAMPAIGN, Global.GameMode.CUSTOM_LEVEL, Global.GameMode.DISCO]:
+	if Settings.file.gameplay.get("join_in_level", 0) == 0 or player_count() >= MAX_PLAYERS or get_tree().paused or Global.transitioning_scene or not can_change_players():
 		return false
 	var partner := leader()
 	return partner != null and partner.state_machine.state.name == "Normal" and not partner.pipe_cutscene and not (together() and level_over)
@@ -226,22 +226,94 @@ func device_that_jumped(event: InputEvent) -> String:
 func let_in(device: String) -> void:
 	if not can_join_in_level() or device in devices:
 		return
+	want_players(players_now() + ([{"device": device, "id": -1}] as Array[Dictionary]))
+	change_players()
+
+# --- Adding and removing players from the pause menu ---
+
+func can_change_players() -> bool:
+	return mode != Mode.TURNS and not OnlinePlay.in_room() and not Global.in_title_screen and is_instance_valid(Global.current_level) \
+		and Global.current_game_mode in [Global.GameMode.NONE, Global.GameMode.CAMPAIGN, Global.GameMode.CUSTOM_LEVEL, Global.GameMode.DISCO]
+
+func players_now() -> Array[Dictionary]:
+	var now: Array[Dictionary] = []
+	for device in (devices if together() else [first_device]):
+		now.append({"device": device, "id": now.size()})
+	return now
+
+## With the changes that are still to come.
+func players_wanted() -> Array[Dictionary]:
+	return (players_now() if wanted.is_empty() else wanted).duplicate(true)
+
+func want_players(new_players: Array[Dictionary]) -> void:
+	wanted.assign([] if new_players == players_now() else new_players)
+
+## Whoever everyone new appears next to. Changes wait until there is someone who stays.
+func one_who_stays() -> Player:
+	var ids := wanted.map(func(player): return player.id)
+	var staying := living_players().filter(func(player): return player.player_id in ids and player.state_machine.state.name == "Normal" and not player.pipe_cutscene)
+	if staying.is_empty():
+		return null
+	return leader() if leader() in staying else staying[0]
+
+func change_players() -> void:
+	var partner := one_who_stays()
+	if partner == null:
+		return
 	var level: Level = Global.current_level
-	var partner := leader()
 	if mode == Mode.SINGLE:
 		mode = Mode.COOP
-		devices.assign([first_device])
 		wins = no_wins()
 		last_game = {}
 		level_over = false
 		time_is_up = false
-		left_behind.clear()
-	var id := devices.size()
-	devices.append(device)
+	left_behind.clear()
+	if is_split():
+		split.stop()
+	if is_instance_valid(split):
+		split.free()
+	var before: Array[Player] = players_of(level)
+	var ids: Array = wanted.map(func(player): return player.id).filter(func(id): return id >= 0)
+	for player in before:
+		if not player.player_id in ids:
+			player.do_smoke_effect()
+			player.remove_from_group("Players")
+			player.hide()
+			player.process_mode = Node.PROCESS_MODE_DISABLED
+			player.queue_free()
+	# Everyone keeps what is theirs, and whoever left makes room behind them.
+	var order: Array = ids + range(MAX_PLAYERS).filter(func(id): return not id in ids)
+	Global.player_characters = order.map(func(id): return Global.player_characters[id])
+	Global.player_power_states = "".join(order.map(func(id): return Global.player_power_states[id]))
+	wins = order.map(func(id): return wins[id])
+	for player in before:
+		if player.player_id in ids:
+			player.player_id = ids.find(player.player_id)
+			player.name = "Player" if player.player_id == 0 else "Player%d" % (player.player_id + 1)
+	devices.assign(wanted.map(func(player): return player.device))
+	wanted.clear()
 	Global.connected_players = devices.size()
+	if devices.size() == 1:
+		first_device = devices[0]
+		restore_controls()
+		keep_holding()
+		mode = Mode.SINGLE
+		devices.clear()
+		focus_camera(partner)
+	else:
+		apply_controls()
+		keep_holding()
+		for id in range(ids.size(), devices.size()):
+			add_player(id, partner)
+		# Nobody may be watching someone who just left.
+		focus_camera(partner)
+		# It has a view for everyone, so it starts again.
+		add_split(level)
+	AudioManager.play_global_sfx("switch")
+
+func add_player(id: int, partner: Player) -> void:
 	Global.player_power_states[id] = "0"
-	apply_controls()
-	keep_holding()
+	wins[id] = 0
 	var player: Player = load(PLAYER_SCENE).instantiate()
 	player.name = "Player%d" % (id + 1)
 	player.player_id = id
@@ -250,11 +322,13 @@ func let_in(device: String) -> void:
 	player.gravity_vector = partner.gravity_vector
 	player.global_rotation = partner.global_rotation
 	move_to_partner(player, partner)
-	AudioManager.play_global_sfx("switch")
-	# It has a view for everyone, so it starts again with one more.
-	if is_instance_valid(split):
-		split.free()
-	add_split(level)
+
+## How the menus call what someone holds.
+func device_name(device: String) -> String:
+	match device:
+		"keys": return tr("MENU_MULTIPLAYER_KEYS")
+		"keys2": return tr("MENU_MULTIPLAYER_KEYS") + " 2"
+	return "%s %d" % [tr("MENU_MULTIPLAYER_PAD"), int(device.trim_prefix("pad")) + 1]
 
 ## New controls forget what is being held, but whoever was walking should go on.
 func keep_holding() -> void:
@@ -408,6 +482,8 @@ func end_level(player: Player, is_win := false) -> void:
 			focus_camera(player)
 
 func _physics_process(delta: float) -> void:
+	if not wanted.is_empty() and not get_tree().paused and not Global.transitioning_scene and can_change_players() and not (together() and level_over):
+		change_players()
 	if not together() or level_over or get_tree().paused or Global.current_level == null or Global.transitioning_scene:
 		return
 	if is_split():

@@ -1436,5 +1436,9 @@
 	"RACE_AGAIN": "Karera ulit",
 	"RACE_CHANGE": "May babaguhin",
 	"RACE_FINISHED": "Dumating na si {NAME}!",
-	"RACE_GO": "Takbo!"
+	"RACE_GO": "Takbo!",
+	"PAUSE_PLAYERS": "Dagdag/bawas manlalaro",
+	"PLAYERS_ADD_NOTE": "Pindutin ang talon sa ibang controller para magdagdag. Sa keyboard na ito: {KEY}",
+	"PLAYERS_REMOVE_NOTE": "Piliin para alisin ang manlalarong ito",
+	"PLAYERS_FULL_NOTE": "Puno na. Pumili ng manlalaro para alisin"
 }

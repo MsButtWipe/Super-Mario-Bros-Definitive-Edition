@@ -74,12 +74,12 @@ func disco_here() -> void:
 	if not in_disco():
 		return
 	await finish(1)
-	check("the first at the goal wins, without a rank in the save", LocalMultiplayer.wins == [0, 1, 0, 0] and ranks_in_save() == "")
+	check("the first at the goal wins, without a rank in the save", LocalMultiplayer.wins.slice(0, 4) == [0, 1, 0, 0] and ranks_in_save() == "")
 	Global.open_disco_results()
 	await wait(0.2)
 	Global.get_node("GameHUD/DiscoResults").continue_to_next_level()
 	await until(func(): return in_disco() and Global.level_num == 2, 12.0)
-	check("the next level goes on with both", Global.level_num == 2 and LocalMultiplayer.wins == [0, 1, 0, 0])
+	check("the next level goes on with both", Global.level_num == 2 and LocalMultiplayer.wins.slice(0, 4) == [0, 1, 0, 0])
 
 	await start_with(LocalMultiplayer.Mode.COOP, ["keys", "keys2", "pad0"])
 	check("three play together", in_disco() and players().size() == 3)

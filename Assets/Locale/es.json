@@ -1436,5 +1436,9 @@
 	"RACE_AGAIN": "Otra carrera",
 	"RACE_CHANGE": "Cambiar algo",
 	"RACE_FINISHED": "¡{NAME} ha llegado!",
-	"RACE_GO": "¡Ya!"
+	"RACE_GO": "¡Ya!",
+	"PAUSE_PLAYERS": "Añadir/quitar jugadores",
+	"PLAYERS_ADD_NOTE": "Pulsa saltar en otro mando para añadir un jugador. En este teclado: {KEY}",
+	"PLAYERS_REMOVE_NOTE": "Elige para quitar a este jugador",
+	"PLAYERS_FULL_NOTE": "No cabe nadie más. Elige a un jugador para quitarlo"
 }

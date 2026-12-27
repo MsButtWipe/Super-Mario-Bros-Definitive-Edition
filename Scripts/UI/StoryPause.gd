@@ -12,14 +12,17 @@ var active := false
 ## Whether the character and the modifiers can be changed here. Not in races, where the run depends on them.
 @export var has_extras := false
 
+const PlayersMenu := preload("res://Scripts/UI/PlayersMenu.gd")
 const CHARACTER_SELECT := preload("res://Scenes/Prefabs/UI/CharacterSelect.tscn")
 
 ## The rows that aren't part of the scene, and what each one does.
 var extras: Dictionary[Label, Callable] = {}
+var players_row: Label = null
 var modifiers_row: Label = null
 var restart_row: Label = null
 var character_select: Control = null
 var modifiers_menu: ModifiersMenu = null
+var players_menu: FormMenu = null
 var big_buttons: TouchMenuLayout = null
 
 signal option_1_selected
@@ -34,6 +37,7 @@ func _ready() -> void:
 		restart_row = options[1]
 		add_to_group("StoryPauses")
 		add_extra("PAUSE_CHARACTER", open_character_select)
+		players_row = add_extra("PAUSE_PLAYERS", open_players)
 		modifiers_row = add_extra("PAUSE_MODIFIERS", open_modifiers)
 	big_buttons = TouchMenuLayout.add_to_pause(self)
 
@@ -59,15 +63,19 @@ func update_extras() -> void:
 			big_buttons.start_over()
 	if modifiers_row == null:
 		return
-	var shown := Modifiers.can_use()
 	modifiers_row.text = tr("PAUSE_MODIFIERS") + (" (%d)" % Modifiers.count_on() if Modifiers.count_on() > 0 else "")
-	if shown != modifiers_row.visible or shown != options.has(modifiers_row):
-		modifiers_row.visible = shown
-		options.erase(modifiers_row)
-		if shown:
-			options.insert(options.size() - 1, modifiers_row)
-		if big_buttons != null:
-			big_buttons.start_over()
+	show_extra(modifiers_row, Modifiers.can_use(), options.size() - 1)
+	show_extra(players_row, LocalMultiplayer.can_change_players(), options.find(players_row.get_parent().get_child(players_row.get_index() - 1)) + 1)
+
+func show_extra(row: Label, shown: bool, place: int) -> void:
+	if shown == row.visible and shown == options.has(row):
+		return
+	row.visible = shown
+	options.erase(row)
+	if shown:
+		options.insert(mini(place, options.size() - 1), row)
+	if big_buttons != null:
+		big_buttons.start_over()
 
 func _process(_delta: float) -> void:
 	if active:
@@ -120,6 +128,18 @@ func open_character_select() -> void:
 		if player is Player and int(Global.player_characters[player.player_id]) != before[player.player_id]:
 			player.change_character()
 	# The press that chose the character shouldn't also press something here.
+	await get_tree().process_frame
+	active = true
+
+func open_players() -> void:
+	if players_menu == null:
+		players_menu = PlayersMenu.new()
+		players_menu.process_mode = Node.PROCESS_MODE_ALWAYS
+		players_menu.set_anchors_preset(Control.PRESET_FULL_RECT)
+		add_child(players_menu)
+	active = false
+	players_menu.open()
+	await players_menu.closed
 	await get_tree().process_frame
 	active = true
 

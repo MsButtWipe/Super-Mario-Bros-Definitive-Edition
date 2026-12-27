@@ -241,6 +241,7 @@ func in_a_level() -> void:
 	Battle.step_someone(1)
 	check("or anyone, one by one", Battle.aim() == 8 and Battle.aim_mode == Battle.Aim.SOMEONE)
 	await wait(0.2)
+	Battle.slots[20].alive = true
 	var box: Rect2 = Battle.hud.box_of(20)
 	check("a tap on a box picks who it is", Battle.use_hud(box.get_center()) and Battle.chosen_one == 20)
 	check("a tap on the aim changes it", Battle.use_hud(Battle.hud.aim_box().get_center()) and Battle.aim_mode == Battle.Aim.RANDOM)

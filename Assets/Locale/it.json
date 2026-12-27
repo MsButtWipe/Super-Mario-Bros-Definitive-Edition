@@ -1436,5 +1436,9 @@
 	"RACE_AGAIN": "Altra gara",
 	"RACE_CHANGE": "Cambia qualcosa",
 	"RACE_FINISHED": "{NAME} è al traguardo!",
-	"RACE_GO": "Via!"
+	"RACE_GO": "Via!",
+	"PAUSE_PLAYERS": "Aggiungi/togli giocatori",
+	"PLAYERS_ADD_NOTE": "Premi salto su un altro controller per aggiungere un giocatore. Su questa tastiera: {KEY}",
+	"PLAYERS_REMOVE_NOTE": "Scegli per togliere questo giocatore",
+	"PLAYERS_FULL_NOTE": "Al completo. Scegli un giocatore per toglierlo"
 }

@@ -1436,5 +1436,9 @@
 	"RACE_AGAIN": "Noch ein Rennen",
 	"RACE_CHANGE": "Etwas ändern",
 	"RACE_FINISHED": "{NAME} ist im Ziel!",
-	"RACE_GO": "Los!"
+	"RACE_GO": "Los!",
+	"PAUSE_PLAYERS": "Spieler ändern",
+	"PLAYERS_ADD_NOTE": "Auf einem anderen Controller springen drücken, um mitzuspielen. Auf dieser Tastatur: {KEY}",
+	"PLAYERS_REMOVE_NOTE": "Auswählen, um diesen Spieler zu entfernen",
+	"PLAYERS_FULL_NOTE": "Alle Plätze sind belegt. Wähle einen Spieler, um ihn zu entfernen"
 }
