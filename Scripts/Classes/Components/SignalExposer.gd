@@ -83,13 +83,16 @@ func _process(_delta: float) -> void:
 	global_scale = Vector2.ONE
 	if editing:
 		line_drawer.queue_redraw()
-	elif Global.level_editor_is_editing() == false and no_moving != true:
+	elif no_moving != true and Global.level_editor_is_editing() == false:
 		no_moving = true
 		for x in connections:
 			var target_node = get_node_from_tile(x[0], x[1])
 			if target_node is TrackRider:
 				line_drawer.queue_redraw()
 				no_moving = false
+		# In a normal level nobody sees it, and nothing about it changes any more. There can be hundreds.
+		if no_moving and Global.level_editor == null and not Global.debug_mode:
+			set_process(false)
 
 func begin_connecting() -> void:
 	update_animation(1.0, 1.2)

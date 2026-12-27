@@ -1066,7 +1066,7 @@ func _input(event: InputEvent) -> void:
 	for action in InputMap.get_actions():
 		if event.is_action_pressed(action):
 			if event is InputEventJoypadMotion:
-				if unpressed_buttons[action] == false:
+				if unpressed_buttons.get(action, true) == false:
 					return
 			unpressed_buttons[action] = false
 			process_multibind_pressed_buttons[action] = Engine.get_process_frames()
@@ -1076,8 +1076,9 @@ func _input(event: InputEvent) -> void:
 			physics_multibind_pressed_buttons[action] = Engine.get_physics_frames() + 1
 
 func handle_input() -> void:
-	for action in InputMap.get_actions():
-		if Input.is_action_pressed(action) == false:
+	# Only those that were pressed before can have been let go.
+	for action in unpressed_buttons:
+		if not unpressed_buttons[action] and not Input.is_action_pressed(action):
 			unpressed_buttons[action] = true
 
 func warper_cooldown() -> void:

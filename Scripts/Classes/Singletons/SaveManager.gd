@@ -468,6 +468,8 @@ func load_achievements() -> void:
 		Global.achievements = "0".repeat(Global.achievements.length())
 		write_achievements()
 	var file = FileAccess.open(path, FileAccess.READ)
+	if file == null:
+		return
 	var idx := 0
 	for i in file.get_as_text():
 		Global.achievements[idx] = i

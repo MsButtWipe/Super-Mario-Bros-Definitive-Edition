@@ -15,4 +15,6 @@ func on_frame_changed() -> void:
 	if sprite_frames == null: return
 	var texture = sprite_frames.get_frame_texture(animation, frame)
 	if texture != null:
-		position.y = -(texture.get_height() / 2.0)
+		var height := -(texture.get_height() / 2.0)
+		if position.y != height:
+			position.y = height

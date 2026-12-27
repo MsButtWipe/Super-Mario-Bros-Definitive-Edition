@@ -676,23 +676,32 @@ func _ready() -> void:
 	if pipe_cutscene:
 		state_machine.transition_to("PipeCutscene")
 
+## Which params the speed of the player changes. This is asked hundreds of times in every frame, so each is only looked at once.
+enum ParamKind { OTHER, ACCEL, SPEED, JUMP_SPEED }
+static var param_kinds: Dictionary[String, int] = {}
+
+static func kind_of_param(type: String) -> int:
+	if "MULT" in type or not ["WALK", "RUN", "AIR", "SWIM"].any(func(tag): return tag in type):
+		return ParamKind.OTHER
+	if "ACCEL" in type or "SKID" in type:
+		return ParamKind.ACCEL
+	if "SPEED" in type:
+		return ParamKind.JUMP_SPEED if type.begins_with("JUMP") else ParamKind.SPEED
+	return ParamKind.OTHER
+
 # SkyanUltra: Helper function for getting physics params.
 func physics_params(type: String, dict: Dictionary = {}, key: String = "") -> Variant:
 	var mult_applied = 1.0
-	var is_movement = false
 	# SkyanUltra: This is a stupid workaround for a stupid issue with this stupid
 	# engine. I can't just set  to physics_dict... So I have to do this
 	# work around. I hate it. If anyone can fix it, then please. Do it.
-	if dict == {}: dict = physics_dict
-	for tag in ["WALK", "RUN", "AIR", "SWIM"]:
-		if tag in type:
-			is_movement = true
-			break
-	if "MULT" not in type and is_movement:
-		if "ACCEL" in type or "SKID" in type:
-			mult_applied = accel_mult * Modifiers.run_speed()
-		elif "SPEED" in type:
-			mult_applied = speed_mult * (Modifiers.run_speed() if not type.begins_with("JUMP") else 1.0)
+	if dict.is_empty(): dict = physics_dict
+	if not param_kinds.has(type):
+		param_kinds[type] = kind_of_param(type)
+	match param_kinds[type]:
+		ParamKind.ACCEL: mult_applied = accel_mult * Modifiers.run_speed()
+		ParamKind.SPEED: mult_applied = speed_mult * Modifiers.run_speed()
+		ParamKind.JUMP_SPEED: mult_applied = speed_mult
 	if power_state != null:
 		if key == "": key = power_state.state_name
 		if key in dict:
@@ -1225,13 +1234,16 @@ func handle_step_collision() -> void:
 	if crouching:
 		collision_size = physics_params("CROUCH_COLLISION_SIZE")
 	collision_size = Vector2(collision_size[0], collision_size[1])
-	for i in get_tree().get_nodes_in_group("StepCollision"):
-		var on_wall := false
-		for x in [$StepWallChecks/LWall, $StepWallChecks/RWall]:
-			x.position.x = ((collision_size.x / 2) + 1) * sign(x.position.x)
-			if x.is_colliding():
-				on_wall = true
-		var step_enabled = (not on_wall and (actual_velocity_y()) >= 0 and abs(velocity.x) > 5)
+	var on_wall := false
+	for x in [$StepWallChecks/LWall, $StepWallChecks/RWall]:
+		x.position.x = ((collision_size.x / 2) + 1) * sign(x.position.x)
+		if x.is_colliding():
+			on_wall = true
+	var step_enabled = (not on_wall and (actual_velocity_y()) >= 0 and abs(velocity.x) > 5)
+	# Only this player's own, or whoever comes last would decide for everyone.
+	for i in get_children():
+		if not i.is_in_group("StepCollision"):
+			continue
 		i.set_deferred("disabled", not step_enabled)
 		i.position.x = ((collision_size.x / 2)) * sign(i.position.x)
 		i.position.x += 1 * sign(i.position.x)

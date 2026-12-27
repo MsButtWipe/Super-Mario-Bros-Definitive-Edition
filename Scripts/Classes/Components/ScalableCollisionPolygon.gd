@@ -15,7 +15,13 @@ func update() -> void:
 	update_polygon()
 	position = offset
 
+## What the shape was last made for, as making it is a lot of work.
+var made_for := []
+var made: PackedVector2Array
+
 func update_polygon() -> void:
+	if made_for == [hitbox, sloped_floor_corner] and polygon == made:
+		return
 	# Ok so something happened on Godot 4.7 where polygons can't be updated without setting their whole array now.
 	var updated_polygons: Array = polygon.duplicate()
 	
@@ -44,3 +50,5 @@ func update_polygon() -> void:
 	updated_polygons[4].y = -hitbox.y + 6
 	
 	polygon = updated_polygons
+	made = polygon
+	made_for = [hitbox, sloped_floor_corner]

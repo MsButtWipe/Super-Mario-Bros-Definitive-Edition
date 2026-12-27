@@ -42,6 +42,10 @@ static var pictures := {}
 var tiles: Array[PackedInt32Array] = []
 var width := 0
 var parts: Array[Dictionary] = []
+## By kind, the cells of all tubes, and the doors by cell
+var kinds := {}
+var tubes := {}
+var doors := {}
 var portal_cells := {}
 ## By cell: {side: colour}
 var gels := {}
@@ -52,6 +56,8 @@ var bridge_bodies := {}
 var before := {}
 var flag := {}
 var is_done := false
+## What always looks the same: the walls and what is behind them.
+var still := Node2D.new()
 var picture := Node2D.new()
 var front := Node2D.new()
 
@@ -108,10 +114,21 @@ func wall(at: Vector2i) -> int:
 	return 0 if tile < FIRST_TILE else int(tile_kinds[tile - FIRST_TILE])
 
 func in_tube(at: Vector2i) -> bool:
-	return parts.any(func(part): return part.kind in ["dispenser", "gel1", "gel2", "gel3"] and Rect2i(part.at, Vector2i(2, 2)).has_point(at))
+	return tubes.has(at)
 
 func of_kind(kind: String) -> Array:
-	return parts.filter(func(part): return part.kind == kind)
+	return kinds.get(kind, [])
+
+## The parts never change their kind or place, so they are only sorted once.
+func sort_parts() -> void:
+	for part in parts:
+		kinds.get_or_add(part.kind, []).append(part)
+		if part.kind in ["dispenser", "gel1", "gel2", "gel3"]:
+			for step: Vector2i in [Vector2i.ZERO, Vector2i.RIGHT, Vector2i.DOWN, Vector2i.ONE]:
+				tubes[part.at + step] = true
+		elif part.kind == "door":
+			for at: Vector2i in [part.at, part.at + (Vector2i.UP if part.way == "ver" else Vector2i.RIGHT)]:
+				doors.get_or_add(at, []).append(part)
 
 func build(cells: PackedStringArray) -> void:
 	width = cells.size() / ROWS
@@ -135,6 +152,10 @@ func build(cells: PackedStringArray) -> void:
 			for other in parts:
 				if other.at == part.link and other.kind in ["box", "button", "push", "detector", "timer"]:
 					other.outs.append(part)
+	sort_parts()
+	still.z_index = -1
+	still.draw.connect(draw_still)
+	add_child(still)
 	picture.z_index = -1
 	picture.draw.connect(draw_chamber)
 	front.z_index = 6
@@ -330,7 +351,7 @@ static func turned(speed: Vector2, way: Vector2i, out: Vector2i) -> Vector2:
 # --- Beams ---
 
 func is_shut(at: Vector2i) -> bool:
-	return of_kind("door").any(func(door): return door.time < 1 and (at == door.at or at == door.at + (Vector2i.UP if door.way == "ver" else Vector2i.RIGHT)))
+	return doors.has(at) and doors[at].any(func(door): return door.time < 1)
 
 ## The cells a beam goes through: a list of {way, cells} with a new piece behind every portal.
 func beam_from(part: Dictionary) -> Array:
@@ -793,15 +814,17 @@ func draw_turned(on: Node2D, file: String, middle: Vector2, angle: float, region
 	on.draw_texture_rect_region(texture, Rect2(-part.size / 2, part.size), part)
 	on.draw_set_transform(Vector2.ZERO)
 
-func draw_chamber() -> void:
-	picture.draw_rect(Rect2(ORIGIN - Vector2(64, 16), Vector2(width * CELL + 128, 288)), Color.BLACK)
-	picture.draw_texture_rect(picture_of("portalbackground"), Rect2(ORIGIN + Vector2(0, 8), Vector2(width * CELL, 224)), true)
+func draw_still() -> void:
+	still.draw_rect(Rect2(ORIGIN - Vector2(64, 16), Vector2(width * CELL + 128, 288)), Color.BLACK)
+	still.draw_texture_rect(picture_of("portalbackground"), Rect2(ORIGIN + Vector2(0, 8), Vector2(width * CELL, 224)), true)
 	var sheet := picture_of("portaltiles")
 	for y in ROWS:
 		for x in width:
 			var tile := tiles[y][x] - FIRST_TILE
 			if tile >= 0:
-				picture.draw_texture_rect_region(sheet, area_of(Vector2i(x, y)), Rect2(tile % 22 * CELL, tile / 22 * CELL, CELL, CELL))
+				still.draw_texture_rect_region(sheet, area_of(Vector2i(x, y)), Rect2(tile % 22 * CELL, tile / 22 * CELL, CELL, CELL))
+
+func draw_chamber() -> void:
 	for at: Vector2i in gels:
 		for side: Vector2i in gels[at]:
 			draw_turned(picture, "gel%dground" % gels[at][side], area_of(at).get_center(), Vector2(side).angle() + PI / 2)

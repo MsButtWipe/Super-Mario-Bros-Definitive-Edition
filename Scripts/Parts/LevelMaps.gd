@@ -42,6 +42,7 @@ static func name_of(path: String) -> String:
 	return path.trim_prefix(FOLDER).trim_suffix(".tscn")
 
 static var all_names := []
+static var checked_in := -1
 
 ## All of them in the same order everywhere, so that a number is enough to say which one.
 static func names() -> Array:
@@ -55,10 +56,13 @@ static func has_map(scene: String) -> bool:
 
 ## The picture of a whole level, with SMALL pixels for each block. The place in the level of its upper left corner is at corner_of.
 static func picture_of(scene: String) -> ImageTexture:
-	var looks := hash([Settings.file.visuals.resource_packs, ResourceSetterNew.pack_configs])
-	if looks != made_with:
-		made_with = looks
-		pictures.clear()
+	# Asked for everyone in every frame, but once in each is enough.
+	if checked_in != Engine.get_process_frames():
+		checked_in = Engine.get_process_frames()
+		var looks := hash([Settings.file.visuals.resource_packs, ResourceSetterNew.pack_configs])
+		if looks != made_with:
+			made_with = looks
+			pictures.clear()
 	if not pictures.has(scene):
 		pictures[scene] = make_picture(scene) if has_map(scene) else null
 	return pictures[scene]
