@@ -269,10 +269,21 @@ The player's data folder, for games that can choose where they save:
 ```
 settings.cfg                the settings (or settings.ini)
 saves/slot_1/  slot_2/  slot_3/
+saves/account.json          the sign-in, one for all the slots
+profiles.json  profiles/2/  more player profiles, see below
 backups/                    made by "Back up saves"
 resource_packs/             and other mod folders beside it
 screenshots/
 logs/
 ```
+
+### Player profiles
+
+- Each profile has its own saves (every slot), settings, mods and account. The import, screenshots and updates are shared.
+- The first profile is the data folder itself, so existing players keep everything where it is. Others are in `profiles/<number>/` with the same folders inside, and `profiles.json` holds their names and which one is in use.
+- The last entry of the main menu shows whose profile it is, and opens the list: choose, New Profile, Change Name, Delete Profile. Up to six.
+- A new profile starts with the settings of the one in use, and without saves, mods or an account. Without a name of its own, it is called like its account.
+- The first profile and the one in use can't be deleted. Deleting asks twice, and uses the recycle bin where there is one.
+- When mods with code are different in the other profile, the game has to start again.
 
 Changing an existing project: move folders only when nobody is working in it, in a commit or with a backup first, then fix the paths in its scripts and check that it still builds. Players' existing saves and settings must still be found afterwards. If moving something would break the game or its tools, leave it and write down why.

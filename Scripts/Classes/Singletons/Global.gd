@@ -54,13 +54,17 @@ var second_quest := false
 var extra_worlds_win := false
 const lang_codes := ["en", "fr", "es", "de", "it", "pt_br", "pl", "tr", "ru", "jp", "fil", "id", "gal"]
 
-var config_path : String = get_config_path()
+const Profiles := preload("res://Scripts/Classes/Profiles.gd")
+## What every profile uses together: the import, screenshots, logs and updates.
+var shared_path: String = get_config_path()
+## The folder of the profile in use, with its saves, settings and mods.
+var config_path: String = Profiles.active_folder(shared_path)
 
 var rom_path := ""
 var rom_assets_exist := false
-var ROM_POINTER_PATH = config_path.path_join("rom_pointer.smb")
-var ROM_PATH = config_path.path_join("baserom.nes")
-var ROM_ASSETS_PATH = config_path.path_join("resource_packs/BaseAssets")
+var ROM_POINTER_PATH = shared_path.path_join("rom_pointer.smb")
+var ROM_PATH = shared_path.path_join("baserom.nes")
+var ROM_ASSETS_PATH = shared_path.path_join("resource_packs/BaseAssets")
 const ROM_PACK_NAME := "BaseAssets"
 const ROM_ASSETS_VERSION := 9
 
@@ -411,21 +415,34 @@ func setup_config_dirs() -> void:
 		"custom_characters",
 		"custom_levels",
 		"custom_levels/autosaves",
-		"logs",
 		"resource_packs",
 		"saves",
-		"screenshots",
 		"level_packs",
 		"blueprints",
 		"mods"
 	]
 
-	for d in dirs:
-		var full_path = config_path.path_join(d)
+	var places := dirs.map(func(d): return config_path.path_join(d))
+	places.append_array(["logs", "screenshots", "resource_packs"].map(func(d): return shared_path.path_join(d)))
+	for full_path: String in places:
 		if not DirAccess.dir_exists_absolute(full_path):
 			DirAccess.make_dir_recursive_absolute(full_path)
 			
 	ModsTransfer.move_mods_to_new_path(ModsTransfer.find_mods_in_old_path())
+
+## The game's own graphics are there only once, for every profile.
+func pack_path(pack: String) -> String:
+	return (shared_path if pack == ROM_PACK_NAME else config_path).path_join("resource_packs/" + pack)
+
+## Everything that was read from resource packs, for when others are in use.
+func forget_packs() -> void:
+	ResourceSetter.cache.clear()
+	ResourceSetterNew.clear_cache()
+	ResourceGetter.cache.clear()
+	PackFiles.forget()
+	AudioManager.current_level_theme = ""
+	load_default_translations()
+	update_theme()
 
 func get_config_path() -> String:
 	var exe_path := OS.get_executable_path()
@@ -543,7 +560,7 @@ func get_memory_usage() -> String:
 
 func take_screenshot() -> void:
 	var img: Image = get_viewport().get_texture().get_image()
-	var filename = config_path.path_join("screenshots/screenshot_" + str(int(Time.get_unix_time_from_system())) + ".png")
+	var filename = shared_path.path_join("screenshots/screenshot_" + str(int(Time.get_unix_time_from_system())) + ".png")
 	var err = img.save_png(filename)
 	if !err:
 		log_comment("Screenshot Saved!")

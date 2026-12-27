@@ -225,7 +225,7 @@ const DEVICES := ["keyboard", "controller"]
 ## What each set of controls adds to the names above: the one for most games, and the one for mari0.
 const PROFILES := ["", "_mari0"]
 ## In the font of the game, mari0 alone looks like Mario.
-const PROFILE_NAMES := ["Super Mario Bros.", "mari0 (Portal)"]
+const PROFILE_NAMES := ["Super Mario", "mari0 Portal"]
 const MENU_DIRECTIONS := ["ui_left", "ui_right", "ui_up", "ui_down"]
 
 ## The set that the settings menu shows, or -1 for the one of the current game.
@@ -290,6 +290,16 @@ func load_settings() -> void:
 			print([section, key, cfg_file.get_value(section, key)])
 			print(file[section][key])
 	fix_broken_settings()
+
+## Another profile was chosen, with its own settings.
+func use_folder() -> void:
+	SETTINGS_DIR = Global.config_path.path_join("settings.cfg")
+	shown_profile = -1
+	file = defaults.duplicate_deep()
+	load_settings()
+	Global.set_game(file.game.campaign)
+	Global.player_characters = [0, 1, 2, 3, 0, 1, 2, 3]
+	use_new_values()
 
 func fix_broken_settings() -> void:
 	# This used to start as a part of 1, while the menu counts from 0 to 10.

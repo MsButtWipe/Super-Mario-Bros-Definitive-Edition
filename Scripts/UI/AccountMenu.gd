@@ -65,7 +65,6 @@ func build_page() -> void:
 			add_row("MENU_ACCOUNT_BACK", close)
 		"start":
 			title.text = tr("MENU_ACCOUNT_TITLE")
-			add_row("slot", next_slot)
 			add_row("MENU_ACCOUNT_LOG_IN", go_to.bind("login"))
 			add_row("MENU_ACCOUNT_CREATE", go_to.bind("signup"))
 			add_row("MENU_ACCOUNT_FORGOT", go_to.bind("recover"))
@@ -97,7 +96,6 @@ func build_page() -> void:
 			add_row("MENU_ACCOUNT_CODE_SAVED", leave_code)
 		"account":
 			title.text = AccountManager.username().to_upper()
-			add_row("slot", next_slot)
 			add_row("MENU_ACCOUNT_SYNC", AccountManager.sync)
 			add_row("IMPORT_TITLE", choose_devices)
 			add_row("ACCOUNT_SAVES", go_to.bind("saves"))
@@ -133,12 +131,7 @@ func row_text(row: Dictionary) -> String:
 		return tr("GAMEBANANA_CANCEL") if GameBanana.busy_mod != 0 else tr(row.text).replace("{COUNT}", str(GameBanana.missing_mods().size()))
 	if page == "saves" and SAVES.values().has(row.text):
 		return "%s: %s  ◄►" % [tr(row.text), tr("SETTING_ON" if CloudSaves.choices()[SAVES.find_key(row.text)] else "SETTING_OFF")]
-	if row.text != "slot":
-		return super(row)
-	var text := "%s %d" % [tr("MENU_SLOT_FILE"), SaveManager.current_slot]
-	if SaveManager.slot_is_empty(SaveManager.current_slot):
-		text += " - " + tr("MENU_SLOT_EMPTY")
-	return text + "  ◄►"
+	return super(row)
 
 func page_note() -> String:
 	if page == "mods":
@@ -147,7 +140,7 @@ func page_note() -> String:
 		return tr("ACCOUNT_MODS_NOTE" if ImportTransfer.is_linked() else "ACCOUNT_MODS_LINK_NOTE")
 	if page == "saves":
 		return tr("ACCOUNT_SAVES_SETTINGS_NOTE" if rows[selected_index].text == SAVES.settings else "ACCOUNT_SAVES_NOTE")
-	return {"start": tr("MENU_ACCOUNT_SLOT_NOTE"), "account": sync_status()}.get(page, "")
+	return {"start": tr("MENU_ACCOUNT_PROFILE_NOTE"), "account": sync_status()}.get(page, "")
 
 func refresh() -> void:
 	super()
@@ -175,10 +168,8 @@ func step_back() -> void:
 	elif page != "code":
 		close()
 
-func step_sideways(direction: int) -> void:
-	if rows[selected_index].text == "slot":
-		change_slot(direction)
-	elif page == "saves" and selected_index < SAVES.size():
+func step_sideways(_direction: int) -> void:
+	if page == "saves" and selected_index < SAVES.size():
 		change_saved(SAVES.keys()[selected_index])
 
 func select_row(index: int) -> void:
@@ -204,15 +195,6 @@ func change_saved(kind: String) -> void:
 		return
 	CloudSaves.choose(kind, not CloudSaves.choices()[kind])
 	refresh()
-
-func next_slot() -> void:
-	change_slot(1)
-
-func change_slot(direction: int) -> void:
-	if AccountManager.busy:
-		return
-	SaveManager.select_slot(wrapi(SaveManager.current_slot + direction, 1, SaveManager.SLOT_COUNT + 1))
-	go_to(home_page())
 
 func problem_with_form() -> String:
 	var player: String = values.get("username", "")

@@ -138,6 +138,6 @@ static func get_pure_resource_path(resource_path := "") -> String:
 
 static func get_override_resource_path(resource_path := "", resource_pack := "") -> String:
 	if resource_pack != "":
-		return resource_path.replace("res://Assets", Global.config_path.path_join("resource_packs/" + resource_pack))
+		return resource_path.replace("res://Assets", Global.pack_path(resource_pack))
 	else:
 		return resource_path

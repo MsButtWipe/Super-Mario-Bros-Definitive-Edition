@@ -6,7 +6,7 @@ A fan-made edition of [Super Mario Bros. Remastered](https://github.com/JHDev200
 
 ## What it adds to Remastered
 
-- Three save slots, and optional accounts that sync each one, with your achievements and your list of mods
+- Player profiles, each with its own three save slots, settings, mods and optional account, which syncs the saves, your achievements and your list of mods
 - Your import on your other devices, through your own Google Drive or the same Wi-Fi/LAN
 - A recreation of Super Mario Bros. 35 as its own game: 35 players, the last one standing wins. Alone, or with others over a code or Wi-Fi/LAN, and the computer plays for everyone who is missing, with small previews of the others. The levels come from Super Mario Bros., the Lost Levels, Special or all of them, and online that is drawn for every round
 - Mario with a portal gun, as its own game: Super Mario Bros., the Lost Levels and Special with the gun always on and saves of their own, challenges, marathons and races with it, and the nine portal levels of the original with their cubes, lasers, light bridges, gels and faith plates. Portals follow the rules of the original. Aim with the mouse, the second stick or a second stick on the touch screen. The levels, the logo and the portals come from [mari0](https://github.com/Stabyourself/mari0) by Maurice Guégan (Stabyourself), under the MIT License

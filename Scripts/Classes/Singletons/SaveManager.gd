@@ -1,6 +1,7 @@
 extends Node
 
 const SLOT_COUNT := 3
+const Profiles := preload("res://Scripts/Classes/Profiles.gd")
 
 ## Emitted after the active save slot changed and its progress was loaded.
 signal slot_changed
@@ -64,8 +65,16 @@ const SAVE_TEMPLATE := {
 func _ready() -> void:
 	current_slot = clampi(int(Settings.file.game.get("save_slot", 1)), 1, SLOT_COUNT)
 	move_old_saves_to_slot()
+	# Tests start with the player's own folder, and mustn't change anything there.
+	if not Array(OS.get_cmdline_args()).any(func(argument: String): return argument.begins_with("res://Tests/")):
+		move_sign_ins()
+	code_at_start = code_mods()
 	verify_saves()
 	load_achievements()
+
+## Path of something that all the save slots of the profile share.
+func saves_path(file := "") -> String:
+	return Global.config_path.path_join("saves").path_join(file)
 
 ## Path of something that belongs to a save slot. Uses the active slot unless one is given.
 func slot_path(file := "", slot := current_slot) -> String:
@@ -92,6 +101,137 @@ func move_old_saves_to_slot() -> void:
 	var old_recordings: String = Global.config_path.path_join("marathon_recordings")
 	if DirAccess.dir_exists_absolute(old_recordings):
 		DirAccess.rename_absolute(old_recordings, slot_path("marathon_recordings", 1))
+
+## Up to 1.1.3, each slot had its own sign-in. Now the profile has one: the one of the slot in use, or else the first.
+## A slot that was signed in to another account becomes a profile of its own, so that nothing gets mixed or lost.
+func move_sign_ins() -> void:
+	var signed_in: Array = range(1, SLOT_COUNT + 1).filter(func(slot: int): return FileAccess.file_exists(slot_path("account.json", slot)))
+	if signed_in.is_empty() or not back_up():
+		return
+	var here: String = Global.config_path
+	if not FileAccess.file_exists(saves_path("account.json")):
+		var chosen: int = current_slot if current_slot in signed_in else signed_in[0]
+		move_sign_in(slot_path("", chosen), saves_path(), chosen)
+		signed_in.erase(chosen)
+	var player := name_in(saves_path("account.json"))
+	for slot: int in signed_in:
+		if name_in(slot_path("account.json", slot)).to_lower() == player.to_lower():
+			DirAccess.remove_absolute(slot_path("account.json", slot))
+			continue
+		var id := add_profile("")
+		if id == "":
+			continue
+		var place := Profiles.folder(Global.shared_path, id).path_join("saves")
+		DirAccess.make_dir_recursive_absolute(place)
+		if DirAccess.rename_absolute(here.path_join("saves/slot_%d" % slot), place.path_join("slot_1")) == OK:
+			move_sign_in(place.path_join("slot_1"), place, 1)
+
+func name_in(path: String) -> String:
+	return str(JSONParser.parse_to_dict(path).get("username", "")) if FileAccess.file_exists(path) else ""
+
+func move_sign_in(from: String, to: String, slot: int) -> void:
+	for file in CloudSaves.OF_PROFILE:
+		if FileAccess.file_exists(from.path_join(file)):
+			DirAccess.rename_absolute(from.path_join(file), to.path_join(file))
+	var session := JSONParser.parse_to_dict(from.path_join("account.json"))
+	# What is in the account came from this slot.
+	session.slot = slot
+	if session.get("files") is Dictionary:
+		var files := {}
+		for file: String in session.files:
+			files[file if file in CloudSaves.OF_PROFILE else "slot_%d/%s" % [slot, file]] = session.files[file]
+		session.files = files
+	if JSONParser.save_to_file(session, to.path_join("account.json")) == OK:
+		DirAccess.remove_absolute(from.path_join("account.json"))
+
+# --- Profiles ---
+
+## The mods with code that were there when the game started. Others only load when it starts again.
+var code_at_start: Array = []
+
+func code_mods() -> Array:
+	var folder: String = Global.config_path.path_join("mods")
+	if not DirAccess.dir_exists_absolute(folder):
+		return []
+	return Array(DirAccess.get_files_at(folder)).filter(func(file: String): return file.ends_with(".zip")).map(func(file: String): return folder.path_join(file))
+
+func needs_restart() -> bool:
+	return code_mods() != code_at_start
+
+func profile() -> String:
+	return Profiles.active(Global.shared_path)
+
+func profiles() -> Array:
+	return Profiles.read(Global.shared_path).names.keys()
+
+func given_name(id: String) -> String:
+	return str(Profiles.read(Global.shared_path).names.get(id, ""))
+
+## The name of the account it is signed in to, or "".
+func profile_account(id: String) -> String:
+	return name_in(Profiles.folder(Global.shared_path, id).path_join("saves/account.json"))
+
+## Without a name of its own, a profile is called like its account.
+func profile_name(id := profile()) -> String:
+	var title := given_name(id)
+	if title == "":
+		title = profile_account(id)
+	return title if title != "" else tr("PROFILE_DEFAULT").replace("{NUMBER}", id)
+
+func can_change_profile() -> bool:
+	# By their places, because naming them here would make the game load half of itself before it is ready for that.
+	var mods := get_node("/root/GameBanana")
+	return mods.busy_mod == 0 and not mods.fetching and not get_node("/root/AccountManager").busy and not get_node("/root/OnlinePlay").in_room()
+
+func choose_profile(id: String) -> bool:
+	Settings.save_settings()
+	if not Profiles.choose(Global.shared_path, id):
+		return false
+	Global.config_path = Profiles.folder(Global.shared_path, id)
+	Global.setup_config_dirs()
+	get_node("/root/GameBanana").use_folder()
+	Settings.use_folder()
+	current_slot = clampi(int(Settings.file.game.get("save_slot", 1)), 1, SLOT_COUNT)
+	move_old_saves_to_slot()
+	move_sign_ins()
+	ResourceSetterNew.pack_configs.clear()
+	PackFiles.forget()
+	# Only loaded now, like the others above.
+	load("res://Scripts/UI/CharacterSelect.gd").get_custom_characters()
+	Global.player_characters = Global.player_characters.map(func(index): return index if index < Player.CHARACTERS.size() else 0)
+	Global.forget_packs()
+	reload_slot()
+	return true
+
+## A new profile has no saves, mods or account. It starts with the settings of this one, so that the language, the
+## screen and the buttons are right from the start.
+func add_profile(title: String) -> String:
+	Settings.save_settings()
+	var id := Profiles.add(Global.shared_path, title)
+	if id == "":
+		return ""
+	var settings := ConfigFile.new()
+	settings.load(Settings.SETTINGS_DIR)
+	settings.set_value("game", "save_slot", 1)
+	settings.set_value("game", "campaign", "SMB1")
+	settings.set_value("visuals", "resource_packs", [Global.ROM_PACK_NAME])
+	if settings.has_section_key("game", "characters"):
+		settings.erase_section_key("game", "characters")
+	if settings.has_section("modifiers"):
+		settings.erase_section("modifiers")
+	settings.save(Profiles.folder(Global.shared_path, id).path_join("settings.cfg"))
+	return id
+
+## Into the recycle bin, where there is one.
+func delete_profile(id: String) -> bool:
+	if id == Profiles.FIRST or id == profile() or not id in profiles():
+		return false
+	var folder := Profiles.folder(Global.shared_path, id)
+	if OS.has_feature("mobile") or OS.has_feature("web") or OS.move_to_trash(ProjectSettings.globalize_path(folder)) != OK:
+		delete_folder(folder)
+	if DirAccess.dir_exists_absolute(folder):
+		return false
+	return Profiles.write(Global.shared_path, Profiles.read(Global.shared_path))
 
 func select_slot(slot: int) -> void:
 	current_slot = clampi(slot, 1, SLOT_COUNT)
@@ -122,6 +262,10 @@ func slot_is_empty(slot: int) -> bool:
 			if str(save.get("Ranks", "")).replace("Z", "") != "":
 				return false
 	return slot_achievements(slot).count("1") == 0
+
+## Whether no slot of the profile was played yet.
+func is_empty() -> bool:
+	return range(1, SLOT_COUNT + 1).all(slot_is_empty)
 
 func slot_achievements(slot: int) -> String:
 	var path := slot_path("achievements.sav", slot)

@@ -20,6 +20,8 @@ var account_menu := AccountMenu.new()
 var import_menu := ImportMenu.new()
 var gamebanana_menu := GameBananaMenu.new()
 var update_menu := UpdateMenu.new()
+var profile_menu: FormMenu = preload("res://Scripts/UI/ProfileMenu.gd").new()
+var profile_entry: Label = null
 var update_entry: Label = null
 var multiplayer_menu := MultiplayerMenu.new()
 var online_menu := OnlineMenu.new()
@@ -79,6 +81,7 @@ func _ready() -> void:
 	update_title()
 	setup_account()
 	setup_updates()
+	setup_profiles()
 	setup_multiplayer()
 	setup_battle()
 	setup_race()
@@ -527,6 +530,25 @@ func setup_updates() -> void:
 	Updater.check()
 	get_tree().create_timer(2).timeout.connect(GamePatch.works)
 
+## Below Extras: whose profile this is.
+func setup_profiles() -> void:
+	profile_entry = %Options1.options[0].duplicate()
+	profile_entry.name = "Profile"
+	%Options1.options.back().add_sibling(profile_entry)
+	%Options1.options.append(profile_entry)
+	# Four entries only fit under the logo when they sit closer together.
+	%Options1.add_theme_constant_override("separation", -4)
+	%Options1.get_node("Buffer").custom_minimum_size.y = 20
+	%Options1.option_4_selected.connect(profile_menu.open)
+	profile_menu.set_anchors_preset(Control.PRESET_FULL_RECT)
+	$CanvasLayer.add_child(profile_menu)
+	profile_menu.closed.connect(profile_menu_closed)
+	show_notices()
+
+func profile_menu_closed() -> void:
+	show_notices()
+	%Options1.open()
+
 func account_button_clicked() -> void:
 	if %Extras.active:
 		%Extras.selected_index = %Extras.options.find(account_button)
@@ -543,6 +565,8 @@ func show_notices() -> void:
 	$"CanvasLayer/Options1/Quit Game".text = tr("MENU_EXTRAS") + (" !" if update or not AccountManager.conflict.is_empty() else "")
 	if update_entry != null:
 		update_entry.text = tr("UPDATE_TITLE") + (" !" if update else "")
+	if profile_entry != null:
+		profile_entry.text = tr("PROFILE_ENTRY").replace("{NAME}", SaveManager.profile_name().left(preload("res://Scripts/UI/ProfileMenu.gd").NAME_LENGTH))
 
 ## Another slot was chosen, or this one was replaced by the account's progress.
 func slot_changed() -> void:

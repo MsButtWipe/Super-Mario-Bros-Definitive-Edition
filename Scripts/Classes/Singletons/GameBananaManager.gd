@@ -42,7 +42,13 @@ func _ready() -> void:
 	for argument in OS.get_cmdline_user_args():
 		if argument.begins_with("--gamebanana="):
 			server = argument.trim_prefix("--gamebanana=")
+	use_folder()
+
+## Reads what is installed in the profile in use.
+func use_folder() -> void:
 	installed = JSONParser.parse_to_dict(record_path()) if FileAccess.file_exists(record_path()) else {}
+	needs_yes.clear()
+	needs_reload = false
 
 # --- Looking around ---
 
@@ -217,9 +223,9 @@ func progress() -> float:
 
 # --- The account's list. Only names and numbers: the files come from GameBanana again. ---
 
-## It lies between the slot's saves, so it goes into the account with them.
+## It lies between the profile's saves, so it goes into the account with them.
 func list_path() -> String:
-	return SaveManager.slot_path("mods.sav")
+	return SaveManager.saves_path("mods.sav")
 
 func account_mods() -> Dictionary:
 	var list: Variant = JSONParser.parse_to_dict(list_path()).get("mods") if FileAccess.file_exists(list_path()) else null
@@ -359,11 +365,5 @@ func use_packs(id: Variant, on: bool) -> void:
 	packs.reverse()
 	for pack: String in packs:
 		set_pack(pack, on)
-	ResourceSetter.cache.clear()
-	ResourceSetterNew.clear_cache()
-	ResourceGetter.cache.clear()
-	PackFiles.forget()
-	AudioManager.current_level_theme = ""
-	Global.load_default_translations()
-	Global.update_theme()
+	Global.forget_packs()
 	changed.emit()

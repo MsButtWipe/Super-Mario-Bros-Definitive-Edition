@@ -243,7 +243,7 @@ func get_resource(json_file: JSON) -> Resource:
 		ResourceMode.RAW:
 			pass
 		ResourceMode.FONT:
-			if source_resource_path.contains(Global.get_config_path()):
+			if not source_resource_path.begins_with("res://"):
 				resource = FontFile.new()
 				resource.load_bitmap_font(source_resource_path)
 			else:
@@ -546,13 +546,13 @@ func get_variation_json(json := {}) -> Dictionary:
 	return json
 
 func get_config_file(resource_pack := "") -> void:
-	var config_file_path: String = Global.config_path.path_join("resource_packs/" + resource_pack + "/config.json")
+	var config_file_path: String = Global.pack_path(resource_pack).path_join("config.json")
 	if FileAccess.file_exists(config_file_path):
 		config_to_use = JSONParser.parse_to_dict(config_file_path)
 
 func get_resource_pack_path(res_path := "", resource_pack := "") -> String:
-	var user_path := res_path.replace("res://Assets", Global.config_path.path_join("resource_packs/" + resource_pack))
-	user_path = user_path.replace(Global.config_path.path_join("custom_characters"), Global.config_path.path_join("resource_packs/" + resource_pack + "/Sprites/Players/CustomCharacters/"))
+	var user_path := res_path.replace("res://Assets", Global.pack_path(resource_pack))
+	user_path = user_path.replace(Global.config_path.path_join("custom_characters"), Global.pack_path(resource_pack) + "/Sprites/Players/CustomCharacters/")
 	if PackFiles.exists(user_path):
 		return user_path
 	else:
@@ -638,7 +638,7 @@ func log_warning(msg := "", timer := 10) -> void:
 		Global.log_warning(msg, timer)
 
 func is_warnings_enabled() -> bool:
-	var pack_json = JSONParser.parse_to_dict(Global.get_config_path().path_join("/resource_packs/" + current_resource_pack + "/pack_info.json"))
+	var pack_json = JSONParser.parse_to_dict(Global.pack_path(current_resource_pack).path_join("pack_info.json"))
 	if pack_json.get("show_warnings", false):
 		return true
 	return false

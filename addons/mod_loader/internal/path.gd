@@ -5,6 +5,7 @@ extends RefCounted
 # This Class provides util functions for working with paths.
 # Currently all of the included functions are internal and should only be used by the mod loader itself.
 
+const Profiles := preload("res://Scripts/Classes/Profiles.gd")
 const LOG_NAME := "ModLoader:Path"
 const MOD_CONFIG_DIR_PATH := "user://mod_configs"
 const MOD_CONFIG_DIR_PATH_OLD := "user://configs"
@@ -183,7 +184,8 @@ static func get_dir_paths_in_dir(src_dir_path: String) -> Array:
 
 # Get the path to the mods folder, with any applicable overrides applied
 static func get_path_to_mods() -> String:
-	var mods_folder_path := get_local_folder_dir("mods")
+	# Each player profile has its own mods.
+	var mods_folder_path := Profiles.active_folder(get_local_folder_dir()).path_join("mods")
 
 	if ModLoaderStore:
 		if ModLoaderStore.ml_options.override_path_to_mods:

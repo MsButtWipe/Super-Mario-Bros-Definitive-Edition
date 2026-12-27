@@ -69,7 +69,7 @@ func get_resource_path(resource_path := "") -> String:
 
 func find_resource_path(resource_path: String) -> String:
 	for i in Settings.file.visuals.resource_packs:
-		var test = resource_path.replace("res://Assets/", Global.config_path.path_join("resource_packs/" + i + "/"))
+		var test = resource_path.replace("res://Assets/", Global.pack_path(i) + "/")
 		test = test.replace(Global.config_path.path_join("custom_characters"), Global.config_path.path_join("resource_packs/" + test + "/Sprites/Players/CustomCharacters/"))
 		if FileAccess.file_exists(test):
 			return test

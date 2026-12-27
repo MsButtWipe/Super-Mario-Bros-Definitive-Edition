@@ -44,7 +44,7 @@ static func add_to(menu: Control) -> void:
 static func add_profiles(section: Control) -> void:
 	var option := OPTION.instantiate()
 	option.name = "Profile"
-	option.title = "CONTROLS_PROFILE"
+	option.title = "CONTROLS_GAME"
 	option.values = Settings.PROFILE_NAMES
 	option.settings_category = ""
 	option.selected_index = Settings.profile()

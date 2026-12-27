@@ -1,6 +1,6 @@
 class_name CloudSaves
 extends RefCounted
-## What a save slot keeps in its account. The choice travels with the account, so every device follows the same one,
+## What a profile keeps in its account. The choice travels with the account, so every device follows the same one,
 ## and what isn't chosen stays on each device as it is.
 
 const CHOICES := {"progress": true, "achievements": true, "recordings": true, "mods": true, "settings": false}
@@ -8,6 +8,8 @@ const CHOICES_FILE := "cloud.sav"
 const SETTINGS_FILE := "settings.sav"
 ## These say nothing about how far someone got, so two different ones never need a decision.
 const MINOR := [CHOICES_FILE, SETTINGS_FILE]
+## These lie beside the save slots. Everything else is inside of one.
+const OF_PROFILE := [CHOICES_FILE, SETTINGS_FILE, "mods.sav"]
 ## Settings that belong to one device: its screen, where it left off, and the resource packs that are on it.
 const OF_DEVICE := {
 	"video": ["mode", "size", "multiplier", "vsync", "scaling", "window_size", "frame_limit", "hide_bars"],
@@ -16,6 +18,8 @@ const OF_DEVICE := {
 }
 
 static func kind_of(path: String) -> String:
+	if path.begins_with("slot_"):
+		path = path.get_slice("/", 1) if path.count("/") == 1 else path.substr(path.find("/") + 1)
 	if path.begins_with("marathon_recordings/"):
 		return "recordings"
 	return {"achievements.sav": "achievements", "mods.sav": "mods", SETTINGS_FILE: "settings", CHOICES_FILE: ""}.get(path, "progress")
@@ -38,12 +42,12 @@ static func choices() -> Dictionary:
 static func choose(kind: String, on: bool) -> void:
 	var chosen := choices()
 	chosen[kind] = on
-	JSONParser.save_to_file(JSON.stringify(chosen), SaveManager.slot_path(CHOICES_FILE))
+	JSONParser.save_to_file(JSON.stringify(chosen), SaveManager.saves_path(CHOICES_FILE))
 	write_settings()
 	SaveManager.progress_saved.emit()
 
 static func read_file(path: String) -> String:
-	path = SaveManager.slot_path(path)
+	path = SaveManager.saves_path(path)
 	return FileAccess.get_file_as_string(path) if FileAccess.file_exists(path) else ""
 
 ## Which files differ from what was synced last, leaving out what isn't kept.
@@ -80,7 +84,7 @@ static func parse_settings(text: String) -> Dictionary:
 	var parsed: Variant = JSON.to_native(JSON.parse_string(text)) if text != "" else null
 	return parsed if parsed is Dictionary else {}
 
-## Puts the settings beside the slot's saves. Returns whether they are different from before.
+## Puts the settings beside the profile's saves. Returns whether they are different from before.
 static func write_settings() -> bool:
 	if not choices().settings:
 		return false
@@ -94,7 +98,7 @@ static func write_settings() -> bool:
 		now[section].merge(shared[section], true)
 	if now == before:
 		return false
-	JSONParser.save_to_file(JSON.stringify(JSON.from_native(now)), SaveManager.slot_path(SETTINGS_FILE))
+	JSONParser.save_to_file(JSON.stringify(JSON.from_native(now)), SaveManager.saves_path(SETTINGS_FILE))
 	return true
 
 ## Uses the settings that came from the account.

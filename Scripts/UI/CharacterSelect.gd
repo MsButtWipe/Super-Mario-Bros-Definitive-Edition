@@ -25,7 +25,10 @@ func _process(_delta: float) -> void:
 func _ready() -> void:
 	update_sprites()
 
-func get_custom_characters() -> void:
+static func get_custom_characters() -> void:
+	# Another profile can have other characters.
+	for list: Array in [Player.CHARACTER_COLOURS, Player.CHARACTER_PALETTES, GameHUD.character_icons]:
+		list.resize(4)
 	Player.CHARACTERS = ["Mario", "Luigi", "Toad", "Toadette"]
 	Player.CHARACTER_NAMES = ["CHAR_MARIO", "CHAR_LUIGI", "CHAR_TOAD", "CHAR_TOADETTE"]
 	AudioManager.character_sfx_map.clear()

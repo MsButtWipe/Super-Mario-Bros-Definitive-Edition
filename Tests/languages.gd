@@ -2,6 +2,7 @@ extends Node
 ## Opens the pages of the menus in every language, and checks that they fit on the screen.
 
 const MENUS := {
+	"ProfileMenu": [["profiles", "new", "rename", "delete", "restart"], "PROFILE_"],
 	"AccountMenu": [["start", "login", "signup", "recover", "code", "account", "saves", "mods", "delete", "conflict", "offline"], "MENU_ACCOUNT_ERROR_"],
 	"ImportMenu": [["get", "give", "offer", "linking", "unlink", "find", "send"], "IMPORT_ERROR_"],
 	"ModifiersMenu": [["home", "POWERS", "PLAYER", "LEVEL", "PICTURE"], ""],
@@ -19,6 +20,9 @@ func _ready() -> void:
 	SaveManager.delete_folder("user://test_languages")
 	DirAccess.make_dir_recursive_absolute("user://test_languages")
 	Global.config_path = "user://test_languages"
+	Global.shared_path = "user://test_languages"
+	for i in 5:
+		SaveManager.add_profile("WWWWWWWWWWW")
 	Settings.SETTINGS_DIR = "user://test_languages/settings.cfg"
 	SaveManager.reload_slot()
 	AccountManager.session = {"username": "WWWWWWWWWWWWWWWW", "token": "x", "revision": 1, "synced": "x"}

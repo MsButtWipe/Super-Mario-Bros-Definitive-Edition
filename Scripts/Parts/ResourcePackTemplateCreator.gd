@@ -58,7 +58,7 @@ func create_template() -> void:
 		if destination.contains("res://"):
 			destination = i.replace("res://Assets", Global.config_path.path_join("resource_packs/new_pack"))
 		else:
-			destination = i.replace(Global.config_path.path_join("resource_packs/BaseAssets"), Global.config_path.path_join("resource_packs/new_pack"))
+			destination = i.replace(Global.ROM_ASSETS_PATH, Global.config_path.path_join("resource_packs/new_pack"))
 		var data = []
 		if i.contains(".fnt"):
 			print("Got fnt file")
@@ -137,7 +137,7 @@ func get_files(base_dir := "", files := []) -> void:
 			i = i.replace(".import", "")
 			#print(i)
 			var target_path = base_dir + "/" + i
-			var rom_assets_path = target_path.replace("res://Assets", Global.config_path.path_join("resource_packs/BaseAssets"))
+			var rom_assets_path = target_path.replace("res://Assets", Global.ROM_ASSETS_PATH)
 			if FileAccess.file_exists(rom_assets_path):
 				files.append(rom_assets_path)
 			else:

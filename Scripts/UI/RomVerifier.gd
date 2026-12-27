@@ -36,7 +36,7 @@ func _ready() -> void:
 	var local_rom := find_local_rom(OS.get_executable_path().get_base_dir())
 	if local_rom == "":
 		# On phones, players can copy the ROM into the game's own folder instead.
-		local_rom = find_local_rom(Global.config_path)
+		local_rom = find_local_rom(Global.shared_path)
 	if local_rom != "" and handle_rom(local_rom):
 		return
 	

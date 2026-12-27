@@ -300,7 +300,7 @@ func create_stream_from_json(json_path := "") -> AudioStream:
 	var path := ""
 	if json_path.ends_with(".json") == false:
 		path = ResourceSetter.get_pure_resource_path(json_path)
-		if path.contains(Global.config_path):
+		if not path.begins_with("res://"):
 			match json_path.get_slice(".", 1):
 				"wav":
 					return AudioStreamWAV.load_from_file(ResourceSetter.get_pure_resource_path(json_path))

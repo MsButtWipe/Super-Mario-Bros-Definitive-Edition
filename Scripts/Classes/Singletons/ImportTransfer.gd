@@ -50,11 +50,11 @@ static func read_key(from_note) -> PackedByteArray:
 	var key := str(from_note.get("pair_key", "")) if from_note is Dictionary else ""
 	return key.hex_decode() if key.length() == 64 and key.is_valid_hex_number() else PackedByteArray()
 
-## The keys of every account that a slot on this device is signed in to.
+## The keys of every account that a profile on this device is signed in to.
 func all_keys() -> Array[PackedByteArray]:
 	var keys: Array[PackedByteArray] = []
-	for slot in range(1, SaveManager.SLOT_COUNT + 1):
-		var path := SaveManager.slot_path("account.json", slot)
+	var places: Array = SaveManager.profiles().map(func(id: String): return Global.Profiles.folder(Global.shared_path, id).path_join("saves/account.json"))
+	for path: String in [SaveManager.saves_path("account.json")] + places:
 		if FileAccess.file_exists(path):
 			var key := read_key(JSONParser.parse_to_dict(path).get("import"))
 			if not key.is_empty() and not key in keys:

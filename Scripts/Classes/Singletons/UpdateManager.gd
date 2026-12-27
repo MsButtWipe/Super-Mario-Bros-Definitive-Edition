@@ -33,7 +33,7 @@ func _ready() -> void:
 	GamePatch.tidy()
 
 func folder() -> String:
-	return Global.config_path.path_join("update")
+	return Global.shared_path.path_join("update")
 
 # --- Checking ---
 

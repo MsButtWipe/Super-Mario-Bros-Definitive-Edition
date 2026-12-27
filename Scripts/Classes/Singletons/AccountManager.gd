@@ -1,6 +1,6 @@
 extends Node
-## Butt Wipe Accounts, shared by every Definitive Edition game. Each save slot can be signed in to its own account, which keeps a copy of
-## everything in that slot. The server is in the Server folder.
+## Butt Wipe Accounts, shared by every Definitive Edition game. Each profile can be signed in to its own account, which keeps a copy of
+## all its save slots. The server is in the Server folder.
 
 signal changed
 signal busy_changed
@@ -12,10 +12,10 @@ var server_url: String = ProjectSettings.get_setting("application/account_server
 const SAVE_PATH := "/games/smb/save"
 const WebFiles := preload("res://Scripts/Parts/WebFiles.gd")
 const KEY_ITERATIONS := 100_000
-const MAX_UNPACKED_BYTES := 8_000_000
+const MAX_UNPACKED_BYTES := 24_000_000
 const SYNC_DELAY := 5.0
 
-## The active slot's sign-in: username, token, revision and the hash of what was last synced.
+## The profile's sign-in: username, token, revision and the hash of what was last synced.
 var session := {}
 ## Set when this device and the account both have progress the other one lacks.
 var conflict := {}
@@ -51,14 +51,17 @@ func is_signed_in() -> bool:
 func username() -> String:
 	return session.get("username", "")
 
-# --- Sign-in kept with the slot ---
+# --- Sign-in kept with the profile ---
 
 func session_path() -> String:
-	return SaveManager.slot_path("account.json")
+	return SaveManager.saves_path("account.json")
 
 func load_session() -> void:
+	var token: String = session.get("token", "")
 	session = JSONParser.parse_to_dict(session_path()) if FileAccess.file_exists(session_path()) else {}
-	conflict = {}
+	# Another slot of the same profile doesn't answer the question.
+	if session.get("token", "") != token:
+		conflict = {}
 	last_error = ""
 	changed.emit()
 
@@ -110,22 +113,22 @@ func settings_saved() -> void:
 	if is_signed_in() and CloudSaves.write_settings():
 		queue_sync()
 
-## Brings the slot and the account together. Leaves both alone and sets "conflict" if both moved on.
+## Brings the profile and the account together. Leaves both alone and sets "conflict" if both moved on.
 func sync() -> void:
 	if busy or not is_available() or not is_signed_in():
 		return
 	busy = true
-	var slot := SaveManager.current_slot
+	var token: String = session.token
 	var remote := await request(HTTPClient.METHOD_GET, SAVE_PATH)
-	if slot == SaveManager.current_slot and is_signed_in() and not remote.has("error"):
-		var local := pack_slot()
-		var has_local_changes: bool = local.hash != session.synced and (not SaveManager.slot_is_empty(slot) or has_only_minor_changes(local))
+	if session.get("token", "") == token and not remote.has("error"):
+		var local := pack_saves()
+		var has_local_changes: bool = local.hash != session.synced and (not SaveManager.is_empty() or has_only_minor_changes(local))
 		var has_remote_changes: bool = int(remote.revision) != int(session.revision)
 		if has_remote_changes and int(remote.revision) > 0 and hides_progress_from(remote):
 			remote.use_choices = true
 			conflict = remote
 			changed.emit()
-		elif has_remote_changes and has_local_changes and int(remote.revision) > 0 and hash_of(remote.data) != local.hash:
+		elif has_remote_changes and has_local_changes and int(remote.revision) > 0 and read_pack(remote.data) != local.files:
 			var both := merge(local, remote)
 			if both.is_empty():
 				conflict = remote
@@ -136,7 +139,7 @@ func sync() -> void:
 				JSONParser.save_to_file(session, session_path())
 				CloudSaves.use_settings()
 				SaveManager.reload_slot()
-				await upload(pack_slot(), int(remote.revision))
+				await upload(pack_saves(), int(remote.revision))
 		elif has_remote_changes and int(remote.revision) > 0:
 			if can_replace_progress:
 				use_remote(remote)
@@ -145,9 +148,9 @@ func sync() -> void:
 		else:
 			last_error = ""
 	# Only once both sides are the same, and uploaded at once, so that the list of mods never causes two different saves.
-	if is_signed_in() and conflict.is_empty() and last_error == "" and pack_slot().hash == session.synced:
+	if is_signed_in() and conflict.is_empty() and last_error == "" and pack_saves().hash == session.synced:
 		if GameBanana.share_list():
-			await upload(pack_slot(), int(session.revision))
+			await upload(pack_saves(), int(session.revision))
 	busy = false
 
 ## Whether only settings, or the choice of what to save, changed on this device.
@@ -158,7 +161,7 @@ func has_only_minor_changes(local: Dictionary) -> bool:
 func hides_progress_from(remote: Dictionary) -> bool:
 	var files := read_pack(remote.data)
 	var choices := CloudSaves.choices()
-	if SaveManager.slot_is_empty(SaveManager.current_slot):
+	if SaveManager.is_empty():
 		return false
 	return files.keys().any(func(path: String):
 		var here := CloudSaves.read_file(path)
@@ -188,9 +191,9 @@ func merge(local: Dictionary, remote: Dictionary) -> Dictionary:
 	return both
 
 func upload(local: Dictionary, base_revision: int) -> void:
-	var slot := SaveManager.current_slot
+	var token: String = session.get("token", "")
 	var answer := await request(HTTPClient.METHOD_PUT, SAVE_PATH, {"base_revision": base_revision, "data": local.data})
-	if slot != SaveManager.current_slot or not is_signed_in():
+	if session.get("token", "") != token or not is_signed_in():
 		return
 	if answer.has("revision"):
 		session.revision = answer.revision
@@ -203,7 +206,7 @@ func upload(local: Dictionary, base_revision: int) -> void:
 
 func use_remote(remote: Dictionary) -> void:
 	var kept := session.duplicate()
-	if not unpack_slot(remote.data):
+	if not unpack_saves(remote.data):
 		last_error = "damaged_save"
 		changed.emit()
 		return
@@ -225,23 +228,32 @@ func resolve_conflict(keep_this_device: bool) -> void:
 	if keep_this_device:
 		busy = true
 		if remote.get("use_choices", false):
-			JSONParser.save_to_file(read_pack(remote.data).get(CloudSaves.CHOICES_FILE, "{}"), SaveManager.slot_path(CloudSaves.CHOICES_FILE))
-		await upload(pack_slot(), int(remote.revision))
+			JSONParser.save_to_file(read_pack(remote.data).get(CloudSaves.CHOICES_FILE, "{}"), SaveManager.saves_path(CloudSaves.CHOICES_FILE))
+		await upload(pack_saves(), int(remote.revision))
 		busy = false
 		changed.emit()
 	else:
 		use_remote(remote)
 
-# --- Packing a slot into one piece of text ---
+# --- Packing all the slots into one piece of text ---
 
-func slot_files(folder := "") -> Array[String]:
+func saved_files() -> Array[String]:
 	var files: Array[String] = []
-	for file in DirAccess.get_files_at(SaveManager.slot_path(folder)):
+	files.assign(CloudSaves.OF_PROFILE.filter(func(file: String): return FileAccess.file_exists(SaveManager.saves_path(file))))
+	for slot in range(1, SaveManager.SLOT_COUNT + 1):
+		files.append_array(files_in("slot_%d" % slot))
+	files.sort()
+	return files
+
+func files_in(folder: String) -> Array[String]:
+	var files: Array[String] = []
+	if not DirAccess.dir_exists_absolute(SaveManager.saves_path(folder)):
+		return files
+	for file in DirAccess.get_files_at(SaveManager.saves_path(folder)):
 		if is_safe_path(folder.path_join(file)):
 			files.append(folder.path_join(file))
-	for child in DirAccess.get_directories_at(SaveManager.slot_path(folder)):
-		files.append_array(slot_files(folder.path_join(child)))
-	files.sort()
+	for child in DirAccess.get_directories_at(SaveManager.saves_path(folder)):
+		files.append_array(files_in(folder.path_join(child)))
 	return files
 
 func hashes_of(files: Dictionary) -> Dictionary:
@@ -250,16 +262,15 @@ func hashes_of(files: Dictionary) -> Dictionary:
 		hashes[file] = files[file].sha256_text()
 	return hashes
 
-func pack_slot() -> Dictionary:
+func pack_saves() -> Dictionary:
 	CloudSaves.write_settings()
 	var files := {}
 	var choices := CloudSaves.choices()
-	for file in slot_files():
+	for file in saved_files():
 		if CloudSaves.is_kept(file, choices):
-			files[file] = FileAccess.get_file_as_string(SaveManager.slot_path(file))
-	# Versions that don't know about the choices would delete what is left out, so they mustn't use such a save.
-	var is_whole: bool = choices.keys().all(func(kind): return choices[kind] or kind == "settings")
-	var text := JSON.stringify({"format": 1 if is_whole else 2, "files": files})
+			files[file] = FileAccess.get_file_as_string(SaveManager.saves_path(file))
+	# Up to 1.1.3 there was only one slot in it, as format 1 or 2. Those versions leave this one alone.
+	var text := JSON.stringify({"format": 3, "files": files})
 	var data := Marshalls.raw_to_base64(text.to_utf8_buffer().compress(FileAccess.COMPRESSION_GZIP))
 	return {"data": data, "hash": text.sha256_text(), "files": files}
 
@@ -274,44 +285,68 @@ func hash_of(data: String) -> String:
 
 func read_pack(data: String) -> Dictionary:
 	var content = JSON.parse_string(unpack_text(data))
-	if content is Dictionary and content.get("files") is Dictionary and content.get("format") in [1.0, 2.0]:
-		for file in content.files:
-			if not is_safe_path(file) or content.files[file] is not String:
-				return {}
-		return content.files
-	return {}
+	if not content is Dictionary or not content.get("files") is Dictionary or not content.get("format") in [1.0, 2.0, 3.0]:
+		return {}
+	var files: Dictionary = content.files if content.format == 3.0 else from_one_slot(content.files)
+	for file in files:
+		if not file is String or not is_safe_path(file) or files[file] is not String:
+			return {}
+	return files
 
-func unpack_slot(data: String) -> bool:
+## A version up to 1.1.3 saved this, so it is only about one slot. The others stay as they are here.
+func from_one_slot(old: Dictionary) -> Dictionary:
+	if old.is_empty():
+		return {}
+	var files := {}
+	var slot := "slot_%d/" % clampi(int(session.get("slot", 1)), 1, SaveManager.SLOT_COUNT)
+	for file in saved_files():
+		if file.begins_with("slot_") and not file.begins_with(slot):
+			files[file] = CloudSaves.read_file(file)
+	for file in old:
+		files[str(file) if file in CloudSaves.OF_PROFILE else slot + str(file)] = old[file]
+	return files
+
+func unpack_saves(data: String) -> bool:
 	var files := read_pack(data)
 	if files.is_empty():
 		return false
 	use_files(files)
 	return true
 
-## Replaces the slot's progress. What was there is kept in "backup_slot_N" until the next time.
+## Replaces the profile's progress. What was there is kept in the folder "backup" until the next time.
 func use_files(files: Dictionary) -> void:
 	var choices := CloudSaves.read_choices(files.get(CloudSaves.CHOICES_FILE, ""))
 	files = files.duplicate()
 	# What the account doesn't keep stays as it is here.
-	for path in slot_files():
+	for path in saved_files():
 		if not files.has(path) and not CloudSaves.is_kept(path, choices) and not path in CloudSaves.MINOR:
 			files[path] = CloudSaves.read_file(path)
-	var slot_folder: String = SaveManager.slot_path().trim_suffix("/")
-	var backup := slot_folder.get_base_dir().path_join("backup_" + slot_folder.get_file())
+	var backup: String = SaveManager.saves_path("backup")
 	SaveManager.delete_folder(backup)
-	DirAccess.rename_absolute(slot_folder, backup)
+	DirAccess.make_dir_recursive_absolute(backup)
+	for entry: String in CloudSaves.OF_PROFILE + range(1, SaveManager.SLOT_COUNT + 1).map(func(slot): return "slot_%d" % slot):
+		var place: String = SaveManager.saves_path(entry)
+		if FileAccess.file_exists(place) or DirAccess.dir_exists_absolute(place):
+			DirAccess.rename_absolute(place, backup.path_join(entry))
+	DirAccess.make_dir_recursive_absolute(SaveManager.slot_path("", 1))
 	for file in files:
-		var path: String = SaveManager.slot_path(file)
+		var path: String = SaveManager.saves_path(file)
 		DirAccess.make_dir_recursive_absolute(path.get_base_dir())
 		JSONParser.save_to_file(files[file], path)
 
-## Only save files and recordings, and only inside the slot's own folder.
+## Only save files and recordings, and only inside the profile's own slots.
 func is_safe_path(path: String) -> bool:
 	if path.contains("..") or path.contains(":") or path.contains("\\") or path.begins_with("/"):
 		return false
-	if path.begins_with("marathon_recordings/"):
-		return path.count("/") == 2 and path.ends_with(".json")
-	return not path.contains("/") and path.ends_with(".sav")
+	if path in CloudSaves.OF_PROFILE:
+		return true
+	var parts := path.split("/")
+	var number := parts[0].trim_prefix("slot_")
+	if not parts[0].begins_with("slot_") or not number.is_valid_int() or number != str(clampi(int(number), 1, SaveManager.SLOT_COUNT)):
+		return false
+	if parts.size() == 4:
+		return parts[1] == "marathon_recordings" and path.ends_with(".json")
+	return parts.size() == 2 and path.ends_with(".sav") and not parts[1] in CloudSaves.OF_PROFILE
 
 # --- Talking to the server ---
 
@@ -355,7 +390,11 @@ static func pbkdf2(password: PackedByteArray, salt: PackedByteArray, iterations:
 	return block
 
 func request(method: HTTPClient.Method, path: String, body = null) -> Dictionary:
-	var answer := await send_request(method, path, body, session.get("token", ""))
+	var token: String = session.get("token", "")
+	var answer := await send_request(method, path, body, token)
+	# Another profile is in use by now.
+	if session.get("token", "") != token:
+		return answer
 	last_error = answer.get("error", "")
 	if last_error == "signed_out" and is_signed_in():
 		forget_session()
