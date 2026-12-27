@@ -80,7 +80,9 @@ func _exit_tree() -> void:
 	stop()
 
 static func style() -> int:
-	return clampi(int(Settings.file.gameplay.get("split_screen", NONE)), NONE, STATIC)
+	var chosen := clampi(int(Settings.file.gameplay.get("split_screen", NONE)), NONE, STATIC)
+	# Nobody could get ahead with one picture for everyone.
+	return DYNAMIC if chosen == NONE and Global.current_game_mode == Global.GameMode.RACE else chosen
 
 ## Only while the level is really being played. Endings, doors to other cameras and dark rooms use the whole screen.
 func is_wanted() -> bool:

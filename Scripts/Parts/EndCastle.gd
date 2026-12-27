@@ -25,7 +25,7 @@ func _ready() -> void:
 	Global.score_tally_finished.connect(on_tally_finished)
 	if Global.current_game_mode == Global.GameMode.BOO_RACE:
 		get_tree().create_timer(3.5, false).timeout.connect(on_music_finished)
-	elif Global.current_game_mode == Global.GameMode.BATTLE:
+	elif Global.current_game_mode in [Global.GameMode.BATTLE, Global.GameMode.RACE]:
 		get_tree().create_timer(2.5, false).timeout.connect(on_music_finished)
 	else:
 		get_tree().create_timer(5.5, false).timeout.connect(on_music_finished)
@@ -53,13 +53,13 @@ func on_tally_finished() -> void:
 func do_sequence() -> void:
 	if Global.tallying_score:
 		await Global.score_tally_finished
-	if Global.current_game_mode != Global.GameMode.BOO_RACE and Global.current_game_mode != Global.GameMode.BATTLE:
+	if not Global.current_game_mode in [Global.GameMode.BOO_RACE, Global.GameMode.BATTLE, Global.GameMode.RACE]:
 		await get_tree().create_timer(1, false).timeout
 		if Global.current_campaign == "SMBLL":
 			await do_lost_levels_firework_check()
 		else:
 			await do_firework_check()
-	if Global.current_game_mode != Global.GameMode.BATTLE:
+	if not Global.current_game_mode in [Global.GameMode.BATTLE, Global.GameMode.RACE]:
 		await get_tree().create_timer(1, false).timeout
 	if is_transitioning == false:
 		is_transitioning = true

@@ -1346,6 +1346,9 @@ func die(pit: bool = false, type: String = "") -> void:
 	if LocalMultiplayer.has_partner(self):
 		LocalMultiplayer.lose_player(self, pit)
 		return
+	if Global.current_game_mode == Global.GameMode.RACE:
+		Global.race.fell(self, pit)
+		return
 	Global.p_switch_active = false
 	Global.p_switch_timer = 0
 	stop_all_timers()
@@ -1375,6 +1378,8 @@ func fire_die() -> void: die(false, "Fire")
 func death_load() -> void:
 	if Global.current_game_mode == Global.GameMode.BATTLE:
 		Global.battle.death_shown()
+		return
+	if Global.current_game_mode == Global.GameMode.RACE:
 		return
 	if LocalMultiplayer.has_partner(self):
 		return

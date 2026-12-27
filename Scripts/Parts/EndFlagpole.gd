@@ -19,6 +19,8 @@ func player_touch(player: Player) -> void:
 		return
 	LocalMultiplayer.end_level(player, true)
 	player_reached.emit()
+	if Global.current_game_mode == Global.GameMode.RACE:
+		Global.race.reached(player)
 	if Global.current_game_mode == Global.GameMode.MARATHON_PRACTICE:
 		SpeedrunHandler.is_warp_run = false
 		SpeedrunHandler.run_finished()

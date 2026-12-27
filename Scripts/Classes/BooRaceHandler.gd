@@ -21,6 +21,12 @@ static var best_times := [
 static var cleared_boo_levels := "00000000"
 const SILENCE = ("res://Assets/Audio/BGM/Silence.json")
 func _ready() -> void:
+	if Global.current_game_mode == Global.GameMode.RACE:
+		current_level_id = level_id
+		TimedBooBlock.can_tick = false
+		boo.hide()
+		boo.process_mode = Node.PROCESS_MODE_DISABLED
+		return
 	SpeedrunHandler.show_timer = true
 	SpeedrunHandler.timer = 0
 	SpeedrunHandler.timer_active = false
@@ -31,6 +37,12 @@ func _ready() -> void:
 		Global.current_game_mode = Global.GameMode.BOO_RACE 
 		do_countdown()
 		
+
+## With other racers instead of Boo, only his blocks go on.
+func race_begins() -> void:
+	$Timer.wait_time = boo_block_times[1]
+	$Timer.start()
+	TimedBooBlock.can_tick = true
 
 func do_countdown() -> void:
 	var old_music = Global.current_level.music
@@ -60,6 +72,9 @@ func tally_time() -> void:
 	pass
 
 func player_win_race() -> void:
+	if Global.current_game_mode == Global.GameMode.RACE:
+		TimedBooBlock.can_tick = false
+		return
 	SpeedrunHandler.run_finished()
 	run_best_time_check()
 	TimedBooBlock.can_tick = false
@@ -103,8 +118,10 @@ func _exit_tree() -> void:
 	countdown_active = false
 
 func on_timeout() -> void:
-	if boo.moving:
-		boo.play_laugh_animation()
+	var is_race: bool = Global.current_game_mode == Global.GameMode.RACE
+	if boo.moving or is_race:
+		if not is_race:
+			boo.play_laugh_animation()
 		AudioManager.play_global_sfx("boo_laugh")
 		await get_tree().create_timer(1, false).timeout
 		var switch = get_tree().get_first_node_in_group("BooSwitches")

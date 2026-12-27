@@ -26,6 +26,8 @@ func on_area_entered(area: Area2D) -> void:
 
 func destroy_bridge(player: Player) -> void:
 	LocalMultiplayer.end_level(player, true)
+	if Global.current_game_mode == Global.GameMode.RACE:
+		Global.race.reached(player)
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	Global.can_pause = false
 	for i in get_tree().get_nodes_in_group("Enemies"):
@@ -34,7 +36,7 @@ func destroy_bridge(player: Player) -> void:
 	if (end_timer and Global.current_game_mode == Global.GameMode.MARATHON) or Global.current_game_mode == Global.GameMode.MARATHON_PRACTICE:
 		SpeedrunHandler.run_finished()
 	
-	if end_timer:
+	if end_timer and Global.current_game_mode != Global.GameMode.RACE:
 		if Global.world_num > 8:
 			Global.unlock_achievement(Global.AchievementID.SMBLL_WORLD9)
 		match Global.current_campaign:
@@ -113,7 +115,7 @@ func victory_sequence(player: Player) -> void:
 
 	player.state_machine.transition_to("LevelExit")
 	$Camera.make_current()
-	if Global.current_game_mode == Global.GameMode.BOO_RACE:
+	if Global.current_game_mode in [Global.GameMode.BOO_RACE, Global.GameMode.RACE]:
 		AudioManager.set_music_override(AudioManager.MUSIC_OVERRIDES.RACE_WIN, 99, false)
 		await AudioManager.music_override_player.finished
 		Global.current_level.transition_to_next_level()

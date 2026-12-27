@@ -66,6 +66,8 @@ func handle_main_hud() -> void:
 	%Time.text = " " + str(Global.time).pad_zeros(3)
 	if (Settings.file.difficulty.time_limit == 0 or Global.inf_time) and not in_battle:
 		%Time.text = " ---"
+	if Global.current_game_mode == Global.GameMode.RACE:
+		%Time.text = " " + str(int(Global.race.clock)).pad_zeros(3)
 	%Time.visible = get_tree().get_first_node_in_group("Players") != null
 	handle_modern_hud()
 	if in_battle:
@@ -107,6 +109,9 @@ func handle_modern_hud() -> void:
 		%ModernLifeCount.text = "*" + (str(Global.lives).pad_zeros(2) if not Modifiers.has_infinite_lives() else "∞")
 	if get_tree().get_first_node_in_group("Players") == null or ((Settings.file.difficulty.time_limit == 0 or Global.inf_time) and Global.current_game_mode != Global.GameMode.BATTLE):
 		%ModernTime.text = "⏲---"
+	if Global.current_game_mode == Global.GameMode.RACE:
+		%ModernTime.text = "⏲" + str(int(Global.race.clock)).pad_zeros(3)
+		$ModernHUD/TopLeft/LifeCount.hide()
 
 func handle_disco_combo() -> void:
 	%Combo.show()
@@ -246,7 +251,7 @@ const HURRY_UP = preload("res://Assets/Audio/BGM/HurryUp.mp3")
 
 func on_timeout() -> void:
 	# Battle has a clock of its own.
-	if Global.current_game_mode == Global.GameMode.BATTLE:
+	if Global.current_game_mode in [Global.GameMode.BATTLE, Global.GameMode.RACE]:
 		return
 	match Modifiers.value("time"):
 		1: return

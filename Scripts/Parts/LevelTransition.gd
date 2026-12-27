@@ -61,6 +61,10 @@ func _ready() -> void:
 	if Global.current_game_mode == Global.GameMode.BATTLE:
 		%LivesCount.text = Global.battle.left_text()
 		$Timer.wait_time = 1.0
+	if Global.current_game_mode == Global.GameMode.RACE:
+		%WorldNum.text = Global.race.title()
+		%LivesCount.text = tr("MENU_RACE")
+		$Timer.wait_time = 1.0
 	%DeathCount.text = "☠* " + str(Global.total_deaths).lpad(2, " ")
 	if Global.current_game_mode == Global.GameMode.CHALLENGE:
 		handle_challenge_mode_transition()

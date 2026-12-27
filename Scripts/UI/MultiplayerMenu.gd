@@ -5,6 +5,7 @@ extends Control
 
 signal closed
 signal ready_to_play
+signal race_chosen
 signal solo_chosen
 signal local_chosen
 signal online_chosen
@@ -19,6 +20,8 @@ const MODES := {
 	"MENU_MULTIPLAYER_COOP": LocalMultiplayer.Mode.COOP,
 	"MENU_MULTIPLAYER_VS": LocalMultiplayer.Mode.VS,
 }
+## Everyone against each other as well, but through any single level.
+const RACE := "MENU_RACE"
 
 const PLACES := ["MENU_MULTIPLAYER_SOLO", "MENU_MULTIPLAYER_LOCAL", "MENU_MULTIPLAYER_ONLINE"]
 const SPLIT := "DIFFI_SPLIT"
@@ -41,6 +44,7 @@ var local_comes_later := false
 var choosing_place := false
 var choosing_count := false
 var joining := false
+var racing := false
 var selected_index := 0
 var mode := LocalMultiplayer.Mode.TURNS
 var devices: Array[String] = []
@@ -128,10 +132,11 @@ func show_modes() -> void:
 	choosing_count = false
 	joining = false
 	devices.clear()
-	build(MODES.size() + 2)
+	build(entries().size() + 1)
 
 func show_joining() -> void:
-	mode = MODES.values()[selected_index]
+	racing = entries()[selected_index] == RACE
+	mode = LocalMultiplayer.Mode.VS if racing else MODES.values()[selected_index]
 	choosing_count = false
 	joining = true
 	devices.clear()
@@ -179,10 +184,10 @@ func build_cards() -> void:
 
 ## The entries above Back, except while joining.
 func entries() -> Array:
-	return PLACES if choosing_place else MODES.keys() + [SPLIT]
+	return PLACES if choosing_place else MODES.keys() + [RACE, SPLIT]
 
 func is_split_row(index: int) -> bool:
-	return not choosing_place and not choosing_count and not joining and index == MODES.size()
+	return not choosing_place and not choosing_count and not joining and index == MODES.size() + 1
 
 func change_split(direction: int) -> void:
 	Settings.file.gameplay.split_screen = wrapi(Settings.file.gameplay.split_screen + direction, 0, 3)
@@ -196,7 +201,7 @@ func can_select(index: int) -> bool:
 	return index > player_count or (index == player_count and devices.size() == player_count)
 
 func refresh() -> void:
-	title.text = tr(MODES.keys()[MODES.values().find(mode)]) if joining else tr("MENU_PLAY_GAME" if choosing_place else "MENU_MULTIPLAYER_COUNT" if choosing_count else PLACES[LOCAL])
+	title.text = tr(RACE if racing else MODES.keys()[MODES.values().find(mode)]) if joining else tr("MENU_PLAY_GAME" if choosing_place else "MENU_MULTIPLAYER_COUNT" if choosing_count else PLACES[LOCAL])
 	for i in rows.size():
 		var text := ""
 		if i == rows.size() - 1:
@@ -338,7 +343,7 @@ func start() -> void:
 		return
 	LocalMultiplayer.start(mode, devices)
 	hide()
-	ready_to_play.emit()
+	(race_chosen if racing else ready_to_play).emit()
 
 func activate_row(index: int) -> void:
 	if index == rows.size() - 1:

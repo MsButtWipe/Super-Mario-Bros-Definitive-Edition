@@ -5,7 +5,7 @@ static var seen_cutscene := false
 
 ## Whether to leave out the scenes where nobody plays. Runs against the clock keep them, so that times stay comparable.
 static func skips_cutscenes() -> bool:
-	if Global.current_game_mode == Global.GameMode.BATTLE:
+	if Global.current_game_mode in [Global.GameMode.BATTLE, Global.GameMode.RACE]:
 		return true
 	return Settings.file.gameplay.get("skip_cutscenes", 0) == 1 \
 		and not Global.current_game_mode in [Global.GameMode.MARATHON, Global.GameMode.MARATHON_PRACTICE, Global.GameMode.BOO_RACE]

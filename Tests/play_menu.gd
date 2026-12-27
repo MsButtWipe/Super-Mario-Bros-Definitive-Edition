@@ -32,7 +32,7 @@ func run(_part: String) -> void:
 	check("Play has Solo at the top", menu.visible and menu.selected_index == 0 and menu.rows[0].text.ends_with(tr("MENU_MULTIPLAYER_SOLO")))
 	await press("ui_accept")
 	await choose_game()
-	check("Solo has the three ways to play", part_of("Options2").active and title().get_node("%Options2").options.size() == 3)
+	check("Solo has the four ways to play", part_of("Options2").active and title().get_node("%Options2").options.size() == 4)
 	await press("ui_accept")
 	await wait(0.3)
 	check("Story asks for a new game or the save", title().get_node("%StoryOptions").active)

@@ -8,6 +8,7 @@ signal ready_to_play
 signal save_wanted
 signal joining_in
 signal level_wanted
+signal race_wanted
 
 ## What the rows of the room depend on, as they were built.
 var room_built := []
@@ -126,6 +127,8 @@ func build_page() -> void:
 				add_row("MENU_ONLINE_PLAY", play)
 				add_row("MENU_ONLINE_SAVE", pick_save)
 				add_row("CUSTOM_LEVELS", pick_level)
+			if OnlinePlay.hosting:
+				add_row("MENU_RACE", go_on.bind(race_wanted))
 			if not OnlinePlay.hosting:
 				add_row("MENU_ONLINE_CHARACTER", change_character.bind(1))
 			add_row("MENU_ONLINE_CHAT", OnlinePlay.chat.start_typing)

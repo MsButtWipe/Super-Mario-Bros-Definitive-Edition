@@ -185,6 +185,22 @@ func run() -> void:
 					# battle:2 starts Super Mario Bros. 35 with that kind of previews
 					Settings.file.game.battle_previews = int(parts[1])
 					Battle.begin()
+				"race":
+					# race:SMB1/World1/1-1,7 starts a race with seven computers, race:menu opens its menu, race:vote and race:all let everyone choose
+					match parts[1]:
+						"menu": get_tree().current_scene.open_race()
+						"vote", "all":
+							Race.set_option("choice", 1 if parts[1] == "vote" else 2)
+							Race.begin()
+						_:
+							Race.set_option("choice", 0)
+							Race.set_option("level", parts[1].get_slice(",", 0))
+							Race.set_option("bots", int(parts[1].get_slice(",", 1)))
+							Race.begin()
+				"goal":
+					for node in get_tree().root.find_children("EndFlagpole", "", true, false):
+						Race.my_player().global_position = node.global_position + Vector2(-20, -40)
+						Race.my_player().velocity.x = 100
 				"say": print("STEP %s at %d" % [parts[1], Time.get_ticks_msec()])
 				"cursor": print("CURSOR %s: mode=%d steering=%s" % [parts[1], Input.mouse_mode, MousePlay.steering])
 				"savecursor":

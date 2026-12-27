@@ -200,6 +200,9 @@ func transition_to_next_level() -> void:
 	if Global.current_game_mode == Global.GameMode.BATTLE:
 		Global.battle.next_level()
 		return
+	if Global.current_game_mode == Global.GameMode.RACE:
+		Global.race.level_done()
+		return
 	if Global.current_game_mode == Global.GameMode.CHALLENGE:
 		Global.transition_to_scene("res://Scenes/Levels/ChallengeModeResults.tscn")
 		return

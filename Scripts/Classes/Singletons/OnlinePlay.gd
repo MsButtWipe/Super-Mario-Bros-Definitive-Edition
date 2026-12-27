@@ -593,6 +593,9 @@ func hear_guest(guest: int, message: Variant) -> void:
 		"b":
 			if id != 0:
 				Global.battle.hear(id, message)
+		"r":
+			if id != 0:
+				Global.race.hear(id, message)
 		"level":
 			if id != 0 and others_pick:
 				collect(id, message)
@@ -657,6 +660,8 @@ func receive(message: Dictionary) -> void:
 			chat.add_message(name_of(id), str(message.get("text", "")), colour_of(id))
 		"b":
 			Global.battle.hear(HOST_ID, message)
+		"r":
+			Global.race.hear(HOST_ID, message)
 		"full":
 			refusal = "full"
 		"bye":

@@ -29,7 +29,7 @@ func _enter_tree() -> void:
 	passed = passed_checkpoints.has(id)
 
 func _ready() -> void:
-	if [Global.GameMode.CHALLENGE, Global.GameMode.MARATHON_PRACTICE, Global.GameMode.DISCO, Global.GameMode.BATTLE].has(Global.current_game_mode) or (Settings.file.difficulty.extra_checkpoints == 0 and optional):
+	if [Global.GameMode.CHALLENGE, Global.GameMode.MARATHON_PRACTICE, Global.GameMode.DISCO, Global.GameMode.BATTLE, Global.GameMode.RACE].has(Global.current_game_mode) or (Settings.file.difficulty.extra_checkpoints == 0 and optional):
 		queue_free()
 		return
 	if has_meta("is_flag") == false:

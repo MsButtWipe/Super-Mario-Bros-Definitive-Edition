@@ -91,6 +91,10 @@ func run_player_check(player: Player) -> void:
 		if Global.current_game_mode == Global.GameMode.BATTLE:
 			Global.battle.warped()
 			return
+		# A race has only one level, so that was the wrong way.
+		if Global.current_game_mode == Global.GameMode.RACE:
+			Global.race.choose_level()
+			return
 		if Global.current_game_mode != Global.GameMode.MARATHON_PRACTICE:
 			Global.level_num = level_num
 			Global.world_num = world_num

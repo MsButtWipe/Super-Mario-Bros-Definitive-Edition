@@ -43,7 +43,7 @@ func choose_level(count: int) -> void:
 func start_with(mode: LocalMultiplayer.Mode, devices: Array[String]) -> void:
 	await to_menu(true)
 	var menu := title().multiplayer_menu
-	check("Local asks how to play together", menu.visible and not menu.choosing_place and menu.rows.size() == MultiplayerMenu.MODES.size() + 2)
+	check("Local asks how to play together", menu.visible and not menu.choosing_place and menu.rows.size() == MultiplayerMenu.MODES.size() + 3)
 	menu.selected_index = MultiplayerMenu.MODES.values().find(mode)
 	menu.player_count = devices.size()
 	menu.show_joining()

@@ -36,6 +36,7 @@ var star_offset_y := 0
 
 func _enter_tree() -> void:
 	Battle.leave()
+	Race.leave()
 	Global.current_room_type = room_type
 	check_for_unlocked_achievements()
 	Global.debugged_in = false
@@ -79,6 +80,7 @@ func _ready() -> void:
 	setup_updates()
 	setup_multiplayer()
 	setup_battle()
+	setup_race()
 	TouchMenuLayout.add_to_title(self)
 	if OnlinePlay.in_room():
 		OnlinePlay.back_in_lobby()
@@ -123,6 +125,49 @@ func setup_battle() -> void:
 	$Logo.add_child(battle_logo)
 	battle_logo.visible = Global.current_campaign == Battle.CAMPAIGN
 	Battle.menu.closed.connect(battle_closed)
+
+## The fourth way to play, next to Story, Challenges and Marathon.
+func setup_race() -> void:
+	var entry: Label = %Options2.options[2].duplicate()
+	entry.name = "Race"
+	entry.text = "MENU_RACE"
+	%Options2.options[2].add_sibling(entry)
+	%Options2.options.append(entry)
+	%Options2.option_4_selected.connect(open_race)
+	multiplayer_menu.race_chosen.connect(open_race)
+	online_menu.race_wanted.connect(open_race)
+	Race.called.connect(race_called)
+	Race.menu.closed.connect(race_closed)
+	Race.menu.visibility_changed.connect(race_menu_shown)
+
+func open_race() -> void:
+	show_first_menu()
+	Race.menu.open()
+
+var was_elsewhere := false
+
+## Another player's race covers whatever is open here.
+func race_called() -> void:
+	was_elsewhere = OnlinePlay.in_room() and not online_menu.visible and not Race.menu.visible
+	online_menu.hide()
+	show_first_menu()
+
+## Nothing behind it hears the buttons.
+func race_menu_shown() -> void:
+	$CanvasLayer.process_mode = Node.PROCESS_MODE_DISABLED if Race.menu.visible else Node.PROCESS_MODE_INHERIT
+
+func race_closed() -> void:
+	if was_elsewhere:
+		# Some other menu is still open here.
+		Global.transition_to_scene("res://Scenes/Levels/TitleScreen.tscn")
+	elif OnlinePlay.in_room():
+		open_lobby()
+	elif playing_local:
+		LocalMultiplayer.stop()
+		multiplayer_menu.open_modes()
+	else:
+		%Options1.hide()
+		$CanvasLayer/Options2.open()
 
 func open_battle() -> void:
 	show_first_menu()

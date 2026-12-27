@@ -130,6 +130,7 @@ var coins := 0:
 var time := 300
 ## Super Mario Bros. 35 (see Battle.gd). The scripts of the player and the enemies use this, because naming it would load everything in a circle.
 var battle: Node = null
+var race: Node = null
 var inf_time := false
 var lives := 3:
 	set(value):
@@ -213,9 +214,9 @@ var can_pause := true
 
 var fade_transition := false
 
-enum GameMode{NONE, CAMPAIGN, BOO_RACE, CHALLENGE, MARATHON, MARATHON_PRACTICE, LEVEL_EDITOR, CUSTOM_LEVEL, DISCO, BATTLE}
+enum GameMode{NONE, CAMPAIGN, BOO_RACE, CHALLENGE, MARATHON, MARATHON_PRACTICE, LEVEL_EDITOR, CUSTOM_LEVEL, DISCO, BATTLE, RACE}
 
-const game_mode_strings := ["Default", "Campaign", "BooRace", "Challenge", "Marathon", "MarathonPractice", "LevelEditor", "CustomLevel", "Disco", "Battle"]
+const game_mode_strings := ["Default", "Campaign", "BooRace", "Challenge", "Marathon", "MarathonPractice", "LevelEditor", "CustomLevel", "Disco", "Battle", "Race"]
 
 var current_game_mode: GameMode = GameMode.NONE
 
@@ -594,6 +595,8 @@ func tally_time() -> void:
 		await get_tree().process_frame
 		score_tally_finished.emit()
 		return
+	if current_game_mode == GameMode.RACE:
+		return
 	$ScoreTally.play()
 	tallying_score = true
 	var target_score = score + (time * 50)
@@ -620,7 +623,7 @@ func cancel_score_tally() -> void:
 
 ## Whether the music should go faster.
 func is_hurrying() -> bool:
-	return time <= (Global.battle.HURRY_TIME if current_game_mode == GameMode.BATTLE else 100)
+	return current_game_mode != GameMode.RACE and time <= (Global.battle.HURRY_TIME if current_game_mode == GameMode.BATTLE else 100)
 
 func activate_p_switch() -> void:
 	if p_switch_active == false:

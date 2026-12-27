@@ -56,6 +56,7 @@ LocalMultiplayer="*res://Scripts/Classes/Singletons/LocalMultiplayer.gd"
 OnlinePlay="*res://Scripts/Classes/Singletons/OnlinePlay.gd"
 Modifiers="*res://Scripts/Classes/Singletons/Modifiers.gd"
 Battle="*res://Scripts/Classes/Singletons/Battle.gd"
+Race="*res://Scripts/Classes/Singletons/Race.gd"
 MenuMouse="*res://Scripts/Classes/Singletons/MenuMouse.gd"
 MousePlay="*res://Scripts/Classes/Singletons/MousePlay.gd"
 

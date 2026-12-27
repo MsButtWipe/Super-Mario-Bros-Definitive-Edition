@@ -8,9 +8,10 @@ A fan-made edition of [Super Mario Bros. Remastered](https://github.com/JHDev200
 
 - Three save slots, and optional accounts that sync each one, with your achievements and your list of mods
 - Your import on your other devices, through your own Google Drive or the same Wi-Fi/LAN
-- A recreation of Super Mario Bros. 35 as its own game: 35 players, the last one standing wins. Alone, or with others over a code or Wi-Fi/LAN, and the computer plays for everyone who is missing
+- A recreation of Super Mario Bros. 35 as its own game: 35 players, the last one standing wins. Alone, or with others over a code or Wi-Fi/LAN, and the computer plays for everyone who is missing, with small previews of the others
+- Races through any level of the four games, You VS. Boo included: up to 8 players and computer players, with the level picked by the host, by a vote, or by everyone
 - Solo, Local and Online right behind Play
-- Local multiplayer: taking turns, co-op and VS, in Custom Levels and All Night Nippon too, with a shared screen or a split one
+- Local multiplayer for up to 8 players: taking turns, co-op and VS, in Custom Levels and All Night Nippon too, with a shared screen or a split one
 - Online play by hosting a game and sharing a short code, without any router settings, and Wi-Fi/LAN play, where the game shows up on the other devices by itself
 - GameBanana inside the game: characters, resource packs, levels, level packs, music and more, also downloading in the background
 - Modifiers in the pause menu once you finish a game: infinite lives, endless star, game speed, flipped levels and more
