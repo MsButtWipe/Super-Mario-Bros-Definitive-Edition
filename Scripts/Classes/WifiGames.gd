@@ -3,8 +3,11 @@ extends Node
 ## Lets the games that are hosted on a Wi-Fi network show up on the other devices there, without any code.
 ## The device that looks asks every address of the network, because asking everyone at once isn't allowed on phones,
 ## and every host answers it: find {game}, here {game, id, name, port, n}. Nothing leaves the network.
+## Browsers can't do that, so everyone also looks at a list on the internet (see WifiList) as far as there is a connection.
 
 signal changed
+
+const List := preload("res://Scripts/Classes/WifiList.gd")
 
 const PORT := 25567
 const MAX_PACKET := 500
@@ -17,16 +20,21 @@ const PACKETS_PER_FRAME := 32
 
 ## Another one is only for tests.
 var port := PORT
-## The games found so far, by the number that each host made up: {address, seen, game}, and a game is {name, players, address, port}
+## The games found so far, by the number that each host made up: {address, seen, game}, and a game is {name, players, address, port},
+## or {name, players, room} when it was on the list.
 var games: Dictionary[String, Dictionary] = {}
 ## Whether this is the host, which answers.
 var answering := false
-## Says what to answer: {name, port, n}
+## Says what to answer: {name, port, n, room}
 var about := Callable()
 var id := ""
 var socket := PacketPeerUDP.new()
 var to_ask: Array[String] = []
 var look_wait := 0.0
+var looking := false
+## Browsers only have the list. Tests can pretend to be one.
+var only_list := OS.has_feature("web")
+var list: List = null
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
@@ -36,22 +44,39 @@ func answer(new_about: Callable) -> bool:
 	stop()
 	about = new_about
 	id = Crypto.new().generate_random_bytes(8).hex_encode()
-	answering = socket.bind(port, "127.0.0.1" if only_here() else "*") == OK
+	answering = only_list or socket.bind(port, "127.0.0.1" if only_here() else "*") == OK
+	open_list(func():
+		var answer: Dictionary = about.call()
+		return {"id": id, "room": answer.room, "name": answer.name, "n": answer.n})
 	return answering
 
 func look() -> void:
 	stop()
-	socket.bind(0, "127.0.0.1" if only_here() else "*")
+	looking = true
+	if not only_list:
+		socket.bind(0, "127.0.0.1" if only_here() else "*")
+	open_list()
+	list.found.connect(found_on_list)
+
+func open_list(answer_there := Callable()) -> void:
+	list = List.new()
+	list.about = answer_there
+	add_child(list)
+	list.start()
 
 func stop() -> void:
 	socket.close()
+	if list != null:
+		list.close()
+		list = null
 	answering = false
+	looking = false
 	games.clear()
 	to_ask.clear()
 	look_wait = 0.0
 
 func is_looking() -> bool:
-	return socket.is_bound() and not answering
+	return looking
 
 func _exit_tree() -> void:
 	stop()
@@ -64,10 +89,10 @@ static func places_to_ask() -> Array[String]:
 	return ["127.0.0.1"] as Array[String] if only_here() else NearbyCopy.addresses_nearby(IP.get_local_addresses())
 
 func _process(delta: float) -> void:
+	if looking:
+		look_around(delta)
 	if not socket.is_bound():
 		return
-	if not answering:
-		look_around(delta)
 	for i in PACKETS_PER_FRAME:
 		if socket.get_available_packet_count() == 0:
 			break
@@ -83,7 +108,8 @@ func look_around(delta: float) -> void:
 	look_wait -= delta
 	if look_wait <= 0.0 and to_ask.is_empty():
 		look_wait = LOOK_EVERY
-		to_ask = places_to_ask()
+		if not only_list:
+			to_ask = places_to_ask()
 		for game in games.keys():
 			if Time.get_ticks_msec() - games[game].seen > FORGET_AFTER:
 				games.erase(game)
@@ -108,10 +134,16 @@ func receive(message: Dictionary, from: Array) -> void:
 			return
 	if message.port < 1024 or message.port > 65535:
 		return
+	# A direct answer is better than one from the list, which strangers could fill.
 	if not games.has(message.id) and games.size() >= MAX_GAMES:
-		return
+		var listed: Variant = games.find_key(games.values().filter(func(other): return other.address == "").front()) if games.values().any(func(other): return other.address == "") else null
+		if listed == null:
+			return
+		games.erase(listed)
 	# A device can have several addresses. The first one that answered works.
-	var before: Dictionary = games.get(message.id, {"address": from[0]})
+	var before: Dictionary = games.get(message.id, {})
+	if before.get("address", "") == "":
+		before = {"address": from[0]}
 	if before.address != from[0]:
 		return
 	var game := {"name": OnlinePlay.cleaned(str(message.get("name", "")), OnlinePlay.NAME_LENGTH, "Host"),
@@ -119,4 +151,14 @@ func receive(message: Dictionary, from: Array) -> void:
 	var is_news: bool = game != before.get("game")
 	games[message.id] = {"address": from[0], "game": game, "seen": Time.get_ticks_msec()}
 	if is_news:
+		changed.emit()
+
+func found_on_list(message: Dictionary) -> void:
+	var before: Dictionary = games.get(message.id, {})
+	if before.get("address", "") != "" or (before.is_empty() and games.size() >= MAX_GAMES):
+		return
+	var game := {"name": OnlinePlay.cleaned(str(message.get("name", "")), OnlinePlay.NAME_LENGTH, "Host"),
+		"players": clampi(int(message.n), 1, OnlinePlay.MAX_PLAYERS), "room": message.room}
+	games[message.id] = {"address": "", "game": game, "seen": Time.get_ticks_msec()}
+	if game != before.get("game"):
 		changed.emit()

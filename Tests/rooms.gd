@@ -75,6 +75,12 @@ func copy() -> Node:
 	return other
 
 func run(part: String) -> void:
+	if part in ["17", "18"]:
+		await wifi_with_someone(part == "17")
+		return
+	if part == "16":
+		await over_wifi()
+		return
 	if part == "15":
 		await over_the_relay()
 		return
@@ -238,3 +244,115 @@ func over_the_relay() -> void:
 	OnlinePlay.leave()
 	other.leave()
 	await wait(0.5)
+
+func wifi_copy(in_browser: bool) -> Node:
+	var made := copy()
+	made.wifi_port = 26070
+	made.wifi.port = 26075
+	made.wifi.only_list = in_browser
+	return made
+
+func finder_for(in_browser: bool) -> WifiGames:
+	var made := WifiGames.new()
+	made.port = 26075
+	made.only_list = in_browser
+	add_child(made)
+	return made
+
+## Browsers and other devices finding each other on one Wi-Fi: --online-here --part=16 --room-server=ws://127.0.0.1:26190
+func over_wifi() -> void:
+	for text: String in ["candidate:1 1 UDP 2122317823 192.168.1.20 50000 typ host", "a=candidate:1 1 udp 1 7a1c-22.local 50000 typ host", "candidate:1 1 UDP 1 172.20.0.3 5 typ host", "candidate:1 1 UDP 1 fe80::1 5 typ host"]:
+		check("near: " + text.get_slice(" ", 4), Room.is_near(text))
+	for text: String in ["candidate:1 1 UDP 1 8.8.8.8 5 typ host", "candidate:1 1 UDP 1 172.40.0.3 5 typ host", "candidate:1 1 UDP 1 2001:db8::1 5 typ host", "candidate:1 1 UDP 1 10.example.com 5 typ host",
+			"candidate:1 1 UDP 1 192.168.1.20 5 typ srflx raddr 0.0.0.0 rport 0", "candidate:1 1 UDP 1 192.168.1.20 5 typ relay raddr 0.0.0.0 rport 0", "", "candidate:"]:
+		check("not near: " + text.get_slice(" ", 4), not Room.is_near(text))
+	var alone := wifi_copy(false)
+	check("a host doesn't need the internet", await alone.host_over_wifi("Alone") == "" and alone.in_room() and alone.side == null)
+	alone.leave()
+	await wait(0.6)
+	var stand_in := StandIn.new()
+	add_child(stand_in)
+	stand_in.start()
+
+	for host_in_browser: bool in [false, true]:
+		var where := "a browser" if host_in_browser else "a device"
+		var other := wifi_copy(host_in_browser)
+		check(where + " hosts", await other.host_over_wifi("Other") == "" and other.over_wifi)
+		var finders := [finder_for(false), finder_for(true)]
+		for finder: WifiGames in finders:
+			finder.look()
+		await until(func(): return finders.all(func(finder): return finder.games.size() == 1), 8.0)
+		check("both find it, once", finders.all(func(finder): return finder.games.size() == 1 and finder.games.values()[0].game.name == "Other"))
+		var direct: Dictionary = finders[0].games.values()[0].game
+		var listed: Dictionary = finders[1].games.values()[0].game
+		check("in the right way", direct.has("address") != host_in_browser and listed.has("room"))
+		await wait(3.5)
+		check("and it stays there once", finders[0].games.size() == 1 and finders[0].games.values()[0].game.has("address") != host_in_browser)
+		check("the browser gets in", await OnlinePlay.join_room(listed.room, "Me", true) == "" and OnlinePlay.over_wifi and OnlinePlay.name_of(1) == "Other")
+		var second := wifi_copy(false)
+		var error: String = await second.join(direct.address, direct.port, "Third", true) if direct.has("address") else await second.join_room(direct.room, "Third", true)
+		check("someone else too", error == "" and other.players.size() == 2)
+		await until(func(): return OnlinePlay.players.size() == 2 and second.players.size() == 2)
+		check("everyone sees everyone", OnlinePlay.players.size() == 2 and second.players.size() == 2)
+		await wait(0.3)
+		OnlinePlay.say("From the browser")
+		await until(func(): return latest_line(second, "ME: FROM THE BROWSER"))
+		second.say("From the other")
+		await until(func(): return latest_line(OnlinePlay, "THIRD: FROM THE OTHER"))
+		check("chat reaches everyone", latest_line(second, "THIRD: FROM THE OTHER") and latest_line(other, "THIRD: FROM THE OTHER") and latest_line(OnlinePlay, "THIRD: FROM THE OTHER"))
+		await until(func(): return finders[1].games.values()[0].game.players == 3, 8.0)
+		check("the list counts them", finders[1].games.values()[0].game.players == 3)
+		OnlinePlay.leave()
+		await until(func(): return other.players.size() == 1 and second.players.size() == 1)
+		check("the browser can leave", other.players.size() == 1 and second.players.size() == 1)
+		check("and come back", await OnlinePlay.join_room(listed.room, "Me", true) == "")
+		# Nobody sees the host's goodbye if the connection just breaks.
+		OnlinePlay.peer.close()
+		await until(func(): return OnlinePlay.rejoining)
+		await until(func(): return OnlinePlay.in_room() and not OnlinePlay.rejoining and OnlinePlay.my_id != 0, 15.0)
+		check("also after a broken connection", OnlinePlay.in_room() and OnlinePlay.over_wifi and other.players.size() == 2)
+		other.leave()
+		await until(func(): return not OnlinePlay.in_room() and not second.in_room())
+		check("the host's goodbye reaches both", not OnlinePlay.in_room() and not second.in_room() and other.side == null and other.side_room == null)
+		await until(func(): return finders.all(func(finder): return finder.games.is_empty()), 14.0)
+		check("and the game disappears", finders.all(func(finder): return finder.games.is_empty()))
+		for made: Node in finders + [other, second]:
+			made.queue_free()
+		await wait(1.0)
+
+	var victim := finder_for(true)
+	victim.look()
+	await wait(0.5)
+	for payload: Variant in [{"k": "here"}, {"k": "here", "id": "0123456789abcdef", "room": 5, "n": 1}, {"k": "here", "id": "0123456789abcdef", "room": "222222", "n": "x"}, {"k": "here", "id": [], "room": "222222", "n": 1}, {"k": ["here"]}]:
+		stand_in.tell(victim.list.topic(), payload)
+	await wait(0.4)
+	check("nonsense on the list is ignored", victim.games.is_empty())
+	for i in 20:
+		stand_in.tell(victim.list.topic(), {"k": "here", "id": "%016x" % i, "room": "222222", "name": "X", "n": 1})
+	await wait(0.4)
+	check("it can't grow without end", victim.games.size() == WifiGames.MAX_GAMES)
+	victim.receive({"t": "here", "id": "f".repeat(16), "name": "Real", "port": 26070.0, "n": 1.0}, ["127.0.0.1", 26075])
+	check("and doesn't hide a direct answer", victim.games.size() == WifiGames.MAX_GAMES and victim.games.has("f".repeat(16)))
+
+## With real browsers on this Wi-Fi and the real services: --part=17 hosts for a while, --part=18 joins the first game it finds.
+func wifi_with_someone(as_host: bool) -> void:
+	OnlinePlay.wifi.only_list = true
+	if as_host:
+		check("hosting", await OnlinePlay.host_over_wifi("Device") == "")
+	else:
+		var finder := finder_for(true)
+		finder.look()
+		check("a game shows up", await until(func(): return not finder.games.is_empty(), 25.0))
+		if finder.games.is_empty():
+			return
+		print("FOUND ", finder.games.values()[0].game)
+		var started := Time.get_ticks_msec()
+		check("and lets me in", await OnlinePlay.join_room(finder.games.values()[0].game.room, "Device", true) == "")
+		print("JOINED AFTER ", Time.get_ticks_msec() - started, " ms")
+	check("someone is there", await until(func(): return OnlinePlay.players.size() > 0, 40.0))
+	await wait(1.0)
+	OnlinePlay.say("Hello from the device")
+	await wait(8.0)
+	print("CHAT ", OnlinePlay.chat.lines.get_children().map(func(line): return line.text))
+	OnlinePlay.leave()
+	await wait(0.6)

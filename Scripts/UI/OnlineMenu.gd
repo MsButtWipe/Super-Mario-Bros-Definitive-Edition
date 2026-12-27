@@ -145,7 +145,7 @@ func page_note() -> String:
 	match page:
 		"start": return tr("MENU_ONLINE_NOTE")
 		"wifi":
-			if WifiGames.places_to_ask().is_empty():
+			if not finder.only_list and WifiGames.places_to_ask().is_empty():
 				return tr("MENU_ONLINE_ERROR_NO_NETWORK")
 			return tr("MENU_WIFI_LOOKING" if finder.games.is_empty() else "MENU_WIFI_FOUND")
 		"join": return tr("MENU_ONLINE_JOIN_NOTE")
@@ -170,7 +170,7 @@ func length_of(field: String) -> int:
 
 func error_text(error: String) -> String:
 	var key := "MENU_ONLINE_ERROR_" + error.to_upper()
-	if over_wifi and error == "offline":
+	if over_wifi and error in ["offline", "no_way", "no_room"]:
 		key = "MENU_WIFI_ERROR"
 	return tr(key) if tr(key) != key else super(error)
 
@@ -218,7 +218,10 @@ func join_over_wifi(id: String) -> void:
 	# It can have stopped in this very moment.
 	if finder.games.has(id):
 		var found: Dictionary = finder.games[id].game
-		await enter(OnlinePlay.join.bind(found.address, found.port, values.name, true))
+		if found.has("room"):
+			await enter(OnlinePlay.join_room.bind(found.room, values.name, true))
+		else:
+			await enter(OnlinePlay.join.bind(found.address, found.port, values.name, true))
 
 func enter(action: Callable) -> void:
 	if waiting:

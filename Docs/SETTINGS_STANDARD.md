@@ -204,7 +204,7 @@ F11 or Alt+Enter: Fullscreen. F5 in Keyboard or Controller: Reset bindings.
 ## When to leave something out
 
 - **Phones and tablets:** Mode, Audio when not focused, the Mouse section and Open data folder.
-- **Browsers:** Open data folder and updates. Back up saves becomes a download, folders for packs and levels become a file to choose, and Wi-Fi play is left out, because a page can't look for other devices.
+- **Browsers:** Open data folder and updates. Back up saves becomes a download, folders for packs and levels become a file to choose, and copying the import over Wi-Fi is left out, because a page can't look for other devices. Wi-Fi play finds the others through a list on the internet instead (`WifiList.gd`).
 - **No pixel art:** Rendering and Scaling.
 - **No lives, no mods, one language, no ROM:** the option or section for it.
 - **A patched original game that can't do something safely:** leave it out and write down why in that project.

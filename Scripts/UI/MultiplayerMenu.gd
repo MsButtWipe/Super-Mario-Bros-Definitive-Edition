@@ -84,7 +84,7 @@ func close() -> void:
 func show_place() -> void:
 	choosing_place = true
 	joining = false
-	build(places().size() + 1)
+	build(PLACES.size() + 1)
 
 func show_modes() -> void:
 	choosing_place = false
@@ -114,13 +114,9 @@ func build(row_count: int) -> void:
 		rows.append(label)
 	refresh()
 
-## A page in a browser can't look for others on the Wi-Fi.
-func places() -> Array:
-	return PLACES.filter(func(place): return place != PLACES[WIFI]) if OS.has_feature("web") else PLACES
-
 ## The entries above Back, except while joining.
 func entries() -> Array:
-	return places() if choosing_place else MODES.keys() + [SPLIT]
+	return PLACES if choosing_place else MODES.keys() + [SPLIT]
 
 func is_split_row(index: int) -> bool:
 	return not choosing_place and not joining and index == MODES.size()
@@ -265,7 +261,7 @@ func activate_row(index: int) -> void:
 			show_modes()
 		else:
 			hide()
-			(wifi_chosen if places()[index] == PLACES[WIFI] else online_chosen).emit()
+			(wifi_chosen if PLACES[index] == PLACES[WIFI] else online_chosen).emit()
 	elif is_split_row(index):
 		change_split(1)
 	elif not joining:

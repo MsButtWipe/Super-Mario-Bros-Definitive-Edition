@@ -40,6 +40,8 @@ var code := ""
 var peer: WebRTCMultiplayerPeer = null
 var hosting := false
 var closed := false
+## Whether this room is only for people on the same network.
+var nearby := false
 var line: WebSocketPeer = null
 var line_open := false
 ## The number of the message that opened the channel, which the others there refer to.
@@ -124,11 +126,18 @@ func join(new_code: String) -> String:
 		await get_tree().process_frame
 	return "no_way" if in_use else "no_room"
 
+## Whether the line is opened again when it breaks.
+func stays_open() -> bool:
+	return hosting and peer != null
+
 func close() -> void:
 	closed = true
 	hosting = false
 	close_line()
 	waiting.clear()
+	# When the game itself closes, this goes with it.
+	if not is_inside_tree():
+		return
 	# Whoever still waits for an answer gets one first.
 	get_tree().create_timer(2.0, true, false, true).timeout.connect(queue_free)
 
@@ -141,6 +150,8 @@ func address() -> String:
 	for argument in OS.get_cmdline_user_args():
 		if argument.begins_with("--room-server="):
 			return argument.trim_prefix("--room-server=")
+	if OS.get_cmdline_user_args().has("--online-here"):
+		return ""
 	return "wss://%s/realtime/v1/websocket?apikey=%s&vsn=2.0.0" % [PROJECT, KEY]
 
 func topic() -> String:
@@ -155,6 +166,8 @@ func open_line() -> bool:
 
 func call_line() -> void:
 	close_line()
+	if address() == "":
+		return
 	line = WebSocketPeer.new()
 	line.inbound_buffer_size = MAX_FRAME * 2
 	line.outbound_buffer_size = MAX_FRAME * 2
@@ -194,7 +207,7 @@ func _process(delta: float) -> void:
 			waiting.erase(mark)
 	if line == null:
 		# The room stays open for others when the line breaks.
-		if hosting and peer != null:
+		if stays_open():
 			again -= delta
 			if again <= 0:
 				again = REPLACE_AFTER
@@ -284,7 +297,7 @@ func connection_for(mark: String, id: int) -> WebRTCPeerConnection:
 		servers.append(RELAY.duplicate(true))
 		if OS.has_feature("web"):
 			servers[1].urls.append(RELAY_TCP)
-	if OS.get_cmdline_user_args().has("--online-here"):
+	if nearby or OS.get_cmdline_user_args().has("--online-here"):
 		servers.clear()
 	var connection := WebRTCPeerConnection.new()
 	if connection.initialize({"iceServers": servers}) != OK:
@@ -322,10 +335,27 @@ func take_offer(message: Dictionary) -> void:
 	use_description(connection, "offer", message)
 
 func use_description(connection: WebRTCPeerConnection, type: String, message: Dictionary) -> void:
-	if connection.set_remote_description(type, message.sdp) != OK:
+	var sdp: String = message.sdp
+	if nearby:
+		sdp = "\n".join(Array(sdp.split("\n")).filter(func(text): return not text.begins_with("a=candidate") or is_near(text)))
+	if connection.set_remote_description(type, sdp) != OK:
 		return
 	for ice in message.ice:
+		if nearby and not is_near(ice[2]):
+			continue
 		connection.add_ice_candidate(ice[0], int(ice[1]), ice[2])
+
+## Whether a way to connect leads to the same network. Browsers only tell a made-up name that ends with .local.
+static func is_near(candidate: String) -> bool:
+	var parts := candidate.split(" ", false)
+	if parts.size() < 8 or not "typ host" in candidate:
+		return false
+	var place := parts[4].to_lower()
+	if place.ends_with(".local") or place.begins_with("fe80:") or (":" in place and (place.begins_with("fc") or place.begins_with("fd"))):
+		return true
+	var numbers := place.split(".")
+	return place.is_valid_ip_address() and numbers.size() == 4 and (numbers[0] in ["10", "127"] or place.begins_with("192.168.") or place.begins_with("169.254.")
+		or (numbers[0] == "172" and int(numbers[1]) in range(16, 32)))
 
 ## Supabase puts a free project to sleep after a quiet week, unless someone reads something now and then.
 func stay_awake() -> void:
