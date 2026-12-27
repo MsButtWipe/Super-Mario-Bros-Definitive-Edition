@@ -18,7 +18,7 @@ Google Drive needs a Google Cloud project with the Drive API and a "Web applicat
 
 ## The browser version
 
-`Tools/build_standard.sh "Web"` puts it in `Exports/Web`. It needs no special headers, so any place for static files works. It never contains the ROM. Accounts only work in it once a server with the headers for browsers (`FOR_BROWSERS` in `Server/src/index.js`) is deployed.
+`Tools/build_standard.sh "Web"` puts it in `Exports/Web`. It needs no special headers, so any place for static files works. Opening `index.html` as a file cannot work, because browsers block it. On Windows, `Play in Browser.cmd` in the same folder starts it from this computer. It never contains the ROM. Accounts only work in it once a server with the headers for browsers (`FOR_BROWSERS` in `Server/src/index.js`) is deployed.
 
 ## How the updater finds it
 
