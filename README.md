@@ -22,7 +22,11 @@ A fan-made edition of [Super Mario Bros. Remastered](https://github.com/JHDev200
 - Moves from other games, if you want them: spin jump, ground pound and a portal gun
 - Joining during a level, and skipping cutscenes
 - Updates inside the game
-- Versions for Windows, Linux, macOS, Android and iOS
+- Versions for Windows, Linux, macOS, Android, iOS and browsers
+
+## Playing in a browser
+
+The game also runs [straight from the browser](https://msbuttwipe.github.io/Super-Mario-Bros-Definitive-Edition/), with nothing to install. The first start downloads the game, and then it asks for your ROM, which stays in your browser. Saves stay in that browser too, unless you sign in to an account.
 
 ## Installing
 

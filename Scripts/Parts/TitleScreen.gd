@@ -261,6 +261,7 @@ func arrange_ways() -> void:
 	for layout: TouchMenuLayout in layouts:
 		layout.put_back()
 	fit_below_logo(ways)
+	center_alone(ways, ways.get_node("Play"))
 	for layout: TouchMenuLayout in layouts:
 		layout.start_over()
 
@@ -270,6 +271,15 @@ func fit_below_logo(menu: TitleScreenOptions) -> void:
 	menu.add_theme_constant_override("separation", 0 if rows < 4 else -4 if rows == 4 else -6)
 	# Keeps the last one off the ground.
 	menu.get_node("Buffer").custom_minimum_size.y = 16 if rows < 4 else 20
+
+## The only entry stands in the middle, between the logo and the ground.
+func center_alone(menu: TitleScreenOptions, entry: Label) -> void:
+	var alone := entry.visible
+	entry.size_flags_horizontal = Control.SIZE_SHRINK_CENTER if alone else Control.SIZE_SHRINK_BEGIN
+	menu.offset_left = -178.0 if alone else -36.0
+	menu.offset_right = 178.0 if alone else 320.0
+	if alone:
+		menu.get_node("Buffer").custom_minimum_size.y = 30
 
 func open_ways() -> void:
 	arrange_ways()

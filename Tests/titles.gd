@@ -93,6 +93,9 @@ func where_they_lead() -> void:
 	var story: TitleScreenOptions = title.get_node("%StoryOptions")
 	await choose_game("SMB35")
 	check("35 has Play on its title screen", ways.active and names_in(ways) == ["Play"] and not Global.battle.menu.visible)
+	var play: Label = ways.options[0]
+	var middle := title.get_viewport().get_visible_rect().size.x / 2
+	check("in the middle of the screen: %s, %s" % [play.get_global_rect(), middle], absf(play.get_global_rect().get_center().x - middle) <= 1)
 	await tap("ui_accept")
 	check("which opens the setup of a match", Global.battle.menu.visible and not ways.active)
 	await tap("ui_back")
@@ -101,6 +104,7 @@ func where_they_lead() -> void:
 	check("and then the first menu", title.get_node("%Options1").active and not ways.visible)
 	await choose_game("SMB1")
 	var usual := names_in(ways)
+	check("the usual entries start where they always did", absf(ways.options[0].global_position.x - (middle - 36)) <= 1)
 	await pick(ways, "Challenges")
 	check("the first game has its two challenges", challenges.active and names_in(challenges) == ["BooRace", "ChallengeHunt"])
 	await tap("ui_back")
