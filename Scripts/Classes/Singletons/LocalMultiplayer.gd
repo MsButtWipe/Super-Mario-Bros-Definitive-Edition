@@ -10,14 +10,14 @@ const PLAYER_SCENE := "res://Scenes/Prefabs/Entities/Player.tscn"
 const MAX_PLAYERS := 8
 const RESPAWN_TIME := 3.0
 const LEFT_BEHIND_TIME := 0.75
-const ACTIONS := ["jump", "run", "action", "move_left", "move_right", "move_up", "move_down", "spin_jump", "portal_blue", "portal_orange"]
+const ACTIONS := ["jump", "run", "action", "move_left", "move_right", "move_up", "move_down", "spin_jump", "portal_blue", "portal_orange", "portal_reset"]
 const COLOURS := [Color("5050FF"), Color("F73910"), Color("1A912E"), Color("FFB762"),
 	Color("A83CE0"), Color("00A8A8"), Color("FF70B8"), Color("909090")]
 
 ## Two sets of keys that fit on one keyboard, for playing without controllers.
 const KEY_SETS := [
-	{"move_up": KEY_W, "move_left": KEY_A, "move_down": KEY_S, "move_right": KEY_D, "run": KEY_F, "action": KEY_F, "jump": KEY_G, "spin_jump": KEY_H, "portal_blue": KEY_Q, "portal_orange": KEY_E},
-	{"move_up": KEY_UP, "move_left": KEY_LEFT, "move_down": KEY_DOWN, "move_right": KEY_RIGHT, "run": KEY_COMMA, "action": KEY_COMMA, "jump": KEY_PERIOD, "spin_jump": KEY_SLASH, "portal_blue": KEY_K, "portal_orange": KEY_L},
+	{"move_up": KEY_W, "move_left": KEY_A, "move_down": KEY_S, "move_right": KEY_D, "run": KEY_F, "action": KEY_F, "jump": KEY_G, "spin_jump": KEY_H, "portal_blue": KEY_Q, "portal_orange": KEY_E, "portal_reset": KEY_R},
+	{"move_up": KEY_UP, "move_left": KEY_LEFT, "move_down": KEY_DOWN, "move_right": KEY_RIGHT, "run": KEY_COMMA, "action": KEY_COMMA, "jump": KEY_PERIOD, "spin_jump": KEY_SLASH, "portal_blue": KEY_K, "portal_orange": KEY_L, "portal_reset": KEY_J},
 ]
 
 var mode := Mode.SINGLE

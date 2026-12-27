@@ -1447,5 +1447,10 @@
 	"PORTAL_NOTE": "ポータルガンであそぶスーパーマリオブラザーズ。セーブはべつです",
 	"PORTAL_CUBE_NOTE": "うえでキューブをもち、したでおきます",
 	"CREDITS_MARI0": "mari0 レベル、ロゴ、ポータル\nMaurice Guégan\n(Stabyourself)",
-	"PORTAL_CREDIT": "オリジナルゲーム: Maurice Guégan (Stabyourself)"
+	"PORTAL_CREDIT": "オリジナルゲーム: Maurice Guégan (Stabyourself)",
+	"PORTAL_LOST_LEVELS": "マリオ2",
+	"PORTAL_SPECIAL": "スペシャル",
+	"ACTION_PORTAL_RESET": "ポータルをけす",
+	"BATTLE_LEVELS": "コース",
+	"BATTLE_LEVELS_ALL": "すべてのゲーム"
 }

@@ -895,8 +895,8 @@ func apply_gravity(delta: float) -> void:
 			gravity = calculate_speed_param("FALL_GRAVITY", velocity_x_jump_stored)
 	velocity += (gravity_vector * ((gravity * Modifiers.gravity() / (1.5 if low_gravity else 1.0)) / delta)) * delta
 	var target_fall: float = physics_params("MAX_FALL_SPEED") * sqrt(Modifiers.gravity())
-	if Global.portal_chamber > 0:
-		# In the levels of mari0 falling never stops getting faster.
+	if has_node("PortalGun"):
+		# In mari0 falling never stops getting faster.
 		target_fall = 1600.0
 	if in_water:
 		target_fall = physics_params("MAX_SWIM_FALL_SPEED")

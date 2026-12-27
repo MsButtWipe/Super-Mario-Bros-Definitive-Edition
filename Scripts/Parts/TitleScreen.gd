@@ -138,18 +138,163 @@ func setup_portals() -> void:
 	portal_menu.set_anchors_preset(Control.PRESET_FULL_RECT)
 	$CanvasLayer.add_child(portal_menu)
 	portal_menu.closed.connect(portals_closed)
-	portal_menu.story_chosen.connect(open_story_menu)
+	setup_ways()
 
 func open_portals() -> void:
-	show_first_menu()
+	%Options2.show()
+	active_options = %Options2
 	portal_menu.open()
 
 func portals_closed() -> void:
-	LocalMultiplayer.stop()
-	if playing_local:
-		multiplayer_menu.open_modes()
+	%Options2.open()
+
+# --- The ways to play a game ---
+
+var portal_stories := TitleScreenOptions.new()
+## Which way of mari0 the story is being chosen for.
+var chosen_way := ""
+
+const STORY_NAMES := {"MARI0": "CAMPAIGN_SMB1", "MARI0LL": "PORTAL_LOST_LEVELS", "MARI0S": "PORTAL_SPECIAL"}
+
+## mari0 has one more than the others, so the entries are told apart by their names and not by their places.
+func setup_ways() -> void:
+	var ways: TitleScreenOptions = %Options2
+	var chambers: Label = ways.get_node("Story").duplicate()
+	chambers.name = "Chambers"
+	chambers.text = "PORTAL_CHAMBERS"
+	ways.get_node("Story").add_sibling(chambers)
+	# In place of what the scene connects.
+	for number in range(1, 6):
+		for connection in ways.get_signal_connection_list("option_%d_selected" % number):
+			connection.signal.disconnect(connection.callable)
+		ways.connect("option_%d_selected" % number, way_chosen)
+	ways.closed.disconnect(%Options1.open)
+	ways.closed.connect(ways_closed)
+	for menu: Array in [[$CanvasLayer/ChallengeOptions, "closed"], [$CanvasLayer/MarathonMode/MarathonSelect, "cancelled"]]:
+		menu[0].disconnect(menu[1], ways.open)
+		menu[0].connect(menu[1], back_to_ways)
+	setup_portal_stories(ways)
+	arrange_ways()
+
+## A list that looks like the others.
+func setup_portal_stories(ways: TitleScreenOptions) -> void:
+	portal_stories.name = "PortalStories"
+	for property in ["custom_minimum_size", "anchor_left", "anchor_top", "anchor_right", "anchor_bottom", "offset_left", "offset_top", "offset_right",
+			"offset_bottom", "grow_horizontal", "grow_vertical", "size_flags_horizontal", "size_flags_vertical", "alignment"]:
+		portal_stories.set(property, ways.get(property))
+	portal_stories.add_theme_constant_override("separation", 0)
+	portal_stories.hide()
+	ways.add_sibling(portal_stories)
+	portal_stories.title_screen_parent = self
+	for id: String in STORY_NAMES:
+		var entry: Label = ways.get_node("Story").duplicate()
+		entry.name = id
+		entry.text = STORY_NAMES[id]
+		portal_stories.add_child(entry)
+		portal_stories.options.append(entry)
+	portal_stories.add_child(ways.get_node("Buffer").duplicate())
+	for number in range(1, 4):
+		portal_stories.connect("option_%d_selected" % number, portal_story_chosen)
+	portal_stories.closed.connect(portal_stories_closed)
+
+func arrange_ways() -> void:
+	var ways: TitleScreenOptions = %Options2
+	var wanted := ["Story", "Challenges", "Marathon", "Race"]
+	if Global.portal_game:
+		wanted = ["Story", "Chambers", "Challenges", "Marathon", "Race"]
+		# The rest is only for one player, and races between several start elsewhere.
+		if playing_local or playing_online:
+			wanted = ["Story", "Chambers"]
+	var entries: Array[Label] = []
+	for entry in ways.get_children():
+		if entry is Label:
+			entry.visible = str(entry.name) in wanted
+			if entry.visible:
+				entries.append(entry)
+	if entries == ways.options:
+		return
+	ways.options = entries
+	ways.selected_index = 0
+	var layouts := find_children("*", "", false, false).filter(func(node): return node is TouchMenuLayout)
+	for layout: TouchMenuLayout in layouts:
+		layout.put_back()
+	# Five entries only fit under the logo when they sit closer together, as in the Extras.
+	ways.add_theme_constant_override("separation", -6 if entries.size() > 4 else 0)
+	for layout: TouchMenuLayout in layouts:
+		layout.start_over()
+
+func open_ways() -> void:
+	arrange_ways()
+	%Options1.close()
+	%Options2.open()
+
+func way_chosen() -> void:
+	var ways: TitleScreenOptions = %Options2
+	var way := str(ways.options[ways.selected_index].name)
+	match way:
+		"Race": open_race()
+		"Chambers": open_portals()
+		_:
+			if Global.portal_game:
+				ask_portal_story(way)
+			else:
+				open_way(way)
+
+func open_way(way: String) -> void:
+	match way:
+		"Story": open_story_menu()
+		"Challenges":
+			%Options2.close()
+			$CanvasLayer/ChallengeOptions.open()
+		"Marathon": $CanvasLayer/MarathonMode/MarathonSelect.open()
+
+## Out of the menus that are behind an entry.
+func back_to_ways() -> void:
+	if Global.portal_game:
+		ask_portal_story(chosen_way)
+	else:
+		%Options2.open()
+
+func ways_closed() -> void:
+	if playing_local or playing_online:
+		leave_multiplayer_story()
 	else:
 		%Options1.open()
+
+## The levels of which game to take the portal gun to.
+func ask_portal_story(way: String) -> void:
+	chosen_way = way
+	%Options1.close()
+	%Options2.close()
+	portal_stories.selected_index = maxi(STORY_NAMES.keys().find(Global.game_id()), 0)
+	portal_stories.open()
+
+func portal_story_chosen() -> void:
+	var id := str(portal_stories.options[portal_stories.selected_index].name)
+	if id != Global.game_id():
+		Global.freeze_screen()
+		forget_looks()
+		Global.set_game(id)
+		last_campaign = id
+		Settings.file.game.campaign = id
+		Settings.save_settings()
+		await update_title()
+		Global.get_node("Transition").hide()
+		for i in 2:
+			await get_tree().process_frame
+		Global.close_freeze()
+	SpeedrunHandler.load_best_times()
+	# That one opens in front of these.
+	if chosen_way != "Marathon":
+		portal_stories.close()
+	open_way(chosen_way)
+
+func portal_stories_closed() -> void:
+	# Against each other there is only the story.
+	if (playing_local or playing_online) and LocalMultiplayer.mode != LocalMultiplayer.Mode.COOP:
+		leave_multiplayer_story()
+	else:
+		%Options2.open()
 
 ## The fourth way to play, next to Story, Challenges and Marathon.
 func setup_race() -> void:
@@ -191,8 +336,7 @@ func race_closed() -> void:
 		LocalMultiplayer.stop()
 		multiplayer_menu.open_modes()
 	else:
-		%Options1.hide()
-		$CanvasLayer/Options2.open()
+		open_ways()
 
 func open_battle() -> void:
 	show_first_menu()
@@ -318,9 +462,12 @@ func open_multiplayer_story() -> void:
 	if Global.current_campaign == "SMBANN":
 		open_disco_levels()
 		return
-	# The chambers are solved together, not against each other.
-	if Global.portal_game and LocalMultiplayer.mode == LocalMultiplayer.Mode.COOP:
-		open_portals()
+	if Global.portal_game:
+		# The chambers are solved together, not against each other.
+		if LocalMultiplayer.mode == LocalMultiplayer.Mode.COOP:
+			open_ways()
+		else:
+			ask_portal_story("Story")
 		return
 	open_story_menu()
 
@@ -475,10 +622,7 @@ func campaign_selected() -> void:
 	if Global.current_campaign == "SMBANN":
 		open_disco_levels()
 		return
-	if Global.portal_game:
-		open_portals()
-		return
-	$CanvasLayer/Options2.open()
+	open_ways()
 
 func open_story_options() -> void:
 	if Global.game_beaten:
@@ -687,6 +831,14 @@ func continue_game() -> void:
 		$CanvasLayer/StoryMode/ContinueUnbeatenGame/CharacterSelect.open()
 
 func on_story_options_closed() -> void:
+	if Global.portal_game:
+		ask_portal_story("Story")
+	elif playing_local or playing_online:
+		leave_multiplayer_story()
+	else:
+		%Options2.open()
+
+func leave_multiplayer_story() -> void:
 	LocalMultiplayer.stop()
 	if playing_online:
 		playing_online = false
@@ -696,11 +848,6 @@ func on_story_options_closed() -> void:
 	if playing_local:
 		show_first_menu()
 		multiplayer_menu.open_modes()
-		return
-	if Global.portal_game:
-		open_portals()
-		return
-	$CanvasLayer/Options2.open()
 
 func go_to_credits() -> void:
 	CreditsLevel.go_to_title_screen = true

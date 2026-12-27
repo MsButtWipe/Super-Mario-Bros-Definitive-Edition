@@ -35,7 +35,7 @@ const JUMPS := [1.0, 0.75, 1.25, 1.6]
 const GRAVITIES := [1.0, 0.6, 1.5]
 const AIR_JUMPS := [0, 1, 2, 1 << 30]
 const COINS := [1, 2, 5, 10]
-const WORLDS := {"SMB1": 8, "SMBLL": 13, "SMBS": 8, "SMBANN": 8, "SMB35": 8, "MARI0": 8}
+const WORLDS := {"SMB1": 8, "SMBLL": 13, "SMBS": 8, "SMBANN": 8, "SMB35": 8, "MARI0": 8, "MARI0LL": 13, "MARI0S": 8}
 const TICKS := 60
 ## LocalMultiplayer.Mode.VS
 const RACE := 3

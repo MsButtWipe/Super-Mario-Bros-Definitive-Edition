@@ -181,6 +181,11 @@ func run() -> void:
 					# together:3 starts with that many players, who all hold something else
 					var devices: Array[String] = ["keys", "keys2", "pad0", "pad1", "pad2", "pad3", "pad4", "pad5"]
 					LocalMultiplayer.start(LocalMultiplayer.Mode.COOP, devices.slice(0, int(parts[1])))
+				"battlemenu":
+					# battlemenu:3 opens the menu of Super Mario Bros. 35 with that choice of levels
+					Settings.file.game["battle_levels"] = int(parts[1])
+					Global.current_campaign = "SMB35"
+					get_tree().current_scene.open_battle()
 				"battle":
 					# battle:2 starts Super Mario Bros. 35 with that kind of previews
 					Settings.file.game.battle_previews = int(parts[1])
@@ -215,7 +220,11 @@ func run() -> void:
 					Global.set_game("MARI0")
 					match parts[1]:
 						"menu": get_tree().current_scene.open_portals()
-						"list": get_tree().current_scene.portal_menu.go_to("chambers")
+						"extras":
+							get_tree().current_scene.get_node("%Options1").close()
+							get_tree().current_scene.get_node("%Extras").open()
+						"ways": get_tree().current_scene.open_ways()
+						"stories": get_tree().current_scene.ask_portal_story("Story")
 						"select": get_tree().current_scene.get_node("%CampaignSelect").open()
 						_: preload("res://Scripts/Parts/PortalChamber.gd").open_chamber(int(parts[1]))
 				"portal":
@@ -224,6 +233,14 @@ func run() -> void:
 					var portal_gun: Node2D = get_tree().get_first_node_in_group("Players").get_node("PortalGun")
 					portal_gun.aim = (Vector2(spot[1], spot[2]) - portal_gun.middle()).normalized()
 					portal_gun.shoot(int(spot[0]))
+				"place":
+					# place:100,-20 puts the player there
+					var there := parts[1].split_floats(",")
+					var guy: Player = get_tree().get_first_node_in_group("Players")
+					guy.global_position = Vector2(there[0], there[1])
+					guy.velocity = Vector2.ZERO
+					guy.recenter_camera()
+					guy.reset_physics_interpolation()
 				"goal":
 					for node in get_tree().root.find_children("EndFlagpole", "", true, false):
 						Race.my_player().global_position = node.global_position + Vector2(-20, -40)

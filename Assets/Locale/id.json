@@ -1447,5 +1447,10 @@
 	"PORTAL_NOTE": "Super Mario Bros. dengan pistol portal dan simpanan sendiri",
 	"PORTAL_CUBE_NOTE": "Atas mengambil kubus, bawah menaruhnya",
 	"CREDITS_MARI0": "Level, logo, dan\nportal mari0 oleh\nMaurice Guégan\n(Stabyourself)",
-	"PORTAL_CREDIT": "Game asli oleh Maurice Guégan (Stabyourself)"
+	"PORTAL_CREDIT": "Game asli oleh Maurice Guégan (Stabyourself)",
+	"PORTAL_LOST_LEVELS": "Lost Levels",
+	"PORTAL_SPECIAL": "Special",
+	"ACTION_PORTAL_RESET": "Tutup portal",
+	"BATTLE_LEVELS": "Level",
+	"BATTLE_LEVELS_ALL": "Semua game"
 }

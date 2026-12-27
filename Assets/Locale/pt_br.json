@@ -1447,5 +1447,10 @@
 	"PORTAL_NOTE": "Super Mario Bros. com uma arma de portais e um jogo salvo próprio",
 	"PORTAL_CUBE_NOTE": "Cima pega um cubo, baixo o solta",
 	"CREDITS_MARI0": "Fases, logo e\nportais de mari0:\nMaurice Guégan\n(Stabyourself)",
-	"PORTAL_CREDIT": "Jogo original de Maurice Guégan (Stabyourself)"
+	"PORTAL_CREDIT": "Jogo original de Maurice Guégan (Stabyourself)",
+	"PORTAL_LOST_LEVELS": "Lost Levels",
+	"PORTAL_SPECIAL": "Special",
+	"ACTION_PORTAL_RESET": "Fechar portais",
+	"BATTLE_LEVELS": "Fases",
+	"BATTLE_LEVELS_ALL": "Todos os jogos"
 }

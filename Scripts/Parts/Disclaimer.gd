@@ -11,6 +11,14 @@ func _enter_tree() -> void:
 			i.uppercase = true
 
 func _ready() -> void:
+	# Once is enough. After that the game goes straight on.
+	if not Settings.is_first_start:
+		$AnimationPlayer.stop()
+		for part in [$Title, $"1", $"2", $Enjoy]:
+			part.hide()
+		Global.debugged_in = false
+		go_to_menu.call_deferred()
+		return
 	var animation: Animation = $AnimationPlayer.get_animation_library("").get_animation(&"Go")
 	var track: int = animation.find_track("AudioStreamPlayer", Animation.TYPE_AUDIO)
 	for key in animation.track_get_key_count(track):

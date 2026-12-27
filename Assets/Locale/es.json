@@ -1447,5 +1447,10 @@
 	"PORTAL_NOTE": "Super Mario Bros. con una pistola de portales y su propia partida",
 	"PORTAL_CUBE_NOTE": "Arriba coge un cubo, abajo lo deja",
 	"CREDITS_MARI0": "Niveles, logo y\nportales de mari0:\nMaurice Guégan\n(Stabyourself)",
-	"PORTAL_CREDIT": "Juego original de Maurice Guégan (Stabyourself)"
+	"PORTAL_CREDIT": "Juego original de Maurice Guégan (Stabyourself)",
+	"PORTAL_LOST_LEVELS": "Niveles Perdidos",
+	"PORTAL_SPECIAL": "Especial",
+	"ACTION_PORTAL_RESET": "Cerrar portales",
+	"BATTLE_LEVELS": "Niveles",
+	"BATTLE_LEVELS_ALL": "Todos los juegos"
 }

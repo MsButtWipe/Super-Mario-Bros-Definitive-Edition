@@ -1447,5 +1447,10 @@
 	"PORTAL_NOTE": "Super Mario Bros. na may portal gun at sariling save",
 	"PORTAL_CUBE_NOTE": "Taas para buhatin ang cube, baba para ibaba",
 	"CREDITS_MARI0": "Mga level, logo at\nportal ng mari0:\nMaurice Guégan\n(Stabyourself)",
-	"PORTAL_CREDIT": "Orihinal na laro ni Maurice Guégan (Stabyourself)"
+	"PORTAL_CREDIT": "Orihinal na laro ni Maurice Guégan (Stabyourself)",
+	"PORTAL_LOST_LEVELS": "Lost Levels",
+	"PORTAL_SPECIAL": "Special",
+	"ACTION_PORTAL_RESET": "Isara ang portal",
+	"BATTLE_LEVELS": "Level",
+	"BATTLE_LEVELS_ALL": "Lahat ng laro"
 }

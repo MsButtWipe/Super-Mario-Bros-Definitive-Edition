@@ -4,7 +4,7 @@ extends Node
 ## Computer players take the places that nobody else has. They only exist as numbers here, so they cost next to nothing.
 ## Whoever hosts the room keeps track of everyone, and without a room that is this device.
 ## Messages go through OnlinePlay with the t "b", and their "k" says what they are. To the host: ask {}, s {d: [time, coins, aim]},
-## hit {to, e}, out {}, gone {}. From the host: go {seed, p: [[id, name]..]}, d {d: [time, coins, aim, ..]}, hit {from, e},
+## hit {to, e}, out {}, gone {}. From the host: go {seed, g: levels, p: [[id, name]..]}, d {d: [time, coins, aim, ..]}, hit {from, e},
 ## out {s, p, by}, end {s}.
 
 const BattleHud := preload("res://Scripts/UI/BattleHud.gd")
@@ -35,6 +35,14 @@ const ITEM_COST := 20
 const ITEMS := ["Mushroom", "Flower", "Star", "Pow"]
 const ITEM_CHANCES := [40, 25, 15, 20]
 const ROLL_TIME := 1.2
+
+## Which game the levels come from. All mixes them, and Random draws one of the others.
+enum Levels { SMB1, SMBLL, SMBS, ALL, RANDOM }
+const GAMES := ["SMB1", "SMBLL", "SMBS"]
+const LEVELS := ["CAMPAIGN_SMB1", "PORTAL_LOST_LEVELS", "PORTAL_SPECIAL", "BATTLE_LEVELS_ALL", "BATTLE_AIM_RANDOM"]
+const WORLDS := [8, 13, 8]
+## The mazes and the last castles take too long to find the way, and World 9 is only for looking around.
+const LEFT_OUT := [["4-4", "7-4", "8-4"], ["3-4", "5-3", "6-4", "7-2", "8-4", "9-1", "9-2", "9-3", "9-4", "13-4"], ["8-4"]]
 
 enum Aim { RANDOM, LEAST_TIME, MOST_COINS, ATTACKERS, SOMEONE }
 const AIMS := ["BATTLE_AIM_RANDOM", "BATTLE_AIM_TIME", "BATTLE_AIM_COINS", "BATTLE_AIM_ATTACKERS"]
@@ -95,7 +103,12 @@ var i_am_alive := false
 var online := false
 ## Whether this device keeps track of everyone.
 var in_charge := true
-var order: Array[Vector2i] = []
+## World, level and game.
+var order: Array[Vector3i] = []
+## Which of the Levels this match has.
+var levels := 0
+## The game that is said at the start of the next level.
+var announced := ""
 var level_index := 0
 ## Everyone: {id, name, alive, time, coins, aim, place, bot, ..}. An id is a player of the room, and 0 is the computer.
 var slots: Array[Dictionary] = []
@@ -185,14 +198,21 @@ func begin() -> void:
 		for id: int in OnlinePlay.players:
 			everyone.append([id, OnlinePlay.players[id].name])
 	everyone.resize(mini(everyone.size(), PLACES))
-	var message := {"t": "b", "k": "go", "seed": randi(), "p": everyone}
+	var message := {"t": "b", "k": "go", "seed": randi(), "g": drawn_levels(), "p": everyone}
 	OnlinePlay.pass_on(message)
 	start(message)
+
+func chosen_levels() -> int:
+	return clampi(int(Settings.file.game.get("battle_levels", Levels.SMB1)), 0, Levels.RANDOM)
+
+## In a room it is a surprise every round.
+func drawn_levels() -> int:
+	return randi() % Levels.RANDOM if OnlinePlay.in_room() or chosen_levels() == Levels.RANDOM else chosen_levels()
 
 func start(message: Dictionary) -> void:
 	online = OnlinePlay.in_room()
 	in_charge = not online or OnlinePlay.hosting
-	set_up(int(message.seed), message.p)
+	set_up(int(message.seed), message.p, int(message.g))
 	me = slots.find_custom(func(slot: Dictionary): return slot.id == OnlinePlay.my_id)
 	if me == NOBODY:
 		active = false
@@ -200,8 +220,10 @@ func start(message: Dictionary) -> void:
 	enter()
 
 ## Everything about a match that doesn't depend on being in it.
-func set_up(new_seed: int, everyone: Array) -> void:
-	order = level_order(new_seed)
+func set_up(new_seed: int, everyone: Array, new_levels := 0) -> void:
+	levels = new_levels
+	announced = ""
+	order = level_order(new_seed, levels)
 	slots.clear()
 	var skills: Array = SKILLS[clampi(int(Settings.file.game.battle_level), 0, SKILLS.size() - 1)]
 	for i in PLACES:
@@ -241,7 +263,6 @@ func enter() -> void:
 	LocalMultiplayer.stop()
 	SpeedrunHandler.show_timer = false
 	Global.current_game_mode = Global.GameMode.BATTLE
-	Global.set_game("SMB1")
 	Global.second_quest = false
 	Global.clear_saved_values()
 	Global.reset_values()
@@ -253,18 +274,25 @@ func enter() -> void:
 	changed.emit()
 
 ## The levels in the same order for everyone. They get harder, and after that it's anything.
-static func level_order(from_seed: int) -> Array[Vector2i]:
+static func level_order(from_seed: int, from_levels := 0) -> Array[Vector3i]:
 	var random := RandomNumberGenerator.new()
 	random.seed = from_seed
 	var pools: Array[Array] = [[], [], []]
-	for world in range(1, 9):
-		for level in range(1, 5):
-			# The mazes and the last castle take too long to find the way.
-			if world in [4, 7, 8] and level == 4:
-				continue
-			if world > 1 or level > 2:
-				pools[0 if world < 3 else 1 if world < 6 else 2].append(Vector2i(world, level))
-	var result: Array[Vector2i] = [Vector2i(1, 1), Vector2i(1, 2)]
+	var games: Array = range(GAMES.size()) if from_levels == Levels.ALL else [from_levels]
+	var result: Array[Vector3i] = []
+	for level in [1, 2]:
+		result.append(Vector3i(1, level, games[random.randi_range(0, games.size() - 1)]))
+	for game: int in games:
+		for world in range(1, WORLDS[game] + 1):
+			for level in range(1, 5):
+				var place := Vector3i(world, level, game)
+				if "%d-%d" % [world, level] in LEFT_OUT[game] or place in result:
+					continue
+				var pool := 0 if world < 3 else 1 if world < 6 else 2
+				# The Lost Levels are harder than the others.
+				if games.size() > 1 and game == Levels.SMBLL:
+					pool = mini(pool + 1, 2)
+				pools[pool].append(place)
 	for pool in pools:
 		mix(pool, random)
 		result.append_array(pool.slice(0, 4))
@@ -283,12 +311,21 @@ static func mix(list: Array, random: RandomNumberGenerator) -> void:
 
 func choose_level() -> void:
 	var level := order[level_index % order.size()]
+	var game: String = GAMES[level.z]
+	if Global.current_campaign != game or Global.portal_game:
+		Global.set_game(game)
+		ResourceSetter.cache.clear()
+		ResourceSetterNew.clear_cache()
+		ResourceGetter.cache.clear()
+		announced = tr(LEVELS[level.z])
+		if level_index == 0 and levels == Levels.ALL:
+			announced = "%s: %s" % [tr(LEVELS[levels]), announced]
 	Global.world_num = level.x
 	Global.level_num = level.y
 	Checkpoint.passed_checkpoints.clear()
 	Level.first_load = true
 	LevelPersistance.reset_states()
-	LevelTransition.level_to_transition_to = OnlinePlay.level_path("SMB1", level.x, level.y)
+	LevelTransition.level_to_transition_to = OnlinePlay.level_path(game, level.x, level.y)
 
 func go_to_level() -> void:
 	choose_level()
@@ -485,6 +522,9 @@ func look_where_i_am() -> void:
 
 func run_mine(delta: float) -> void:
 	var paused := get_tree().paused
+	if announced != "" and not paused:
+		hud.show_note(announced)
+		announced = ""
 	if Global.can_time_tick and (not paused or (online and Global.game_paused)):
 		time -= delta * clock_speed(match_time, alive_count())
 	if time <= 0.0:
@@ -913,7 +953,7 @@ func step_bots(delta: float) -> void:
 ## Nobody plays there, but this is where they would be.
 func place_bot(bot: Dictionary) -> void:
 	var level := order[int(bot.stage) % order.size()]
-	var route := LevelMaps.route_of("SMB1/World%d/%d-%d" % [level.x, level.x, level.y])
+	var route := LevelMaps.route_of("%s/World%d/%d-%d" % [GAMES[level.z], level.x, level.x, level.y])
 	if route.parts.is_empty():
 		return
 	var spot := LevelMaps.place_on(route, route.time * bot.level / lerpf(70, 40, bot.skill))
@@ -993,7 +1033,7 @@ func hear_player(id: int, message: Dictionary) -> void:
 func hear_host(message: Dictionary) -> void:
 	if message.get("k") == "go":
 		var everyone: Variant = message.get("p")
-		if is_number(message.get("seed"), 0, 1 << 32) and everyone is Array and not everyone.is_empty() and everyone.size() <= PLACES \
+		if is_number(message.get("seed"), 0, 1 << 32) and is_number(message.get("g"), 0, Levels.ALL) and everyone is Array and not everyone.is_empty() and everyone.size() <= PLACES \
 				and everyone.all(func(one: Variant): return one is Array and one.size() == 2 and is_number(one[0], 1, PLACES)):
 			called(message)
 		return

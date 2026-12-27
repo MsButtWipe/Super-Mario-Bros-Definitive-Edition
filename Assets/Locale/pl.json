@@ -1447,5 +1447,10 @@
 	"PORTAL_NOTE": "Super Mario Bros. z działkiem portalowym i własnym zapisem",
 	"PORTAL_CUBE_NOTE": "Góra podnosi kostkę, dół ją odkłada",
 	"CREDITS_MARI0": "Poziomy, logo\ni portale mari0:\nMaurice Guégan\n(Stabyourself)",
-	"PORTAL_CREDIT": "Oryginalna gra: Maurice Guégan (Stabyourself)"
+	"PORTAL_CREDIT": "Oryginalna gra: Maurice Guégan (Stabyourself)",
+	"PORTAL_LOST_LEVELS": "Zaginione Poziomy",
+	"PORTAL_SPECIAL": "Specjał",
+	"ACTION_PORTAL_RESET": "Zamknij portale",
+	"BATTLE_LEVELS": "Poziomy",
+	"BATTLE_LEVELS_ALL": "Wszystkie gry"
 }

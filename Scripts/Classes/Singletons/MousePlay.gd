@@ -34,8 +34,9 @@ func set_option(value: int, key: String) -> void:
 
 # --- Playing ---
 
-func player() -> Player:
-	if Settings.file.mouse.play == 0 or Global.current_level == null or Global.in_title_screen or Global.transitioning_scene:
+## A portal gun can be aimed even by those who never want to walk with the mouse.
+func player(for_portals := false) -> Player:
+	if (Settings.file.mouse.play == 0 and not for_portals) or Global.current_level == null or Global.in_title_screen or Global.transitioning_scene:
 		return null
 	if get_tree().paused or Global.current_game_mode == Global.GameMode.LEVEL_EDITOR or SpeedrunHandler.simulating_inputs:
 		return null
@@ -63,7 +64,7 @@ func _input(event: InputEvent) -> void:
 	if event is InputEventMouseButton and event.pressed and not steering and event.button_index != MOUSE_BUTTON_MIDDLE and shoot(event.button_index):
 		return
 	if event is InputEventMouseButton:
-		if event.pressed and player() != null:
+		if event.pressed and player() != null and (steering or event.button_index == MOUSE_BUTTON_MIDDLE or not player().has_node("PortalGun")):
 			steering = true
 			if event.button_index == MOUSE_BUTTON_WHEEL_UP:
 				up_time = 0.2
@@ -79,7 +80,7 @@ func _input(event: InputEvent) -> void:
 
 ## Opens a portal where the mouse is, if this player has a portal gun.
 func shoot(button: int) -> bool:
-	var character := player()
+	var character := player(true)
 	if character == null or not character.has_node("PortalGun"):
 		return false
 	var gun: Node = character.get_node("PortalGun")

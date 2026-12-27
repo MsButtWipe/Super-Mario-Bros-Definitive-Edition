@@ -7,6 +7,7 @@ const CONTROLS := {
 	"spin_jump": [KEY_C, [JOY_BUTTON_RIGHT_SHOULDER, JOY_BUTTON_LEFT_SHOULDER]],
 	"portal_blue": [KEY_V, [JOY_AXIS_TRIGGER_LEFT]],
 	"portal_orange": [KEY_B, [JOY_AXIS_TRIGGER_RIGHT]],
+	"portal_reset": [KEY_R, [JOY_BUTTON_LEFT_STICK]],
 }
 
 ## Loading the controls again forgets these, so this is called every time.
@@ -25,7 +26,7 @@ static func add_controls() -> void:
 				InputMap.action_add_event(action, key)
 			for button: int in CONTROLS[control][1]:
 				var event: InputEvent
-				if control == "spin_jump":
+				if control in ["spin_jump", "portal_reset"]:
 					event = InputEventJoypadButton.new()
 					event.button_index = button
 				else:

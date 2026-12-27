@@ -43,7 +43,7 @@ script/source = "extends Node
 
 var input_nodes := []
 
-var actions := [\"jump\", \"run\", \"action\", \"spin_jump\", \"portal_blue\", \"portal_orange\", \"move_left\", \"move_right\", \"move_up\", \"move_down\", \"ui_accept\", \"ui_back\", \"pause\"]
+var actions := [\"jump\", \"run\", \"action\", \"spin_jump\", \"portal_blue\", \"portal_orange\", \"portal_reset\", \"move_left\", \"move_right\", \"move_up\", \"move_down\", \"ui_accept\", \"ui_back\", \"pause\"]
 
 @export_enum(\"Keyboard\", \"Controller\") var type := 0
 
@@ -961,6 +961,11 @@ layout_mode = 2
 action_names = ["portal_orange"]
 title = "ACTION_PORTAL_ORANGE"
 
+[node name="PortalReset" parent="PanelContainer/MarginContainer/VBoxContainer/KeyboardControls/ScrollContainer/VBoxContainer" unique_id=790006 groups=["Options"] instance=ExtResource("9_ksnto")]
+layout_mode = 2
+action_names = ["portal_reset"]
+title = "ACTION_PORTAL_RESET"
+
 [node name="Left" parent="PanelContainer/MarginContainer/VBoxContainer/KeyboardControls/ScrollContainer/VBoxContainer" unique_id=462908559 groups=["Options"] instance=ExtResource("9_ksnto")]
 layout_mode = 2
 action_names = ["move_left", "ui_left"]
@@ -1077,6 +1082,13 @@ layout_mode = 2
 settings_category = "controller"
 action_names = ["portal_orange"]
 title = "ACTION_PORTAL_ORANGE"
+type = 1
+
+[node name="PortalReset" parent="PanelContainer/MarginContainer/VBoxContainer/Controller/ScrollContainer/VBoxContainer" unique_id=790106 groups=["Options"] instance=ExtResource("9_ksnto")]
+layout_mode = 2
+settings_category = "controller"
+action_names = ["portal_reset"]
+title = "ACTION_PORTAL_RESET"
 type = 1
 
 [node name="Left" parent="PanelContainer/MarginContainer/VBoxContainer/Controller/ScrollContainer/VBoxContainer" unique_id=1304857299 groups=["Options"] instance=ExtResource("9_ksnto")]

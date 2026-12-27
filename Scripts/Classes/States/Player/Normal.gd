@@ -248,7 +248,7 @@ func air_acceleration(delta: float) -> void:
 			target_accel = player.physics_params("AIR_BACKWARDS_ACCEL")
 		elif use_run_accel:
 			target_accel = player.physics_params("AIR_RUN_ACCEL")
-	if Global.portal_chamber > 0 and player.velocity.x * player.input_direction > target_speed:
+	if player.has_node("PortalGun") and player.velocity.x * player.input_direction > target_speed:
 		return # Nothing slows a throw down.
 	player.velocity.x = move_toward(player.velocity.x, target_speed * player.input_direction, (target_accel / delta) * delta)
 

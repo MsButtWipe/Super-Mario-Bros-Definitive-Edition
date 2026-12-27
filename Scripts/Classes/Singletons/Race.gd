@@ -3,7 +3,7 @@ extends Node
 ## through their own copy of the level. Several players on one device share it, and the first one at the goal ends it.
 ## The computer players follow the ways in LevelMaps. How fast they are only depends on the seed, so every device knows it.
 ## Messages go through OnlinePlay with the t "r", and their "k" says what they are. From the host: vote {o, w, ..}, stop {},
-## go {l, by, ..}, fin {i, c}, gone {i}, end {c}, where .. is {seed, p: [[id, name, look]..], b, s}. To the host: pick {l}, fin {c}, gone {}.
+## go {l, by, ..}, fin {i, c}, gone {i}, end {c}, where .. is {seed, p: [[id, name, look]..], b, s, m}. To the host: pick {l}, fin {c}, gone {}.
 
 const LevelMaps := preload("res://Scripts/Parts/LevelMaps.gd")
 const RaceHud := preload("res://Scripts/UI/RaceHud.gd")
@@ -40,6 +40,8 @@ var active := false
 var playing := false
 var online := false
 var in_charge := true
+## Everyone has a portal gun. That is decided where the race was started.
+var portals := false
 ## Whether several players share this device.
 var shared := false
 var voting := false
@@ -150,7 +152,7 @@ func look_of(id: int) -> int:
 
 func about_racers() -> Dictionary:
 	var real := people()
-	return {"t": "r", "seed": randi(), "p": real, "b": clampi(option("bots", 0, MOST - 1), 0, MOST - real.size()), "s": option("strength", 0, 2)}
+	return {"t": "r", "seed": randi(), "p": real, "b": clampi(option("bots", 0, MOST - 1), 0, MOST - real.size()), "s": option("strength", 0, 2), "m": Global.portal_game}
 
 # --- Choosing the level ---
 
@@ -205,7 +207,7 @@ func decide() -> void:
 	for i in racers.size():
 		if racers[i].bot:
 			picks[i] = (options if not options.is_empty() else all_levels()).pick_random()
-	var message := {"t": "r", "seed": randi(), "p": last_people, "b": last_bots, "s": last_strength}
+	var message := {"t": "r", "seed": randi(), "p": last_people, "b": last_bots, "s": last_strength, "m": portals}
 	if picks.is_empty():
 		launch(message, (options if not options.is_empty() else all_levels()).pick_random(), NOBODY)
 	elif options.is_empty():
@@ -270,6 +272,7 @@ func set_up(message: Dictionary) -> void:
 	last_people = message.p
 	last_bots = int(message.b)
 	last_strength = int(message.s)
+	portals = message.get("m") is bool and message.m
 	forget_runners()
 	racers.clear()
 	for one: Array in message.p:
@@ -338,6 +341,7 @@ func enter() -> void:
 
 func choose_level() -> void:
 	Global.set_game(level.get_slice("/", 0))
+	Global.portal_game = portals
 	var place := level.get_file().trim_prefix("Boo")
 	Global.world_num = int(place.get_slice("-", 0))
 	Global.level_num = int(place.get_slice("-", 1))

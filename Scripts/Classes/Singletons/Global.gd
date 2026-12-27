@@ -187,7 +187,7 @@ var player_power_states := "00000000":
 
 var connected_players := 1
 
-const CAMPAIGNS := ["SMB1", "SMBLL", "SMBS", "SMBANN", "SMB35", "MARI0"]
+const CAMPAIGNS := ["SMB1", "SMBLL", "SMBS", "SMBANN", "SMB35", "MARI0", "MARI0LL", "MARI0S"]
 
 var player_characters := [0, 1, 2, 3, 0, 1, 2, 3]:
 	set(value):
@@ -203,7 +203,8 @@ var hard_mode := false
 
 var current_campaign := "SMB1"
 
-## mari0 is played in the levels of Super Mario Bros., so that is the campaign, but its save is its own.
+## The stories of mari0 are played in the levels of these campaigns, but each has a save of its own.
+const PORTAL_GAMES := {"MARI0": "SMB1", "MARI0LL": "SMBLL", "MARI0S": "SMBS"}
 const PORTAL_GAME := "MARI0"
 var portal_game := false
 ## Which of its test chambers this is, or 0.
@@ -211,12 +212,13 @@ var portal_chamber := 0
 
 ## Which game was chosen, as the saves call it.
 func game_id() -> String:
-	return PORTAL_GAME if portal_game and current_campaign == "SMB1" else current_campaign
+	var story: Variant = PORTAL_GAMES.find_key(current_campaign) if portal_game else null
+	return story if story != null else current_campaign
 
 func set_game(id: String) -> void:
-	portal_game = id == PORTAL_GAME
+	portal_game = PORTAL_GAMES.has(id)
 	portal_chamber = 0
-	current_campaign = "SMB1" if portal_game else id
+	current_campaign = PORTAL_GAMES.get(id, id)
 
 var death_load := false
 
@@ -860,7 +862,7 @@ func level_editor_is_editing() -> bool:
 	return level_editor.current_state != LevelEditor.EditorState.PLAYTESTING
 
 func unlock_achievement(achievement_id := AchievementID.SMB1_CLEAR) -> void:
-	if Modifiers.is_cheating() or load("res://Scripts/Parts/MoreMoves.gd").has_portals():
+	if portal_game or Modifiers.is_cheating() or load("res://Scripts/Parts/MoreMoves.gd").has_portals():
 		return
 	achievements[achievement_id] = "1"
 	if achievement_id != AchievementID.COMPLETIONIST:

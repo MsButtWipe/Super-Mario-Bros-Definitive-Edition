@@ -722,7 +722,7 @@ func is_waiting_in_lobby() -> bool:
 	return in_room() and Global.in_title_screen and not Global.transitioning_scene
 
 func level_path(campaign: String, world: int, level: int) -> String:
-	return "res://Scenes/Levels/%s/World%d/%d-%d.tscn" % ["SMB1" if campaign == Global.PORTAL_GAME else campaign, world, world, level]
+	return "res://Scenes/Levels/%s/World%d/%d-%d.tscn" % [Global.PORTAL_GAMES.get(campaign, campaign), world, world, level]
 
 ## Where the save that was just chosen on the title screen starts.
 func my_game() -> Dictionary:

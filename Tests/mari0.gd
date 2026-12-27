@@ -1,5 +1,6 @@
 extends "res://Tests/custom_levels.gd"
-## mari0 as its own game (part 20), the parts of its portal levels (part 21), every level once (part 22), and playing
+## mari0 as its own game (part 20), the parts of its portal levels (part 21), every level once (part 22), the rules of the
+## portals and everything that aims (part 23), and playing
 ## them to the flag like a player would (parts 1-9).
 ## godot --headless --path . res://Tests/mari0.tscn -- --online-here --part=20
 
@@ -20,6 +21,10 @@ func run(part: String) -> void:
 		"20": await its_own_game()
 		"21": await parts_of_a_chamber()
 		"22": await every_level()
+		"23":
+			like_the_original()
+			await rules()
+			await aiming()
 		_: await solve(int(part))
 
 ## Counted in steps of the game instead of seconds, so that every run is the same, however busy the computer is.
@@ -64,9 +69,10 @@ func enter(number: int) -> void:
 	await wait(0.4)
 
 func shoot(index: int, place: Vector2) -> bool:
+	await until(func(): return gun().wait <= 0, 1.0)
 	gun().aim = (place - gun().middle()).normalized()
 	gun().shoot(index)
-	await wait(0.1)
+	await until(func(): return gun().shots.all(func(shot): return shot.is_there), 1.0)
 	var portal: Dictionary = gun().portals[index]
 	if portal.is_empty() or portal.at.distance_to(place) > 20:
 		print("SHOT %d towards %s went to %s from %s (%s)" % [index, place, portal, gun().middle(), step])
@@ -127,10 +133,10 @@ func is_solved() -> bool:
 ## What a player does to get to the flag of each level, written down in short: see do_step. Places are in blocks from the
 ## top left corner of the level.
 const WAYS_THROUGH := {
-	1: "l 8.6 12.5; w 14.4; u; ? held; l 13.5 12.5; w 11.35; h -1 0.03; d; t 1.5 open 21 12; w 15; w 17.5; w 24.5; ? right 23; w 34; b 30 3; o 31 13; g 31; t 1 above 7; u; ? held; w 34; b 42 3; g 31; h 1 0.3; w 42.4; ? on 42 7; h 1 0.03; d; z 0.3; w 41 1; w 36; w 35.5; t 1 open 41 12; b 45.5 13; g 31; w 54",
-	2: "w 13.5; b 16 9; w 20; k 0.45; o 18 9; t 1 floor; ? above 9.44; k 0.4; o 18 7; t 1 floor; ? above 7.44; w 28; l 28.5 30.5; w 31.5; ? on 31 4; z 1.5; ? cube 22.5 7.4; w 30.3; o 27 13; t 2 on 22 13; w 28; w 35; ? right 33.5; w 39.3; b 39 3; o 38 13; g 38; t 1 above 7; w 38; u; ? held; w 39.3; l 39.4 41.2; h 1 1.05; z 0.3; ? right 47; h 1 0.2; z 0.2; b 45 2; o 49.4 13; t 2 left 47; w 45.4;  w 45.1; b 47.6 2; w 48 2; t 1 above 4.3; h 1 0.03; d; z 0.3; ? cube 49 4.3; w 46; w 45.4; o 45 8; t 1 open 51 6; l 46.6 51; ? above 7; w 52.5; t 1 shut 55 7; w 58.4; j 1 0.5; z 0.4; ? above 4; w 62.5; w 65",
+	1: "l 8.6 12.5; w 14.4; u; ? held; l 13.5 12.5; w 11.35; h -1 0.03; d; t 1.5 open 21 12; w 15; w 17.5; w 24.5; ? right 23; w 34; b 30 3; o 31 13; g 31; t 1 above 7; u; ? held; w 34; d; z 0.2; b 42 3; u; ? held; g 31; h 1 0.3; w 42.4; ? on 42 7; h 1 0.03; d; z 0.3; w 41 1; w 36; w 35.5; t 1 open 41 12; b 45.5 13; l 33 29.5; w 29.3; g 31; h 1 0.6; w 54",
+	2: "w 13.5; b 16 9; w 20; k 0.45; o 18 9; t 1 floor; ? above 9.44; k 0.4; o 18 7; t 1 floor; ? above 7.44; w 28; l 28.5 30.5; w 31.5; ? on 31 4; z 1.5; ? cube 22.5 7.4; w 30.3; o 27 13; t 2 on 22 13; h -1 0.2; z 0.5; w 35; ? right 33.5; w 39.3; b 39 3; o 38 13; g 38; t 1 above 7; w 38; u; ? held; w 39.3; l 39.4 41.2; h 1 0.95; z 0.3; ? right 47; d; z 0.2; b 45 2; o 49.4 13; t 2 left 47; w 45.4;  w 45.1; b 47.6 2; u; ? held; w 48 2; t 1 above 4.3; h 1 0.03; d; z 0.3; ? cube 49 4.3; w 46; w 45.4; o 45 8; t 1 open 51 6; l 46.6 51; ? above 7; w 52.5; t 1 shut 55 7; w 58.4; j 1 0.5; z 0.4; ? above 4; w 62.5; w 65",
 	3: "l 4 7; ? above 4; w 11.6; o 17 2; b 9 13; t 4 gel 16 13; z 0.6; w 10.7; o 14 2; b 12 13; run; g 14; h 1 1.5; walk; ? above 6; w 40.6 9; b 44.9 8; o 42 2; t 8 on 41 12; o 44 2; z 0.3; l 41 43.5; w 60",
-	4: "w 5.5 6; z 0.3; h 1 0.35; z 0.4; ? above 6; ? right 6.6; b 10 12; o 14 12; J; h 1 0.2; z 0.25; up; t 2 right 13; t 1 above 3.6; b 18 7; t 3 cube 14 11.6 0.7; o 10 12; z 0.5; ? cube 13.5 12 0.7; w 15.5; k 0.45; b 3 4.2; r 15.2; walk; h -1 0.4; h 1 0.22; z 0.6; up; ? left 13.4; g 10; z 0.8; ? left 5; ? above 9.44; w 4.3; o 3 12.9; j 1 0.1; h 1 1.2; ? cube 14 12; ? above 9; b 14.7 12; t 2 on 3 13; t 2 open 20 13; w 2.6; w 5.5 6; z 0.3; h 1 0.35; z 0.4; ? above 6; ? right 6.6; w 9; w 24.5; ? right 22; w 25; u; z 1.2; ? cube 34 13; w 25.6; l 26.2 27.5; w 28.6; ? above 11; b 37 3; o 34 13; t 2 cube 37 13; z 0.3; o 37 13; z 2; b 24 5.2; t 2 on 38 7; t 1 open 22 11; w 25.5; w 24.4; b 23.2 11; w 23.3; J; z 0.2; h 1 0.8; up; ? right 30; w 43; ? right 42; w 49.5; r 51.6; h 1 0.5; up; z 0.4; ? above 10; h 1 0.1; j 1 0.5; z 0.4; ? above 8; w 55.6; ? on 55 7; t 6 gel 48 9; t 4 gel 49 9; b 52 4; o 49 9; t 8 gel 66 10; t 6 gel 66 11; w 59.2; k 0.07; b 66 10.4; z 0.5; w 51; w 47; o 45 11; w 45; J; z 0.3; up; z 1; ? right 60; w 60.3; u; ? held; r 64.6; h 1 0.6; up; z 0.8; ? left 55; w 46; h -1 0.05; d; t 1 on 44 12; w 49.5; r 51.6; h 1 0.5; up; z 0.4; ? above 10; h 1 0.1; j 1 0.5; z 0.4; ? above 8; w 55.6; w 58.4; t 1 open 59 3; j 1 0.6; z 0.4; ? above 4; w 74",
+	4: "w 5.5 6; z 0.3; h 1 0.35; z 0.4; ? above 6; ? right 6.6; w 7.8; b 10 12; o 14 12; J; h 1 0.25; z 0.25; up; t 2 right 13; h 1 0.33; h -1 0.1; b 18 7; h -1 0.4; t 1 floor; t 3 cube 13.5 12 0.4; o 10 12; z 0.5; ? cube 13.5 12 0.7; w 15.5; k 0.45; b 3 4.2; r 15.2; walk; h -1 0.4; h 1 0.22; z 0.6; up; ? left 13.4; g 10; h -1 0.7; z 0.4; ? left 5; ? above 9.44; w 4.3; o 3 12.9; j 1 0.1; h 1 1.2; ? cube 13.5 12; ? above 9; b 14.7 12; t 2 on 3 13; t 2 open 20 13; w 2.6; w 5.5 6; z 0.3; h 1 0.35; z 0.4; ? above 6; ? right 6.6; w 9; w 24.5; ? right 22; w 25; u; z 1.2; ? cube 34 13; w 25.6; l 26.2 27.5; w 28.6; ? above 11; b 37 3; o 34 13; t 2 cube 37 13; z 0.3; o 37 13; z 2; b 24 5.2; t 2 on 38 7; t 1 open 22 11; w 25.5; w 24.4; b 23.2 11; w 23.3; J; z 0.2; h 1 0.8; up; ? right 30; w 43; ? right 42; w 49.5; r 51.6; h 1 0.5; up; z 0.4; ? above 10; h 1 0.1; j 1 0.5; z 0.4; ? above 8; w 55.6; ? on 55 7; t 6 gel 48 9; t 4 gel 49 9; b 52 4; o 49 9; t 8 gel 66 10; t 6 gel 66 11; w 59.2; k 0.07; b 66 10.4; z 0.5; w 51; w 47; o 45 11; w 45; J; z 0.3; up; z 1; ? right 60; w 60.3; u; ? held; r 64.6; h 1 0.6; up; z 0.8; ? left 55; w 46; h -1 0.05; d; t 1 on 44 12; w 49.5; r 51.6; h 1 0.5; up; z 0.4; ? above 10; h 1 0.1; j 1 0.5; z 0.4; ? above 8; w 55.6; w 58.4; t 1 open 59 3; j 1 0.6; z 0.4; ? above 4; w 74",
 }
 
 func on_ground() -> bool:
@@ -258,6 +264,203 @@ func solve(number: int) -> void:
 	else:
 		check("the title screen after the last one", await until(at_title, 8.0))
 
+## Tools/portal_cases.py asked the original's own portalcoords where things come out.
+func like_the_original() -> void:
+	var doorway := load("res://Scripts/Parts/PortalDoorway.gd")
+	var vector := func(list: Array) -> Vector2: return Vector2(list[0], list[1])
+	var cases: Array = JSON.parse_string(FileAccess.get_file_as_string("res://Tests/mari0_portals.json"))
+	var wrong := {}
+	for case: Dictionary in cases:
+		var from := {"at": vector.call(case.at) * 16, "normal": vector.call(case.normal)}
+		var to := {"at": vector.call(case.to) * 16, "normal": vector.call(case.out)}
+		var goal: Dictionary = doorway.other_side(vector.call(case.middle) * 16, vector.call(case.size) * 16, from, to)
+		var speed: Vector2 = doorway.turned_speed(vector.call(case.speed), from, to)
+		if goal.at.distance_to(vector.call(case.end) * 16) > 0.25 or speed.distance_to(vector.call(case.fast)) > 0.01 or absf(angle_difference(goal.turn, case.turn)) > 0.01 or goal.flips != case.flips:
+			wrong[case.way] = [goal, speed, case]
+	check("all %d ways through portals are those of the original %s" % [cases.size(), wrong], cases.size() == 48 and wrong.is_empty())
+
+func rules() -> void:
+	await enter(1)
+	var floor_place := spot(33, 13)
+	mario().global_position = spot(36, 13) - Vector2(0, 1)
+	await wait(0.3)
+	gun().aim = (floor_place - gun().middle()).normalized()
+	gun().shoot(1)
+	check("a shot takes a moment", gun().portals[1].is_empty() and gun().shots.size() == 1)
+	gun().shoot(0)
+	check("and there is a pause between two", gun().shots.size() == 1)
+	await until(func(): return not gun().portals[1].is_empty(), 1.0)
+	check("then the portal is there", gun().portals[1].get("at") == floor_place)
+	check("nobody falls into only one", await stays_above(floor_place))
+	mario().global_position = spot(36, 13) - Vector2(0, 1)
+	await wait(0.2)
+	check("a portal on the ceiling", await shoot(0, spot(33, 3)))
+	var old: Dictionary = gun().portals[0]
+	await shoot(0, spot(33, 13))
+	check("not where the other one is", gun().portals[0] == old and gun().portals[1].at == floor_place)
+	# Falling in
+	mario().global_position = floor_place - Vector2(0, 20)
+	mario().velocity = Vector2.ZERO
+	var deepest := [-INF]
+	var was_in_both := [false]
+	var layers: int = mario().collision_mask
+	var through := await until(func():
+		if mario().global_position.y > floor_place.y - 40:
+			deepest[0] = maxf(deepest[0], mario().global_position.y - floor_place.y)
+		var twins: Dictionary = gun().doorway.twins
+		was_in_both[0] = was_in_both[0] or (twins.has(mario()) and twins[mario()].get_child_count() == 2 and twins[mario()].get_child(0).visible)
+		return mario().global_position.y < spot(0, 9).y, 2.0)
+	check("a player sinks into the floor by half: %.1f" % deepest[0], through and deepest[0] > 1 and deepest[0] < 14)
+	check("and is seen in both portals", was_in_both[0])
+	await until(func(): return mario().velocity.y > 900, 4.0)
+	check("falling for ever gets faster and faster: %d" % mario().velocity.y, mario().velocity.y > 900 and absf(mario().global_position.x - floor_place.x) < 9)
+	await tap("portal_reset_0")
+	check("R closes both", gun().portals[0].is_empty() and gun().portals[1].is_empty())
+	await until(on_ground, 2.0)
+	await wait(0.2)
+	check("and the floor is back", on_ground() and absf(at().y - 13) < 0.1 and mario().collision_mask == layers and gun().doorway.guests.is_empty())
+	# Pushed out when a portal closes
+	mario().global_position = spot(36, 13) - Vector2(0, 1)
+	await wait(0.2)
+	await shoot(1, floor_place)
+	await shoot(0, spot(33, 3))
+	mario().velocity = Vector2.ZERO
+	mario().global_position = floor_place - Vector2(0, 1)
+	await until(func(): return mario().global_position.y > floor_place.y + 2, 1.0)
+	gun().forget_portals()
+	check("whoever is in a portal is pushed out when it closes", mario().global_position.y <= floor_place.y)
+	await wait(0.3)
+	check("onto the floor", on_ground() and absf(at().y - 13) < 0.1)
+	# Enemies, from floor to floor
+	mario().global_position = spot(36, 13) - Vector2(0, 1)
+	await wait(0.2)
+	await shoot(1, floor_place)
+	await shoot(0, spot(39, 13))
+	mario().recenter_camera()
+	await wait(0.2)
+	# One falls in, the other walks in. They walk to the left.
+	for way: Array in [["falling", Vector2(8, -20)], ["walking", Vector2(24, 0)], ["walking (2)", Vector2(27, 0)], ["walking (3)", Vector2(29.3, 0)]]:
+		var goomba: Node2D = load(PortalChamber.GOOMBA).instantiate()
+		# Nothing is ever on the screen without a window.
+		goomba.get_node("VisibleOnScreenEnabler2D").free()
+		goomba.position = floor_place + way[1]
+		scene().add_child(goomba)
+		check("a Goomba %s in comes out of the other floor" % way[0], await until(func():
+			return is_instance_valid(goomba) and goomba.global_position.x > spot(37, 0).x and goomba.global_position.y < spot(0, 12.7).y, 3.0))
+		if is_instance_valid(goomba):
+			goomba.queue_free()
+		await wait(0.1)
+	# Hands full
+	var cube: Node2D = scene().cubes()[0]
+	cube.global_position = mario().global_position + Vector2(8, -1)
+	await wait(0.2)
+	await tap("move_up_0")
+	gun().wait = 0
+	gun().shots.clear()
+	gun().shoot(0)
+	check("nobody shoots with a cube in their hands", held() and gun().shots.is_empty())
+	await tap("move_down_0")
+
+func stays_above(place: Vector2) -> bool:
+	mario().velocity = Vector2.ZERO
+	mario().global_position = place - Vector2(0, 2)
+	await wait(0.4)
+	return on_ground() and absf(mario().global_position.y - place.y) < 1.5
+
+func move_mouse(place: Vector2, button := 0) -> void:
+	var event: InputEventMouse = InputEventMouseMotion.new()
+	event.position = place
+	get_viewport().push_input(event, true)
+	if button > 0:
+		for pressed in [true, false]:
+			event = InputEventMouseButton.new()
+			event.position = place
+			event.button_index = button
+			event.pressed = pressed
+			get_viewport().push_input(event, true)
+
+func aiming() -> void:
+	await enter(1)
+	await until(on_ground, 2.0)
+	var middle := func() -> Vector2: return gun().middle() - mario().global_position + LocalMultiplayer.seen_at(mario())
+	key("move_up_0", true)
+	await wait(0.1)
+	check("without a mouse the direction being held aims", gun().aim.is_equal_approx(Vector2.UP))
+	key("move_up_0", false)
+	move_mouse(middle.call() + Vector2(50, -50))
+	await wait(0.05)
+	move_mouse(middle.call() + Vector2(60, -60))
+	await wait(0.1)
+	check("the mouse aims", gun().aim.angle_to(Vector2(1, -1)) < 0.1 and gun().aims_with == gun().Aim.MOUSE)
+	key("move_right_0", true)
+	await wait(5.0)
+	check("still so after a while on the keyboard", gun().aims_with == gun().Aim.MOUSE and not MousePlay.steering and absf(mario().velocity.x) >= 0)
+	move_mouse(middle.call() + Vector2(-60, -60))
+	await wait(0.1)
+	check("while the keys move the player the other way", gun().aim.x < -0.5 and mario().input_direction == 1)
+	key("move_right_0", false)
+	await wait(0.3)
+	for button: int in [MOUSE_BUTTON_LEFT, MOUSE_BUTTON_RIGHT]:
+		gun().wait = 0
+		gun().shots.clear()
+		move_mouse(middle.call() + Vector2(60, 10), button)
+		await wait(0.02)
+		check("button %d of the mouse shoots portal %d" % [button, button], gun().shots.size() == 1 and gun().shots[0].index == button - 1 and not MousePlay.steering)
+	# A controller
+	for motion: Array in [[JOY_AXIS_RIGHT_X, 0.0], [JOY_AXIS_RIGHT_Y, 1.0]]:
+		var event := InputEventJoypadMotion.new()
+		event.device = 0
+		event.axis = motion[0]
+		event.axis_value = motion[1]
+		Input.parse_input_event(event)
+	await wait(0.1)
+	check("the second stick is read", gun().read_stick().y > 0.9 or Input.get_connected_joypads().is_empty())
+	var back := InputEventJoypadMotion.new()
+	back.axis = JOY_AXIS_RIGHT_Y
+	back.axis_value = 0.0
+	Input.parse_input_event(back)
+	# The screen
+	TouchControls.enabled = true
+	TouchControls.update_visibility()
+	await wait(0.2)
+	check("a second stick and two portal buttons on the screen", ["aim", "blue", "orange"].all(func(control): return control in TouchControls.shown_controls()))
+	var shown := TouchControls.shown_controls()
+	for one: String in shown:
+		for other: String in shown:
+			if one < other and TouchControls.centre_of(one).distance_to(TouchControls.centre_of(other)) < (TouchControls.radius_of(one) + TouchControls.radius_of(other)) * 0.95:
+				check("%s and %s overlap" % [one, other], false)
+	var stick: Vector2 = TouchControls.centre_of("aim") + TouchControls.origin
+	touch(1, stick, true)
+	drag(1, stick + Vector2(-20, -20))
+	await wait(0.1)
+	check("it aims", gun().aim.distance_to(Vector2(-1, -1).normalized()) < 0.1)
+	touch(1, stick, false)
+	await wait(0.1)
+	check("and the aim stays", gun().aim.distance_to(Vector2(-1, -1).normalized()) < 0.1)
+	for name: String in ["blue", "orange"]:
+		gun().wait = 0
+		gun().shots.clear()
+		var place: Vector2 = TouchControls.centre_of(name) + TouchControls.origin
+		touch(2, place, true)
+		touch(2, place, false)
+		await wait(0.02)
+		check("the %s button shoots" % name, gun().shots.size() == 1 and gun().shots[0].index == int(name == "orange"))
+	TouchControls.enabled = false
+	TouchControls.update_visibility()
+
+func touch(finger: int, place: Vector2, pressed: bool) -> void:
+	var event := InputEventScreenTouch.new()
+	event.index = finger
+	event.position = place
+	event.pressed = pressed
+	get_viewport().push_input(event, true)
+
+func drag(finger: int, place: Vector2) -> void:
+	var event := InputEventScreenDrag.new()
+	event.index = finger
+	event.position = place
+	get_viewport().push_input(event, true)
+
 func every_level() -> void:
 	for number in range(1, PortalChamber.count() + 1):
 		await enter(number)
@@ -367,24 +570,118 @@ func parts_of_a_chamber() -> void:
 	check("one holds the door for the other", is_open(21, 12))
 	LocalMultiplayer.stop()
 
+## Goes to the entry with this name in the list that is open.
+func pick(title: TitleScreen, entry: String) -> void:
+	var list := title.active_options
+	list.selected_index = list.options.find_custom(func(label): return str(label.name) == entry)
+	await tap("ui_accept")
+	await wait(0.4)
+
+func back() -> void:
+	await tap("ui_back")
+	await wait(0.4)
+
+func names_in(list: TitleScreenOptions) -> Array:
+	return list.options.map(func(label): return str(label.name))
+
+## Below the logo of the title screen.
+func ways_of_playing(title: TitleScreen) -> void:
+	var ways: TitleScreenOptions = title.get_node("%Options2")
+	var stories: TitleScreenOptions = title.portal_stories
+	var story: TitleScreenOptions = title.get_node("%StoryOptions")
+	check("its ways to play are below the logo", ways.active and names_in(ways) == ["Story", "Chambers", "Challenges", "Marathon", "Race"])
+	var room: float = title.get_viewport().get_visible_rect().size.y
+	var logo: Sprite2D = title.portal_logo
+	var bottom: float = (logo.get_global_transform_with_canvas() * logo.get_rect()).end.y
+	for list: TitleScreenOptions in [ways, stories]:
+		var first: Control = list.options[0]
+		check("%s fits between the logo and the ground: %s, %s, %s" % [list.name, bottom, first.global_position.y, room], list.options.all(func(label): return label.visible) and list.options.back().get_global_rect().end.y <= room - 10)
+	await pick(title, "Chambers")
+	check("the chambers are a list of nine, open from the start", title.portal_menu.visible and title.portal_menu.rows.size() == 10 and not ways.active)
+	check("with credit to the original", title.portal_menu.note.text.to_upper().contains("MAURICE"))
+	await back()
+	check("and back", ways.active and not title.portal_menu.visible)
+	await pick(title, "Story")
+	check("the story asks which one", stories.active and not ways.visible and names_in(stories) == ["MARI0", "MARI0LL", "MARI0S"])
+	await back()
+	check("and back again", ways.active and not stories.visible)
+	for id: String in ["MARI0LL", "MARI0S", "MARI0"]:
+		await pick(title, "Story")
+		await pick(title, id)
+		await until(func(): return story.active, 3.0)
+		check("%s has the usual menu" % id, story.active and not stories.visible and Global.game_id() == id and Global.current_campaign == Global.PORTAL_GAMES[id] and title.portal_logo.visible)
+		await back()
+		check("whose way back is the choice", stories.active and not story.visible)
+		await back()
+	await pick(title, "Challenges")
+	await pick(title, "MARI0S")
+	var challenges: TitleScreenOptions = title.get_node("CanvasLayer/ChallengeOptions")
+	await until(func(): return challenges.active, 3.0)
+	check("challenges", challenges.active and Global.game_id() == "MARI0S")
+	await back()
+	check("back to the choice", stories.active and not challenges.visible)
+	await back()
+	await pick(title, "Marathon")
+	await pick(title, "MARI0")
+	var marathon: Control = title.get_node("CanvasLayer/MarathonMode/MarathonSelect")
+	await until(func(): return marathon.visible, 3.0)
+	check("marathon", marathon.visible and Global.game_id() == "MARI0")
+	await back()
+	check("back from it", stories.active and not marathon.visible)
+	await back()
+	await pick(title, "Race")
+	check("race", Race.menu.visible and Race.about_racers().m)
+	await back()
+	await wait(0.3)
+	check("back from the race", ways.active and not Race.menu.visible)
+	# Every mode has the gun, and none of them the stars.
+	var moves: Script = load("res://Scripts/Parts/MoreMoves.gd")
+	for mode in ["CAMPAIGN", "CHALLENGE", "BOO_RACE", "MARATHON", "MARATHON_PRACTICE", "RACE"]:
+		Global.current_game_mode = Global.GameMode[mode]
+		check("%s has the portal gun" % mode, moves.has_portals())
+	Global.current_game_mode = Global.GameMode.NONE
+	# Another game has no chambers.
+	Global.set_game("SMB1")
+	title.arrange_ways()
+	check("Super Mario Bros. has the four from before", names_in(ways) == ["Story", "Challenges", "Marathon", "Race"] and not ways.get_node("Chambers").visible)
+	Global.set_game("MARI0")
+	title.arrange_ways()
+	# Several players
+	title.playing_local = true
+	LocalMultiplayer.mode = LocalMultiplayer.Mode.COOP
+	title.open_multiplayer_story()
+	await wait(0.2)
+	check("together there are the story and the chambers", ways.active and names_in(ways) == ["Story", "Chambers"])
+	await pick(title, "Story")
+	await back()
+	check("back to these", ways.active)
+	LocalMultiplayer.mode = LocalMultiplayer.Mode.VS
+	ways.close()
+	title.open_multiplayer_story()
+	await wait(0.2)
+	check("against each other only the story", stories.active and not ways.visible)
+	await back()
+	check("and back to the modes", title.multiplayer_menu.visible)
+	title.multiplayer_menu.hide()
+	title.playing_local = false
+	LocalMultiplayer.mode = LocalMultiplayer.Mode.SINGLE
+	title.open_ways()
+	await wait(0.2)
+
 func its_own_game() -> void:
 	SaveManager.write_save_to_file(SaveManager.SAVE_TEMPLATE.duplicate(true).merged({"World": 5, "Level": 2, "Score": 777}, true), SaveManager.save_path("SMB1"))
 	Settings.file.gameplay.portal_gun = 0
 	var title: TitleScreen = scene()
 	check("the title screen remembers it", Global.portal_game and Global.game_id() == "MARI0" and title.portal_logo.visible and Global.world_num == 1)
 	var choice: Control = title.get_node("%CampaignSelect")
+	# As after Play and Solo
+	title.get_node("%Options1").close()
 	choice.open()
 	await wait(0.2)
 	check("it can be chosen", choice.selected_index == choice.PORTALS and choice.campaign[choice.selected_index] == "MARI0")
 	await tap("ui_accept")
 	await wait(0.4)
-	check("and has its own menu", title.portal_menu.visible and title.portal_menu.rows.size() == 3)
-	title.portal_menu.go_to("chambers")
-	check("with nine levels, open from the start", title.portal_menu.rows.size() == 10)
-	title.portal_menu.go_to("home")
-	title.portal_menu.choose_story()
-	await wait(0.2)
-	check("the story has the usual menu", title.get_node("%StoryOptions").visible)
+	await ways_of_playing(title)
 	Global.current_game_mode = Global.GameMode.CAMPAIGN
 	Global.world_num = 1
 	Global.level_num = 1
@@ -405,6 +702,16 @@ func its_own_game() -> void:
 	var own := JSONParser.parse_to_dict(SaveManager.save_path("MARI0"))
 	var other := JSONParser.parse_to_dict(SaveManager.save_path("SMB1"))
 	check("it saves for itself", own.World == 2 and own.Level == 3 and own.Score == 4321)
+	Global.set_game("MARI0LL")
+	Global.score = 99
+	Global.world_num = 3
+	SaveManager.write_save()
+	own = JSONParser.parse_to_dict(SaveManager.save_path("MARI0"))
+	check("each story has its own save", own.World == 2 and own.Score == 4321 and JSONParser.parse_to_dict(SaveManager.save_path("MARI0LL")).World == 3 and JSONParser.parse_to_dict(SaveManager.save_path("SMBLL")).World == 1)
+	check("and its own place online", OnlinePlay.level_path("MARI0LL", 9, 1).contains("SMBLL") and not OnlinePlay.checked_game(OnlinePlay.my_game()).is_empty())
+	Global.set_game("MARI0")
+	Global.world_num = 2
+	Global.score = 4321
 	check("and leaves the other game alone", other.World == 5 and other.Level == 2 and other.Score == 777)
 	Settings.save_settings()
 	var file := ConfigFile.new()

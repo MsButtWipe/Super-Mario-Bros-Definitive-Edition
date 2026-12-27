@@ -241,7 +241,7 @@ func gen_time_string(timer_dict := {}) -> String:
 
 func save_recording() -> void:
 	var recording := [timer, current_recording, levels, str(["Mario", "Luigi", "Toad", "Toadette"].find(get_tree().get_first_node_in_group("Players").character)), anim_list]
-	var recording_dir = SaveManager.recordings_path(Global.current_campaign)
+	var recording_dir = SaveManager.recordings_path(Global.game_id())
 
 	DirAccess.make_dir_recursive_absolute(recording_dir)
 	var file_path = recording_dir + "/" + str(Global.world_num) + "-" + str(Global.level_num) + ("warp" if is_warp_run else "") + ".json"
@@ -265,7 +265,7 @@ func decompress_recording(recording := "") -> Array:
 	return json
 
 func load_best_marathon() -> void:
-	var recording = load_recording(Global.world_num, Global.level_num, not is_warp_run, Global.current_campaign)
+	var recording = load_recording(Global.world_num, Global.level_num, not is_warp_run, Global.game_id())
 	if recording == []:
 		best_time = -1
 		ghost_active = false
@@ -290,7 +290,7 @@ func load_recording(world_num := 0, level_num := 0, is_warpless := true, campaig
 	file.close()
 	return text
 
-func load_best_times(campaign = Global.current_campaign) -> void:
+func load_best_times(campaign = Global.game_id()) -> void:
 	if best_time_campaign == campaign:
 		return
 	best_time_campaign = campaign

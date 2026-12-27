@@ -30,6 +30,7 @@ var file := {
 	"game": {
 		"campaign": "SMB1",
 		"battle_level": 1,
+		"battle_levels": 0,
 		"battle_previews": 1,
 		"race_choice": 0,
 		"race_level": "SMB1/World1/1-1",
@@ -57,6 +58,7 @@ var file := {
 		"spin_jump": "C",
 		"portal_blue": "V",
 		"portal_orange": "B",
+		"portal_reset": "R",
 		"move_left": "Left",
 		"move_right": "Right",
 		"move_up": "Up",
@@ -74,6 +76,7 @@ var file := {
 		"spin_jump": [10, 9],
 		"portal_blue": "4,1",
 		"portal_orange": "5,1",
+		"portal_reset": 7,
 		"move_left": "0,-1",
 		"move_right": "0,1",
 		"move_up": "1,-1",
@@ -215,8 +218,12 @@ func save_settings() -> void:
 	cfg_file.save(SETTINGS_DIR)
 	saved.emit()
 
+## Nothing was ever saved here before.
+var is_first_start := false
+
 func load_settings() -> void:
 	if FileAccess.file_exists(SETTINGS_DIR) == false:
+		is_first_start = true
 		save_settings()
 	var cfg_file = ConfigFile.new()
 	cfg_file.load(SETTINGS_DIR)

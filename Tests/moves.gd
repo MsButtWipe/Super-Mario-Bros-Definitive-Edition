@@ -198,6 +198,15 @@ func run() -> void:
 	check("not in marathons", not MoreMoves.is_allowed("spin_jump") and not MoreMoves.is_allowed("ground_pound"))
 	Global.current_game_mode = Global.GameMode.CAMPAIGN
 
+## A shot takes a moment, and then there is a pause.
+func shoot(gun: Node2D, index: int) -> void:
+	gun.wait = 0
+	gun.shoot(index)
+	for i in 60:
+		await steps(1)
+		if gun.shots.is_empty():
+			return
+
 func portals(p: Player) -> void:
 	check("no portal gun while it's off", not p.has_node("PortalGun"))
 	Settings.file.gameplay.portal_gun = 1
@@ -207,7 +216,7 @@ func portals(p: Player) -> void:
 	var gun: Node2D = p.get_node("PortalGun")
 	# The first pipe is a wall to the right, and the ground is below.
 	gun.aim = Vector2.DOWN
-	gun.shoot(0)
+	await shoot(gun, 0)
 	check("a portal opens in the ground", not gun.portals[0].is_empty() and gun.portals[0].normal == Vector2.UP)
 	check("the score doesn't count any more", Modifiers.used)
 	gun.portals[0] = {}
@@ -216,7 +225,7 @@ func portals(p: Player) -> void:
 		put(p, start + Vector2(x, 0))
 		await steps(1)
 		gun.aim = Vector2.RIGHT
-		gun.shoot(1)
+		await shoot(gun, 1)
 		if not gun.portals[1].is_empty():
 			wall = gun.portals[1]
 			break
@@ -226,7 +235,7 @@ func portals(p: Player) -> void:
 	put(p, start)
 	await steps(3)
 	gun.aim = Vector2.DOWN
-	gun.shoot(0)
+	await shoot(gun, 0)
 	var floor_portal: Dictionary = gun.portals[0]
 	check("with the first one still there", not floor_portal.is_empty() and not gun.portals[1].is_empty())
 	put(p, floor_portal.at + Vector2(0, -60))

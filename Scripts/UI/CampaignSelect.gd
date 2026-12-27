@@ -127,7 +127,7 @@ func get_starting_position() -> void:
 	elif Global.in_custom_campaign():
 		selected_index = campaign.find(Global.current_custom_campaign)
 	else:
-		selected_index = campaign.find(Global.game_id())
+		selected_index = PORTALS if Global.portal_game else campaign.find(Global.game_id())
 	if selected_index < 0 or selected_index >= choices() or not can_choose(selected_index):
 		selected_index = 0
 
@@ -177,7 +177,7 @@ func select() -> void:
 	active = false
 	Settings.file.game.campaign = Global.game_id()
 	SaveManager.apply_save(SaveManager.load_save(campaign[selected_index]))
-	if not Global.game_id() in ["SMBANN", "SMB35", "MARI0"] and Global.in_custom_campaign() == false:
+	if not Global.game_id() in ["SMBANN", "SMB35"] and Global.in_custom_campaign() == false:
 		SpeedrunHandler.load_best_times()
 	Settings.save_settings()
 	var changed: bool = old_campaign != Global.game_id()

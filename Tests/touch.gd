@@ -267,7 +267,7 @@ func _ready() -> void:
 		Settings.file.gameplay.spin_jump = 1
 		Settings.file.gameplay.portal_gun = 1
 		var controls: Array = t.shown_controls().filter(func(control): return control != t.DPAD)
-		check("no button covers another at size %d: %s" % [size, controls.size()], controls.has("spin") and controls.has("portal") and controls.all(func(one): return controls.all(func(two):
+		check("no button covers another at size %d: %s" % [size, controls.size()], controls.has("spin") and ["aim", "blue", "orange"].all(func(one): return controls.has(one)) and controls.all(func(one): return controls.all(func(two):
 			return one == two or t.centre_of(one).distance_to(t.centre_of(two)) >= t.radius_of(one) + t.radius_of(two) - 0.5)))
 	await set_options()
 	await touch(t.centre_of("spin") + t.origin)
@@ -277,7 +277,7 @@ func _ready() -> void:
 	Settings.file.gameplay.spin_jump = 0
 	Settings.file.gameplay.portal_gun = 0
 	await frames()
-	check("both are gone with their settings", not t.shown_controls().has("spin") and not t.shown_controls().has("portal") and not t.shown_controls().has("run"))
+	check("both are gone with their settings", not t.shown_controls().has("spin") and not t.shown_controls().has("aim") and not t.shown_controls().has("blue") and not t.shown_controls().has("run"))
 	await set_options({"run": 2})
 	check("always running throws nothing", held("run") and not held("action"))
 	await touch(far_b)

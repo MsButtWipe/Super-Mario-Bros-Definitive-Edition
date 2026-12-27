@@ -84,7 +84,7 @@ Only for games with lives.
 | Join in a level | Off, On | Off | `gameplay/join_in_level` 0-1 |
 
 - **Skip cutscenes** leaves out scenes between and after levels, but never the credits, and never in a timed mode, where it would change the times.
-- **Computer** (Easy, Normal, Hard, default Normal, saved as `game/battle_level` 0-2) is only in the menu of Super Mario Bros. 35 and says how well the computer players do. **Previews** (Off, One player, Everyone, default One player, saved as `game/battle_previews` 0-2) is there as well.
+- **Computer** (Easy, Normal, Hard, default Normal, saved as `game/battle_level` 0-2) is only in the menu of Super Mario Bros. 35 and says how well the computer players do. **Levels** (Super Mario Bros., Lost Levels, Special, All games, Random, default Super Mario Bros., saved as `game/battle_levels` 0-4) says which game they come from, and online one of the first four is drawn for every round. **Previews** (Off, One player, Everyone, default One player, saved as `game/battle_previews` 0-2) is there as well.
 - The menu of a race has its own choices: **Level** (Host picks, Vote between 4, Everyone picks, default Host picks, saved as `game/race_choice` 0-2), the level itself (`game/race_level`), **Computer players** (0-7, default 7, `game/race_bots`) and **Computer** (Easy, Normal, Hard, default Normal, `game/race_strength` 0-2).
 - **Join in a level** is for games with several players on one device: pressing Jump on a controller or keyboard side that nobody uses adds that player next to the others, as co-op.
 - **Add/Remove Players** in the pause menu does the same without the setting, for up to 8 players, and also lets everyone but the first player leave. It is not there online, while taking turns, or in modes with their own rules.
@@ -108,6 +108,8 @@ The rest depends on the game.
 | Accept | Z | A |
 | Back | X | B |
 | Pause | Escape | Start |
+
+A game where something is aimed, such as the portal gun of mari0, can always be aimed in three ways, and the last one used counts: with the mouse while the keyboard moves the player, with the right stick, and with a second stick on the touch screen. Its buttons can be changed like all others. There the left and right mouse buttons shoot, even if **Play levels** is off.
 
 ## Mouse
 

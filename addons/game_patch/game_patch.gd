@@ -5,6 +5,8 @@ extends Node
 
 ## A patch that didn't get as far as the title screen this many times isn't used again.
 const TRIES := 2
+## Made by the export plugin of the mod loader.
+const HOOKED := "res://hooked_scripts.zip"
 
 ## The version that was installed, which stays the same underneath a patch.
 var installed: String = ProjectSettings.get_setting("application/config/version", "")
@@ -14,7 +16,18 @@ var folder := find_folder()
 
 func _init() -> void:
 	# The editor would forget the project's own files.
-	if OS.has_feature("editor") or not FileAccess.file_exists(info_path()):
+	if OS.has_feature("editor"):
+		return
+	use_patch()
+	# Mods can change every script, so then the ones that are made for that take the place of the faster ones.
+	if has_mods() and FileAccess.file_exists(HOOKED):
+		ProjectSettings.load_resource_pack(HOOKED)
+
+func has_mods() -> bool:
+	return Array(DirAccess.get_files_at(folder.get_base_dir().path_join("mods"))).any(func(file: String): return file.get_extension() == "zip")
+
+func use_patch() -> void:
+	if not FileAccess.file_exists(info_path()):
 		return
 	var info := read_info()
 	if not fits(info) or int(info.get("tries", 0)) >= TRIES:

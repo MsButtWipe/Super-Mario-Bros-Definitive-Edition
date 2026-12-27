@@ -16,32 +16,40 @@ func run(part: String) -> void:
 		await as_a_guest()
 
 	if part in ["6", "7"]:
-		await every_level(int(part) - 6)
+		await every_level(0, int(part) - 6, 2)
+	if part in ["12", "13", "14", "15"]:
+		await every_level(1, int(part) - 12, 4)
+	if part in ["16", "17"]:
+		await every_level(2, int(part) - 16, 2)
 	if part == "11":
 		await previews()
 	if part in ["8", "9", "10"]:
 		await real_copies(int(part) - 8)
 
 ## Every level that can come loads, has an end and leads to the next one.
-func every_level(half: int) -> void:
+func every_level(game: int, share: int, shares: int) -> void:
 	await start_battle()
-	var levels: Array[Vector2i] = Battle.level_order(1)
+	var levels: Array[Vector3i] = Battle.level_order(1, game)
 	var seen := {}
 	for level in levels:
 		seen[level] = true
 	levels.assign(seen.keys())
 	levels.sort()
-	check("there are 29 of them", levels.size() == 29)
+	check("there are %d of them" % levels.size(), levels.size() == [29, 42, 31][game] and levels.all(func(level): return level.z == game))
 	for i in levels.size():
-		if i % 2 != half:
+		if i % shares != share:
 			continue
 		Battle.order.assign([levels[i]])
 		Battle.level_index = -1
 		Battle.time = 300.0
 		Battle.next_level()
 		var name := "%d-%d" % [levels[i].x, levels[i].y]
-		var there: bool = await until(func(): return battling() and scene().scene_file_path.ends_with(name + ".tscn"), 15)
-		check("%s begins and has an end at %d" % [name, int(Battle.goal_line()) if there else 0], there and is_finite(Battle.goal_line()) and Battle.goal_line() > 500)
+		var there: bool = await until(func(): return battling() and scene().scene_file_path.ends_with("%s/World%d/%s.tscn" % [Battle.GAMES[game], levels[i].x, name]), 15)
+		var line: float = Battle.goal_line() if there else 0.0
+		# Some start in a short room, and a pipe leads to where the end is.
+		var rooms: Array = Battle.LevelMaps.route_of("%s/World%d/%s" % [Battle.GAMES[game], levels[i].x, name]).parts
+		var goes_on: bool = rooms.size() > 1 and rooms.all(func(room): return ResourceLoader.exists("res://Scenes/Levels/%s.tscn" % room.scene))
+		check("%s begins and has an end at %d, with %d rooms" % [name, int(line), rooms.size()], there and is_finite(line) and (line > 500 or goes_on))
 		Battle.my_player().is_invincible = true
 	Battle.quit()
 	await until(at_title, 15)
@@ -102,11 +110,22 @@ func battling() -> bool:
 
 ## Matches between computers only, without any level.
 func numbers() -> void:
-	var order: Array[Vector2i] = Battle.level_order(5)
+	var order: Array[Vector3i] = Battle.level_order(5)
 	check("the same seed gives the same levels", order == Battle.level_order(5) and order != Battle.level_order(6))
-	check("they begin easy", order[0] == Vector2i(1, 1) and order[1] == Vector2i(1, 2) and order.slice(0, 6).all(func(level): return level.x < 3))
-	check("without the mazes", not Vector2i(4, 4) in order and not Vector2i(7, 4) in order and not Vector2i(8, 4) in order)
-	check("every level is there", order.all(func(level): return ResourceLoader.exists(OnlinePlay.level_path("SMB1", level.x, level.y))) and Vector2i(8, 3) in order)
+	check("they begin easy", order[0] == Vector3i(1, 1, 0) and order[1] == Vector3i(1, 2, 0) and order.slice(0, 6).all(func(level): return level.x < 3))
+	check("without the mazes", not Vector3i(4, 4, 0) in order and not Vector3i(7, 4, 0) in order and not Vector3i(8, 4, 0) in order)
+	check("every level is there", order.all(func(level): return ResourceLoader.exists(OnlinePlay.level_path("SMB1", level.x, level.y))) and Vector3i(8, 3, 0) in order)
+	for game in 4:
+		var others: Array = Battle.level_order(5, game)
+		check("the same with levels %d" % game, others == Battle.level_order(5, game) and others[0].y == 1 and others[1].y == 2 and others.all(func(level): return ResourceLoader.exists(OnlinePlay.level_path(Battle.GAMES[level.z], level.x, level.y))))
+		check("from the right games", range(3).all(func(one): return others.any(func(level): return level.z == one) == (one == game or game == Battle.Levels.ALL)))
+	check("mixed, they don't always start in the same game", range(20).map(func(seed): return Battle.level_order(seed, 3)[0].z).max() > 0)
+	Settings.file.game["battle_levels"] = 2
+	check("alone I choose", range(20).all(func(_i): return Battle.drawn_levels() == 2))
+	Settings.file.game["battle_levels"] = 4
+	var drawn := range(200).map(func(_i): return Battle.drawn_levels())
+	check("or it is drawn", range(4).all(func(one): return one in drawn) and drawn.max() == 3)
+	Settings.file.game["battle_levels"] = 0
 	check("every enemy is there", Battle.KINDS.all(func(kind): return ResourceLoader.exists(Battle.ENEMIES % kind)))
 	check("the clock gets faster", Battle.clock_speed(0, 35) == 1.0 and Battle.clock_speed(400, 35) > 1.0 and Battle.clock_speed(0, 3) > 1.0)
 	for level in 3:
@@ -170,6 +189,9 @@ func menus() -> void:
 	check("its menu opens", Battle.menu.visible and Battle.menu.page == "home")
 	Battle.menu.change_level(1)
 	check("the computers can be stronger", Settings.file.game.battle_level == 2)
+	Battle.menu.change_levels(1)
+	check("the levels can come from another game", Battle.chosen_levels() == 1 and Battle.menu.rows.any(func(row): return Battle.menu.row_text(row).ends_with(tr("PORTAL_LOST_LEVELS"))))
+	Battle.menu.change_levels(-1)
 	Battle.menu.change_previews(1)
 	check("everyone can be seen", Battle.previews() == Battle.Previews.EVERYONE)
 	Battle.menu.change_previews(1)
@@ -361,11 +383,15 @@ func previews() -> void:
 	check("also when they are out", await until(func(): return Battle.preview.one != first, 3))
 	check("everyone knows where I am", Battle.slots[0].map == Battle.LevelMaps.names().find("SMB1/World1/1-1") and Battle.slots[0].x == -52)
 	Battle.bot_wait = 0.0
-	var place: int = Battle.slots[3].x
-	check("the computers move along", await until(func(): return Battle.slots[3].map == Battle.slots[0].map and Battle.slots[3].x > place + 8, 8))
-	Battle.slots[3].stage = 1
-	Battle.slots[3].level = 0.0
-	check("to the next level too", await until(func(): return Battle.LevelMaps.names()[Battle.slots[3].map] == "SMB1/World1/1-2", 3))
+	# Not the one who just went out, and nobody else does either.
+	var other := 3 if first != 3 else 4
+	Battle.slots[other].skill = 1.0
+	Battle.slots[other].time = 300.0
+	var place: int = Battle.slots[other].x
+	check("the computers move along", await until(func(): return Battle.slots[other].map == Battle.slots[0].map and Battle.slots[other].x > place + 8, 8))
+	Battle.slots[other].stage = 1
+	Battle.slots[other].level = 0.0
+	check("to the next level too", await until(func(): return Battle.LevelMaps.names()[Battle.slots[other].map] == "SMB1/World1/1-2", 3))
 	Battle.quit()
 	await until(at_title, 15)
 	var root := get_tree().root
@@ -416,7 +442,7 @@ func with_a_friend() -> void:
 	Battle.bot_wait = -1000.0
 	Battle.incoming.clear()
 	got = got.filter(func(message): return message.get("k") == "go")
-	check("with the same levels", Battle.online and Battle.in_charge and int(heard("go").seed) >= 0 and heard("go").p.size() == 2)
+	check("with the same levels", Battle.online and Battle.in_charge and int(heard("go").seed) >= 0 and int(heard("go").g) == Battle.levels and Battle.levels < 4 and heard("go").p.size() == 2)
 	check("and are both real", not Battle.slots[0].bot and not Battle.slots[1].bot and Battle.slots[2].bot)
 	tell({"t": "b", "k": "s", "d": [77, 12, 0, 40, -20, -9, 2]})
 	check("the friend's time arrives", await until(func(): return Battle.slots[1].time == 77 and Battle.slots[1].coins == 12))
@@ -464,12 +490,14 @@ func as_a_guest() -> void:
 	scene().open_lobby()
 	Battle.begin()
 	check("a guest asks for a match", await until(func(): return heard("ask") != {}))
-	for wrong in [{"k": "go"}, {"k": "go", "seed": 1, "p": []}, {"k": "go", "seed": 1, "p": [[1]]}, {"k": "d", "d": []}, {"k": "end", "s": 50}]:
+	for wrong in [{"k": "go"}, {"k": "go", "seed": 1, "p": []}, {"k": "go", "seed": 1, "g": 0, "p": [[1]]}, {"k": "go", "seed": 1, "g": 4, "p": [[1, "Boss"], [2, "Guest"]]}, {"k": "go", "seed": 1, "p": [[1, "Boss"], [2, "Guest"]]}, {"k": "d", "d": []}, {"k": "end", "s": 50}]:
 		tell({"t": "b"}.merged(wrong))
 	await wait(0.3)
 	check("nonsense starts nothing", not Battle.active)
-	tell({"t": "b", "k": "go", "seed": 7, "p": [[1, "Boss"], [2, "Guest"]]})
+	tell({"t": "b", "k": "go", "seed": 7, "g": 1, "p": [[1, "Boss"], [2, "Guest"]]})
 	check("the host starts it", await until(battling, 15) and Battle.me == 1 and not Battle.in_charge and Battle.slots[0].name == "Boss")
+	check("in the game that was drawn", scene().scene_file_path.contains("/SMBLL/") and Global.current_campaign == "SMBLL")
+	check("which is said", await until(func(): return Battle.hud.note == tr("PORTAL_LOST_LEVELS"), 5))
 	check("the host hears about me", await until(func(): return heard("s") != {}))
 	var numbers := []
 	for i in 35:
