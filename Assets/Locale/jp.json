@@ -1445,5 +1445,7 @@
 	"PORTAL_CHAMBERS": "テストルーム",
 	"PORTAL_CHAMBER": "ルーム {NUMBER}",
 	"PORTAL_NOTE": "ポータルガンであそぶスーパーマリオブラザーズ。セーブはべつです",
-	"PORTAL_CUBE_NOTE": "うえでキューブをもち、したでおきます"
+	"PORTAL_CUBE_NOTE": "うえでキューブをもち、したでおきます",
+	"CREDITS_MARI0": "mari0 レベル、ロゴ、ポータル\nMaurice Guégan\n(Stabyourself)",
+	"PORTAL_CREDIT": "オリジナルゲーム: Maurice Guégan (Stabyourself)"
 }

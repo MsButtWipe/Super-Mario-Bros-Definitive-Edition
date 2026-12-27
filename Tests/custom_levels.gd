@@ -21,7 +21,7 @@ func _ready() -> void:
 			part = arg.trim_prefix("--part=")
 			PORT += int(part)
 	# Tests that build on this one run side by side with it, so each has a folder of its own.
-	var home := HOME + "_" + get_script().resource_path.get_file().get_basename() + part
+	var home: String = HOME + "_" + get_script().resource_path.get_file().get_basename() + part
 	for arg in OS.get_cmdline_user_args():
 		if arg.begins_with("--home="):
 			home += arg.trim_prefix("--home=")

@@ -1445,5 +1445,7 @@
 	"PORTAL_CHAMBERS": "Cámaras de prueba",
 	"PORTAL_CHAMBER": "Cámara {NUMBER}",
 	"PORTAL_NOTE": "Super Mario Bros. con una pistola de portales y su propia partida",
-	"PORTAL_CUBE_NOTE": "Arriba coge un cubo, abajo lo deja"
+	"PORTAL_CUBE_NOTE": "Arriba coge un cubo, abajo lo deja",
+	"CREDITS_MARI0": "Niveles, logo y\nportales de mari0:\nMaurice Guégan\n(Stabyourself)",
+	"PORTAL_CREDIT": "Juego original de Maurice Guégan (Stabyourself)"
 }

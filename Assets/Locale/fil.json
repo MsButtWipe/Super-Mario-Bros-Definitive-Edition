@@ -1445,5 +1445,7 @@
 	"PORTAL_CHAMBERS": "Mga test chamber",
 	"PORTAL_CHAMBER": "Chamber {NUMBER}",
 	"PORTAL_NOTE": "Super Mario Bros. na may portal gun at sariling save",
-	"PORTAL_CUBE_NOTE": "Taas para buhatin ang cube, baba para ibaba"
+	"PORTAL_CUBE_NOTE": "Taas para buhatin ang cube, baba para ibaba",
+	"CREDITS_MARI0": "Mga level, logo at\nportal ng mari0:\nMaurice Guégan\n(Stabyourself)",
+	"PORTAL_CREDIT": "Orihinal na laro ni Maurice Guégan (Stabyourself)"
 }

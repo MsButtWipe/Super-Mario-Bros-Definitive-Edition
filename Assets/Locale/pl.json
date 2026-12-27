@@ -1445,5 +1445,7 @@
 	"PORTAL_CHAMBERS": "Komory testowe",
 	"PORTAL_CHAMBER": "Komora {NUMBER}",
 	"PORTAL_NOTE": "Super Mario Bros. z działkiem portalowym i własnym zapisem",
-	"PORTAL_CUBE_NOTE": "Góra podnosi kostkę, dół ją odkłada"
+	"PORTAL_CUBE_NOTE": "Góra podnosi kostkę, dół ją odkłada",
+	"CREDITS_MARI0": "Poziomy, logo\ni portale mari0:\nMaurice Guégan\n(Stabyourself)",
+	"PORTAL_CREDIT": "Oryginalna gra: Maurice Guégan (Stabyourself)"
 }

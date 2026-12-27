@@ -1445,5 +1445,7 @@
 	"PORTAL_CHAMBERS": "Testkammern",
 	"PORTAL_CHAMBER": "Kammer {NUMBER}",
 	"PORTAL_NOTE": "Super Mario Bros. mit einer Portalkanone und eigenem Spielstand",
-	"PORTAL_CUBE_NOTE": "Oben hebt einen Würfel auf, unten legt ihn ab"
+	"PORTAL_CUBE_NOTE": "Oben hebt einen Würfel auf, unten legt ihn ab",
+	"CREDITS_MARI0": "Level, Logo und\nPortale von mari0:\nMaurice Guégan\n(Stabyourself)",
+	"PORTAL_CREDIT": "Originalspiel von Maurice Guégan (Stabyourself)"
 }

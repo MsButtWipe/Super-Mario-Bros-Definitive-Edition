@@ -26,7 +26,7 @@ func row_text(row: Dictionary) -> String:
 
 func page_note() -> String:
 	if page == "home":
-		return tr("PORTAL_NOTE")
+		return tr("PORTAL_NOTE") + "\n" + tr("PORTAL_CREDIT")
 	return tr("PORTAL_CUBE_NOTE")
 
 func choose_story() -> void:

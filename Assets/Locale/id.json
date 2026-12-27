@@ -1445,5 +1445,7 @@
 	"PORTAL_CHAMBERS": "Ruang uji",
 	"PORTAL_CHAMBER": "Ruang {NUMBER}",
 	"PORTAL_NOTE": "Super Mario Bros. dengan pistol portal dan simpanan sendiri",
-	"PORTAL_CUBE_NOTE": "Atas mengambil kubus, bawah menaruhnya"
+	"PORTAL_CUBE_NOTE": "Atas mengambil kubus, bawah menaruhnya",
+	"CREDITS_MARI0": "Level, logo, dan\nportal mari0 oleh\nMaurice Guégan\n(Stabyourself)",
+	"PORTAL_CREDIT": "Game asli oleh Maurice Guégan (Stabyourself)"
 }
