@@ -231,7 +231,7 @@ func run() -> void:
 
 	# --- The pause menu ---
 	var hud: GameHUD = Global.get_node("GameHUD")
-	var pause: Control = hud.get_node("StoryPause")
+	var pause: Control = hud.pause_menu("StoryPause")
 	pause.open()
 	await get_tree().create_timer(0.3).timeout
 	var texts: Array = pause.options.map(func(row: Label): return row.text)

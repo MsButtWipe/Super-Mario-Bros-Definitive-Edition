@@ -91,6 +91,8 @@ func _enter_tree() -> void:
 	Global.current_room_type = room_type
 	if is_inside_tree():
 		update_theme()
+	# Here and not once someone pauses, because the screen is still dark now.
+	Global.get_node("GameHUD").pause_menu()
 	SpeedrunHandler.timer_active = true
 	SpeedrunHandler.ghost_active = true
 	Global.stop_all_timers()
@@ -169,6 +171,9 @@ func update_theme() -> void:
 			theme_time = Global.custom_campaign_jsons[Global.current_custom_campaign].world_themes[Global.world_num - 1][1]
 		campaign = Global.current_campaign
 		ResourceSetterNew.clear_cache()
+	# Its races are the first game's, but they count for this one.
+	if Global.current_game_mode == Global.GameMode.BOO_RACE and Global.current_campaign == "SMBANN":
+		campaign = "SMBANN"
 	Global.current_campaign = campaign
 	Global.theme_on_hold = true
 	Global.level_theme = theme

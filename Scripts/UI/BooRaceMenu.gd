@@ -8,7 +8,8 @@ var boo_index := 0
 const levels := {
 	"SMB1": SMB1_LEVELS,
 	"SMBLL": SMBLL_LEVELS,
-	"SMBS": SMBS_LEVELS
+	"SMBS": SMBS_LEVELS,
+	"SMBANN": SMB1_LEVELS
 }
 
 const SMB1_LEVELS := [

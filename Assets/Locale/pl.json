@@ -1474,5 +1474,6 @@
 	"PROFILE_DELETE_CONFIRM": "Naciśnij ponownie, aby usunąć go ze wszystkimi zapisami, ustawieniami i modami.",
 	"PROFILE_RESTART_NOTE": "Ten profil ma inne mody z kodem. Wczytają się po ponownym starcie gry.",
 	"PROFILE_RESTART_BY_HAND": "Zamknij grę i otwórz ją ponownie, aby użyć tego profilu.",
-	"MENU_ACCOUNT_PROFILE_NOTE": "Jedno konto do wszystkich gier Definitive Edition. Przechowuje online postępy tego profilu."
+	"MENU_ACCOUNT_PROFILE_NOTE": "Jedno konto do wszystkich gier Definitive Edition. Przechowuje online postępy tego profilu.",
+	"MENU_RANKED": "Poziomy na Ocenę"
 }

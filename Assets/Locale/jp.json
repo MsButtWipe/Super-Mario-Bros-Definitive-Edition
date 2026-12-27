@@ -1474,5 +1474,6 @@
 	"PROFILE_DELETE_CONFIRM": "もういちど おすと、セーブ、せってい、MODも ぜんぶ きえます。",
 	"PROFILE_RESTART_NOTE": "この プロフィールには べつの コードつき MODが あります。ゲームを さいきどうすると よみこまれます。",
 	"PROFILE_RESTART_BY_HAND": "この プロフィールを つかうには、ゲームを とじて もういちど ひらいてください。",
-	"MENU_ACCOUNT_PROFILE_NOTE": "すべての Definitive Editionで つかえる アカウントです。この プロフィールの きろくを オンラインに ほぞんします。"
+	"MENU_ACCOUNT_PROFILE_NOTE": "すべての Definitive Editionで つかえる アカウントです。この プロフィールの きろくを オンラインに ほぞんします。",
+	"MENU_RANKED": "ランクステージ"
 }

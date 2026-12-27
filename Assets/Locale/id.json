@@ -1474,5 +1474,6 @@
 	"PROFILE_DELETE_CONFIRM": "Tekan lagi untuk menghapusnya beserta semua simpanan, pengaturan, dan mod.",
 	"PROFILE_RESTART_NOTE": "Profil ini punya mod berkode lain. Mod itu dimuat saat game dimulai ulang.",
 	"PROFILE_RESTART_BY_HAND": "Tutup game lalu buka lagi untuk memakai profil ini.",
-	"MENU_ACCOUNT_PROFILE_NOTE": "Satu akun untuk semua game Definitive Edition. Kemajuan profil ini disimpan online."
+	"MENU_ACCOUNT_PROFILE_NOTE": "Satu akun untuk semua game Definitive Edition. Kemajuan profil ini disimpan online.",
+	"MENU_RANKED": "Level Peringkat"
 }

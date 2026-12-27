@@ -145,7 +145,7 @@ func run() -> void:
 						Modifiers.choose(parts[1].get_slice("=", 0), int(parts[1].get_slice("=", 1)))
 				"lang":
 					Settings.file.game.lang = parts[1]
-					TranslationServer.set_locale(parts[1])
+					Global.use_language(parts[1])
 				"wifi":
 					# wifi:host or wifi:join, from the title screen, like choosing it in the menus
 					var menu: OnlineMenu = get_tree().current_scene.online_menu

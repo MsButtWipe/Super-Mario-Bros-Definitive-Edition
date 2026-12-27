@@ -13,8 +13,7 @@ var lowered := 0.0
 
 func _ready() -> void:
 	# The HUD covers the whole screen, so it must let the mouse through to the menus.
-	for control: Control in find_children("*", "Control", true, false):
-		control.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	let_mouse_through(self)
 	Global.level_theme_changed.connect(update_character_info)
 
 func _process(delta: float) -> void:
@@ -235,16 +234,38 @@ func handle_pausing() -> void:
 			if Global.multibind_action_just_pressed("pause"):
 				activate_pause_menu()
 
-func activate_pause_menu() -> void:
+func let_mouse_through(node: Node) -> void:
+	for control: Control in node.find_children("*", "Control", true, false):
+		control.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	if node is Control:
+		node.mouse_filter = Control.MOUSE_FILTER_IGNORE
+
+const PAUSE_MENUS := {
+	"StoryPause": "res://Scenes/Prefabs/UI/StoryPause.tscn",
+	"MarathonPause": "res://Scenes/Prefabs/UI/MarathonPause.tscn",
+	"BooRacePause": "res://Scenes/Prefabs/UI/BooRacePauseMenu.tscn",
+}
+
+func pause_menu_name() -> String:
 	match Global.current_game_mode:
-		Global.GameMode.BOO_RACE:
-			$BooRacePause.open()
-		Global.GameMode.MARATHON:
-			$MarathonPause.open()
-		Global.GameMode.MARATHON_PRACTICE:
-			$MarathonPause.open()
-		_:
-			$StoryPause.open()
+		Global.GameMode.BOO_RACE: return "BooRacePause"
+		Global.GameMode.MARATHON, Global.GameMode.MARATHON_PRACTICE: return "MarathonPause"
+	return "StoryPause"
+
+## Each pause menu holds all of the settings, so it is only made for the first level that needs it.
+func pause_menu(menu_name := pause_menu_name()) -> Control:
+	if not has_node(menu_name):
+		var menu: Control = load(PAUSE_MENUS[menu_name]).instantiate()
+		menu.name = menu_name
+		menu.visible = false
+		menu.has_extras = menu_name == "StoryPause"
+		add_child(menu)
+		move_child(menu, $MarathonResults.get_index())
+		let_mouse_through(menu)
+	return get_node(menu_name)
+
+func activate_pause_menu() -> void:
+	pause_menu().open()
 
 
 

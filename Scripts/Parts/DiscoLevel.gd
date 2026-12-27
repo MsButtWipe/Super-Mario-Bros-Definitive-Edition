@@ -126,8 +126,6 @@ func level_finished() -> void:
 	write_final_rank()
 
 func write_final_rank() -> void:
-	if ChallengeModeHandler.top_challenge_scores[Global.world_num - 1][Global.level_num - 1] < Global.score:
-		ChallengeModeHandler.top_challenge_scores[Global.world_num - 1][Global.level_num - 1] = Global.score
 	if RANK_IDs.find(level_ranks[SaveManager.get_level_idx(Global.world_num, Global.level_num)]) < RANK_IDs.find(current_rank):
 		level_ranks[SaveManager.get_level_idx(Global.world_num, Global.level_num)] = current_rank
 	check_for_p_rank_achievement()

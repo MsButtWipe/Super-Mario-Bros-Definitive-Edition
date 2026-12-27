@@ -150,8 +150,8 @@ func row_text(row: Dictionary) -> String:
 	match row.text:
 		"MENU_ONLINE_ROOM_CODE": code = OnlinePlay.Room.shown(OnlinePlay.room_code)
 		"MENU_ONLINE_AT_HOME": code = OnlinePlay.network_code()
-		"MENU_ONLINE_SAVE" when Global.current_campaign in ["SMBANN", "SMB35"]:
-			# Those have no level where the save goes on.
+		"MENU_ONLINE_SAVE" when Global.current_campaign == "SMB35":
+			# It has no level where the save goes on.
 			return "%s: %s %d %s" % [tr(row.text), tr("MENU_SLOT_FILE"), SaveManager.current_slot, Global.current_campaign]
 		"MENU_ONLINE_SAVE":
 			return "%s: %s %d %s %d-%d" % [tr(row.text), tr("MENU_SLOT_FILE"), SaveManager.current_slot, Global.game_id(), Global.world_num, Global.level_num]

@@ -39,7 +39,7 @@ func run_player_check(player: Player) -> void:
 		if Global.current_game_mode in [Global.GameMode.CUSTOM_LEVEL, Global.GameMode.DISCO]:
 			LocalMultiplayer.end_level(player, true)
 		player.enter_pipe(self, 
-		Global.current_game_mode != Global.GameMode.MARATHON_PRACTICE and Global.current_campaign != "SMBANN",
+		not Global.current_game_mode in [Global.GameMode.MARATHON_PRACTICE, Global.GameMode.DISCO],
 		Global.in_custom_campaign() or (Global.current_game_mode == Global.GameMode.CUSTOM_LEVEL) or (Global.current_game_mode == Global.GameMode.LEVEL_EDITOR))
 		if (Global.current_game_mode == Global.GameMode.CUSTOM_LEVEL):
 			Global.can_time_tick = false

@@ -1474,5 +1474,6 @@
 	"PROFILE_DELETE_CONFIRM": "Appuie encore pour le supprimer avec ses sauvegardes, réglages et mods.",
 	"PROFILE_RESTART_NOTE": "Ce profil a d'autres mods avec du code. Ils se chargent au redémarrage du jeu.",
 	"PROFILE_RESTART_BY_HAND": "Ferme le jeu et rouvre-le pour utiliser ce profil.",
-	"MENU_ACCOUNT_PROFILE_NOTE": "Un compte pour tous les jeux Definitive Edition. Il garde en ligne la progression de ce profil."
+	"MENU_ACCOUNT_PROFILE_NOTE": "Un compte pour tous les jeux Definitive Edition. Il garde en ligne la progression de ce profil.",
+	"MENU_RANKED": "Niveaux Classés"
 }

@@ -127,7 +127,7 @@ var coins := 0:
 			coins = clampi(coins, 0, 999)
 			return
 		if coins >= 100:#
-			if not Modifiers.has_infinite_lives() and (current_game_mode != GameMode.CHALLENGE and current_campaign != "SMBANN"):
+			if not Modifiers.has_infinite_lives() and not current_game_mode in [GameMode.CHALLENGE, GameMode.DISCO]:
 				lives += floor(coins / 100.0)
 				AudioManager.play_sfx("1_up", get_viewport().get_camera_2d().get_screen_center_position())
 			coins = coins % 100
@@ -932,7 +932,7 @@ func get_rc_num_int(rc_num := "rc1") -> int:
 var translated_packs := []
 var translations_vary := false
 
-## Reading every language takes a while, so it only happens when their text can have changed.
+## Reading a language takes a moment, so it only happens when its text can have changed.
 func refresh_translations() -> void:
 	if translations_vary or translated_packs != Settings.file.visuals.resource_packs:
 		load_default_translations()
@@ -940,10 +940,26 @@ func refresh_translations() -> void:
 func load_default_translations() -> void:
 	translated_packs = Settings.file.visuals.resource_packs.duplicate()
 	translations_vary = false
-	for i in lang_codes:
-		if i != "gal":
-			create_translation_from_json(i)
-	create_gal_translation("res://Assets/Locale/en.json")
+	for language in translations:
+		TranslationServer.remove_translation(translations[language])
+	translations.clear()
+	read_language("en")
+	read_language(Settings.file.game.lang)
+
+## The languages that were read so far.
+var translations: Dictionary[String, Translation] = {}
+
+func read_language(language: String) -> void:
+	if translations.has(language) or not language in lang_codes:
+		return
+	if language == "gal":
+		create_gal_translation("res://Assets/Locale/en.json")
+	else:
+		create_translation_from_json(language)
+
+func use_language(language: String) -> void:
+	read_language(language)
+	TranslationServer.set_locale(language)
 
 func create_translation_from_json(locale := "") -> void:
 	var locale_json := {}
@@ -966,7 +982,7 @@ func create_translation_from_json(locale := "") -> void:
 	trans.locale = locale
 	for i in locale_json.keys():
 		trans.add_message(i, locale_json[i])
-	TranslationServer.remove_translation(TranslationServer.get_translation_object(locale))
+	translations[locale] = trans
 	TranslationServer.add_translation(trans)
 
 func remove_cryllic_characters(message := "") -> String:
@@ -984,8 +1000,7 @@ func create_gal_translation(en_json_path := "") -> void:
 	for i in en_json.keys():
 		translation.add_message(i, convert_en_to_gal(en_json[i]))
 	translation.locale = "gal"
-	if TranslationServer.get_translation_object("gal") != null:
-		TranslationServer.remove_translation(TranslationServer.get_translation_object("gal"))
+	translations["gal"] = translation
 	TranslationServer.add_translation(translation)
 
 func convert_en_to_gal(en_string := "") -> String:

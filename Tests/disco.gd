@@ -28,6 +28,16 @@ func to_menu(for_several := false) -> void:
 	title().campaign_selected()
 	await wait(0.3)
 
+## The entry in what is open now: the ways to play, or alone the challenges.
+func open_ranked() -> void:
+	await wait(0.4)
+	for menu: TitleScreenOptions in [title().get_node("%Options2"), title().get_node("%ChallengeOptions")]:
+		if menu.active:
+			menu.selected_index = menu.options.map(func(label): return str(label.name)).find("Ranked")
+			await press("ui_accept")
+			await wait(0.4)
+			return
+
 ## World 1 and level 1 are already selected.
 func choose_level(count: int) -> void:
 	await wait(0.4)
@@ -49,6 +59,7 @@ func start_with(mode: LocalMultiplayer.Mode, devices: Array[String]) -> void:
 	menu.show_joining()
 	menu.devices = devices
 	menu.start()
+	await open_ranked()
 	await choose_level(devices.size())
 
 func ranks_in_save() -> String:
@@ -64,10 +75,15 @@ func finish(id: int) -> void:
 
 func disco_here() -> void:
 	await to_menu()
-	check("Solo shows the levels", worlds().visible and Global.current_game_mode == Global.GameMode.DISCO)
+	var ways: TitleScreenOptions = title().get_node("%Options2")
+	check("Solo has the usual ways to play", ways.active and ways.options.size() == 4)
+	ways.selected_index = 1
+	await press("ui_accept")
+	await open_ranked()
+	check("whose challenges have the levels", worlds().visible and Global.current_game_mode == Global.GameMode.DISCO)
 	await press("ui_back")
 	await wait(0.3)
-	check("and going back leads to the menu", not worlds().visible and title().get_node("%Options1").active)
+	check("and going back leads there", not worlds().visible and title().get_node("%ChallengeOptions").active)
 
 	await start_with(LocalMultiplayer.Mode.VS, ["keys", "keys2"])
 	check("two race", in_disco() and players().size() == 2 and Global.current_game_mode == Global.GameMode.DISCO and Global.current_campaign == "SMBANN")
@@ -112,14 +128,21 @@ func disco_online() -> void:
 	check("the room is open", room.visible and room.page == "room")
 	room.play()
 	await wait(0.4)
-	check("Play shows the levels", worlds().visible)
+	var ways: TitleScreenOptions = title().get_node("%Options2")
+	check("Play has the story and the levels", ways.active and ways.options.map(func(label): return str(label.name)) == ["Story", "Ranked"])
+	await open_ranked()
+	check("which are shown", worlds().visible)
+	await press("ui_back")
+	await wait(0.4)
+	check("going back leads to the choice", ways.active and not worlds().visible)
 	await press("ui_back")
 	await wait(0.4)
 	check("and going back leads to the room", room.visible and not worlds().visible and OnlinePlay.in_room())
 	room.play()
+	await open_ranked()
 	await choose_level(1)
 	check("the host plays it", in_disco() and Global.current_game_mode == Global.GameMode.DISCO)
-	check("and the friend is told", latest("start").get("g", {}).get("c") == "SMBANN")
+	check("and the friend is told", latest("start").get("g", {}).get("c") == "SMBANN" and latest("start").g.get("d") == true)
 	var id: int = OnlinePlay.players.keys()[0]
 	tell({"t": "p", "d": latest("p").d})
 	await wait(0.4)
@@ -127,10 +150,15 @@ func disco_online() -> void:
 	await go("res://Scenes/Levels/TitleScreen.tscn")
 	check("afterwards the room is still there", title().online_menu.page == "room" and OnlinePlay.in_room())
 	tell({"t": "p", "d": {"w": ""}})
-	tell({"t": "start", "g": {"c": "SMBANN", "w": 2, "l": 1, "q": false, "n": 3, "o": 0, "s": 0}})
+	tell({"t": "start", "g": {"c": "SMBANN", "w": 2, "l": 1, "q": false, "n": 3, "o": 0, "s": 0, "d": true}})
 	await until(in_disco, 12.0)
 	await wait(0.3)
 	check("a level that the friend picks starts here too", in_disco() and Global.world_num == 2 and Global.current_game_mode == Global.GameMode.DISCO)
 	scene().get_node("DiscoLevel").write_final_rank()
 	check("without changing the save", ranks_in_save() == "")
+	await go("res://Scenes/Levels/TitleScreen.tscn")
+	tell({"t": "start", "g": {"c": "SMBANN", "w": 3, "l": 1, "q": false, "n": 3, "o": 0, "s": 0, "d": false}})
+	await until(in_disco, 12.0)
+	await wait(0.3)
+	check("and so does the story", in_disco() and Global.world_num == 3 and Global.current_game_mode == Global.GameMode.CAMPAIGN and not scene().has_node("DiscoLevel"))
 	OnlinePlay.leave()

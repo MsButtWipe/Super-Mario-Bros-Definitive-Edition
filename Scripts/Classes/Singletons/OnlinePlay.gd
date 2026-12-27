@@ -726,8 +726,12 @@ func level_path(campaign: String, world: int, level: int) -> String:
 
 ## Where the save that was just chosen on the title screen starts.
 func my_game() -> Dictionary:
-	return {"c": Global.game_id(), "w": Global.world_num, "l": Global.level_num, "q": Global.second_quest,
+	var game := {"c": Global.game_id(), "w": Global.world_num, "l": Global.level_num, "q": Global.second_quest,
 		"n": Global.lives, "o": Global.coins, "s": Global.score}
+	# Its levels can be played in the story, or for a rank.
+	if game.c == "SMBANN":
+		game.d = Global.current_game_mode == Global.GameMode.DISCO
+	return game
 
 ## Only a game that this copy can play. It comes from someone else's.
 func checked_game(from: Variant) -> Dictionary:
@@ -736,6 +740,8 @@ func checked_game(from: Variant) -> Dictionary:
 	if not from is Dictionary or not from.get("c") is String or not from.c in Global.CAMPAIGNS or from.c == Global.battle.CAMPAIGN:
 		return {}
 	var checked := {"c": from.c, "q": from.get("q") is bool and from.q}
+	if from.c == "SMBANN":
+		checked.d = not from.get("d") is bool or from.d
 	for key in ["w", "l", "n", "o", "s"]:
 		var number: Variant = from.get(key)
 		if not (number is float or number is int) or not is_finite(number):

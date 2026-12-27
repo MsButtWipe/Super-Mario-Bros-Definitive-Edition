@@ -1474,5 +1474,6 @@
 	"PROFILE_DELETE_CONFIRM": "Drücke nochmal, um es mit allen Spielständen, Einstellungen und Mods zu löschen.",
 	"PROFILE_RESTART_NOTE": "Dieses Profil hat andere Mods mit Code. Sie laden, wenn das Spiel neu startet.",
 	"PROFILE_RESTART_BY_HAND": "Schließe das Spiel und öffne es wieder, um dieses Profil zu benutzen.",
-	"MENU_ACCOUNT_PROFILE_NOTE": "Ein Konto für jedes Definitive-Edition-Spiel. Es speichert den Fortschritt dieses Profils online."
+	"MENU_ACCOUNT_PROFILE_NOTE": "Ein Konto für jedes Definitive-Edition-Spiel. Es speichert den Fortschritt dieses Profils online.",
+	"MENU_RANKED": "Rang-Level"
 }

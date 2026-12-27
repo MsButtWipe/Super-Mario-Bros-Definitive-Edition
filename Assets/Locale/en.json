@@ -1474,5 +1474,6 @@
 	"PROFILE_DELETE_CONFIRM": "Press again to delete it with all its saves, settings and mods.",
 	"PROFILE_RESTART_NOTE": "This profile has other mods with code. They load when the game starts again.",
 	"PROFILE_RESTART_BY_HAND": "Close the game and open it again to use this profile.",
-	"MENU_ACCOUNT_PROFILE_NOTE": "One account for every Definitive Edition game. It keeps this profile's progress online."
+	"MENU_ACCOUNT_PROFILE_NOTE": "One account for every Definitive Edition game. It keeps this profile's progress online.",
+	"MENU_RANKED": "Ranked Levels"
 }

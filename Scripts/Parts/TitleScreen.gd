@@ -25,6 +25,7 @@ var profile_entry: Label = null
 var update_entry: Label = null
 var multiplayer_menu := MultiplayerMenu.new()
 var online_menu := OnlineMenu.new()
+var ranked_entry: Label = null
 var portal_menu: FormMenu = preload("res://Scripts/UI/PortalMenu.gd").new()
 var playing_online := false
 ## The save is being picked for several players on this device.
@@ -176,8 +177,38 @@ func setup_ways() -> void:
 	for menu: Array in [[$CanvasLayer/ChallengeOptions, "closed"], [$CanvasLayer/MarathonMode/MarathonSelect, "cancelled"]]:
 		menu[0].disconnect(menu[1], ways.open)
 		menu[0].connect(menu[1], back_to_ways)
+	for more: Array in [["Play", "MENU_ONLINE_PLAY"], ["Ranked", "MENU_RANKED"]]:
+		var entry: Label = ways.get_node("Story").duplicate()
+		entry.name = more[0]
+		entry.text = more[1]
+		ways.get_node("Story").add_sibling(entry)
 	setup_portal_stories(ways)
+	setup_ranked()
 	arrange_ways()
+
+## The levels of All Night Nippon that are played for a rank. Alone, they are one of the challenges.
+func setup_ranked() -> void:
+	var challenges: TitleScreenOptions = $CanvasLayer/ChallengeOptions
+	ranked_entry = challenges.options[1].duplicate()
+	ranked_entry.name = "Ranked"
+	ranked_entry.text = "MENU_RANKED"
+	challenges.options[1].add_sibling(ranked_entry)
+	challenges.option_3_selected.connect(open_disco_levels)
+	arrange_challenges()
+
+func arrange_challenges() -> void:
+	var challenges: TitleScreenOptions = $CanvasLayer/ChallengeOptions
+	var is_there: bool = Global.current_campaign == "SMBANN"
+	if is_there == challenges.options.has(ranked_entry) and is_there == ranked_entry.visible:
+		return
+	ranked_entry.visible = is_there
+	challenges.options.erase(ranked_entry)
+	challenges.selected_index = 0
+	if is_there:
+		challenges.options.append(ranked_entry)
+	for layout in find_children("*", "", false, false):
+		if layout is TouchMenuLayout:
+			layout.start_over()
 
 ## A list that looks like the others.
 func setup_portal_stories(ways: TitleScreenOptions) -> void:
@@ -200,13 +231,20 @@ func setup_portal_stories(ways: TitleScreenOptions) -> void:
 		portal_stories.connect("option_%d_selected" % number, portal_story_chosen)
 	portal_stories.closed.connect(portal_stories_closed)
 
+var arranged := false
+
 func arrange_ways() -> void:
 	var ways: TitleScreenOptions = %Options2
+	var together := playing_local or playing_online
 	var wanted := ["Story", "Challenges", "Marathon", "Race"]
-	if Global.portal_game:
+	if Global.current_campaign == Battle.CAMPAIGN:
+		wanted = ["Play"]
+	elif Global.current_campaign == "SMBANN" and together:
+		wanted = ["Story", "Ranked"]
+	elif Global.portal_game:
 		wanted = ["Story", "Chambers", "Challenges", "Marathon", "Race"]
 		# The rest is only for one player, and races between several start elsewhere.
-		if playing_local or playing_online:
+		if together:
 			wanted = ["Story", "Chambers"]
 	var entries: Array[Label] = []
 	for entry in ways.get_children():
@@ -214,17 +252,24 @@ func arrange_ways() -> void:
 			entry.visible = str(entry.name) in wanted
 			if entry.visible:
 				entries.append(entry)
-	if entries == ways.options:
+	if entries == ways.options and arranged:
 		return
+	arranged = true
 	ways.options = entries
 	ways.selected_index = 0
 	var layouts := find_children("*", "", false, false).filter(func(node): return node is TouchMenuLayout)
 	for layout: TouchMenuLayout in layouts:
 		layout.put_back()
-	# Five entries only fit under the logo when they sit closer together, as in the Extras.
-	ways.add_theme_constant_override("separation", -6 if entries.size() > 4 else 0)
+	fit_below_logo(ways)
 	for layout: TouchMenuLayout in layouts:
 		layout.start_over()
+
+## Three entries fit between the logo and the ground as they are, more have to sit closer together.
+func fit_below_logo(menu: TitleScreenOptions) -> void:
+	var rows := menu.get_children().filter(func(child): return child is Label and child.visible).size()
+	menu.add_theme_constant_override("separation", 0 if rows < 4 else -4 if rows == 4 else -6)
+	# Keeps the last one off the ground.
+	menu.get_node("Buffer").custom_minimum_size.y = 16 if rows < 4 else 20
 
 func open_ways() -> void:
 	arrange_ways()
@@ -236,6 +281,8 @@ func way_chosen() -> void:
 	var way := str(ways.options[ways.selected_index].name)
 	match way:
 		"Race": open_race()
+		"Play": open_battle()
+		"Ranked": open_disco_levels()
 		"Chambers": open_portals()
 		_:
 			if Global.portal_game:
@@ -248,6 +295,7 @@ func open_way(way: String) -> void:
 		"Story": open_story_menu()
 		"Challenges":
 			%Options2.close()
+			arrange_challenges()
 			$CanvasLayer/ChallengeOptions.open()
 		"Marathon": $CanvasLayer/MarathonMode/MarathonSelect.open()
 
@@ -346,7 +394,7 @@ func open_battle() -> void:
 	Battle.menu.open()
 
 func battle_closed() -> void:
-	%Options1.open()
+	open_ways()
 
 func open_disco_levels() -> void:
 	Global.current_game_mode = Global.GameMode.DISCO
@@ -356,14 +404,11 @@ func open_disco_levels() -> void:
 
 func disco_levels_closed() -> void:
 	Global.current_game_mode = Global.GameMode.NONE
-	LocalMultiplayer.stop()
-	if playing_online:
-		playing_online = false
-		open_lobby()
-	elif playing_local:
-		multiplayer_menu.open_modes()
+	if playing_online or playing_local:
+		open_ways()
 	else:
-		%Options1.open()
+		%Options1.hide()
+		$CanvasLayer/ChallengeOptions.open()
 
 func open_lobby() -> void:
 	if OnlinePlay.hosting:
@@ -450,7 +495,7 @@ func join_online_game() -> void:
 	Global.custom_pack = ""
 	Global.current_custom_campaign = ""
 	Global.set_game(game.c)
-	Global.current_game_mode = Global.GameMode.DISCO if game.c == "SMBANN" else Global.GameMode.CAMPAIGN
+	Global.current_game_mode = Global.GameMode.DISCO if game.get("d", false) else Global.GameMode.CAMPAIGN
 	Global.clear_saved_values()
 	Global.second_quest = game.q
 	Global.world_num = game.w
@@ -463,7 +508,7 @@ func join_online_game() -> void:
 
 func open_multiplayer_story() -> void:
 	if Global.current_campaign == "SMBANN":
-		open_disco_levels()
+		open_ways()
 		return
 	if Global.portal_game:
 		# The chambers are solved together, not against each other.
@@ -504,8 +549,6 @@ func setup_account() -> void:
 	entry.text = "GameBanana"
 	account_button.add_sibling(entry)
 	%Extras.options.append(entry)
-	# Five entries only fit under the logo when they sit closer together.
-	%Extras.add_theme_constant_override("separation", -6)
 	%Extras.option_4_selected.connect(gamebanana_menu.open)
 	gamebanana_menu.set_anchors_preset(Control.PRESET_FULL_RECT)
 	$CanvasLayer.add_child(gamebanana_menu)
@@ -521,6 +564,7 @@ func setup_updates() -> void:
 	update_entry.name = "Updates"
 	%Extras.options.back().add_sibling(update_entry)
 	%Extras.options.append(update_entry)
+	fit_below_logo(%Extras)
 	%Extras.option_5_selected.connect(update_menu.open)
 	update_menu.set_anchors_preset(Control.PRESET_FULL_RECT)
 	$CanvasLayer.add_child(update_menu)
@@ -536,9 +580,7 @@ func setup_profiles() -> void:
 	profile_entry.name = "Profile"
 	%Options1.options.back().add_sibling(profile_entry)
 	%Options1.options.append(profile_entry)
-	# Four entries only fit under the logo when they sit closer together.
-	%Options1.add_theme_constant_override("separation", -4)
-	%Options1.get_node("Buffer").custom_minimum_size.y = 20
+	fit_below_logo(%Options1)
 	%Options1.option_4_selected.connect(profile_menu.open)
 	profile_menu.set_anchors_preset(Control.PRESET_FULL_RECT)
 	$CanvasLayer.add_child(profile_menu)
@@ -638,13 +680,6 @@ func campaign_selected() -> void:
 	if playing_local:
 		show_first_menu()
 		multiplayer_menu.open_modes()
-		return
-	if Global.current_campaign == Battle.CAMPAIGN:
-		open_battle()
-		return
-	# It only has levels to choose from.
-	if Global.current_campaign == "SMBANN":
-		open_disco_levels()
 		return
 	open_ways()
 

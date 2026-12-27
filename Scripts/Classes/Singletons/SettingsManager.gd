@@ -238,9 +238,11 @@ var defaults := {}
 
 signal saved
 
-static var SETTINGS_DIR: String = Global.config_path.path_join("settings.cfg")
+## Known once this is in the tree. The script itself can be read before there is a Global.
+static var SETTINGS_DIR := ""
 
 func _enter_tree() -> void:
+	SETTINGS_DIR = Global.config_path.path_join("settings.cfg")
 	ExtraControls.add_controls()
 	if OS.has_feature("mobile") or OS.has_feature("web"):
 		# Phones and browsers are wider than any fixed size, so fill the screen unless the player chose otherwise.
@@ -251,10 +253,12 @@ func _enter_tree() -> void:
 		first_events[action] = InputMap.action_get_events(action)
 	DirAccess.make_dir_absolute(Global.config_path.path_join("resource_packs"))
 	load_settings()
+	# Known before anything is shown, so that the menus are made with the right font. Changing it later measures all their text again.
+	Global.set_game(file.game.campaign)
 	use_controls()
 	await get_tree().physics_frame
 	apply_settings()
-	TranslationServer.set_locale(Settings.file.game.lang)
+	Global.use_language(Settings.file.game.lang)
 	get_last_exclusive_window().size_changed.connect(on_window_resized)
 
 func save_settings() -> void:
@@ -434,7 +438,7 @@ func reset() -> void:
 ## For when many options changed at once.
 func use_new_values() -> void:
 	apply_settings()
-	TranslationServer.set_locale(file.game.lang)
+	Global.use_language(file.game.lang)
 	get_node("/root/MousePlay").update_cursor()
 	get_node("/root/TouchControls").refresh()
 	use_controls()

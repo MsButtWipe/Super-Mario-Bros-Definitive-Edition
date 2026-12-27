@@ -177,7 +177,7 @@ func select() -> void:
 	active = false
 	Settings.file.game.campaign = Global.game_id()
 	SaveManager.apply_save(SaveManager.load_save(campaign[selected_index]))
-	if not Global.game_id() in ["SMBANN", "SMB35"] and Global.in_custom_campaign() == false:
+	if Global.game_id() != "SMB35" and Global.in_custom_campaign() == false:
 		SpeedrunHandler.load_best_times()
 	Settings.save_settings()
 	var changed: bool = old_campaign != Global.game_id()

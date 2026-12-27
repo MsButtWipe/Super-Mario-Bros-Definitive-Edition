@@ -32,7 +32,7 @@ func _ready() -> void:
 	var layer := CanvasLayer.new()
 	add_child(layer)
 	for language: String in Global.lang_codes:
-		TranslationServer.set_locale(language)
+		Global.use_language(language)
 		var too_big := []
 		for menu_name: String in MENUS:
 			var menu: Control = load("res://Scripts/UI/%s.gd" % menu_name).new()
@@ -76,7 +76,7 @@ func _ready() -> void:
 		check("%s fits %s" % [language, too_big], too_big.is_empty())
 	var button := AccountButton.new()
 	layer.add_child(button)
-	TranslationServer.set_locale("de")
+	Global.use_language("de")
 	await get_tree().process_frame
 	check("an entry of the main menu changes with the language", button.text == tr("MENU_ACCOUNT") and button.text != "ACCOUNT")
 	SaveManager.delete_folder("user://test_languages")

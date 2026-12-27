@@ -199,7 +199,7 @@ func menus() -> void:
 	Battle.menu.step_back()
 	Battle.menu.step_back()
 	await wait(0.2)
-	check("and goes back", not Battle.menu.visible and scene().get_node("%Options1").active)
+	check("and goes back to Play", not Battle.menu.visible and scene().get_node("%Options2").active)
 	scene().open_battle()
 	await wait(0.2)
 	Battle.menu.rows[0].action.call()

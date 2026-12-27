@@ -280,7 +280,14 @@ func erase_slot(slot: int) -> void:
 		Global.clear_saved_values()
 		reload_slot()
 
+## Without a place, or with one that isn't complete, this would be the folder of the game itself.
+static func can_delete_folder(path: String) -> bool:
+	return path.is_absolute_path() and not path.begins_with("res://") and path.simplify_path().get_base_dir() != path.simplify_path()
+
 func delete_folder(path: String) -> void:
+	if not can_delete_folder(path):
+		push_error("Not a folder to delete: '%s'" % path)
+		return
 	var directory := DirAccess.open(path)
 	if directory == null:
 		return
