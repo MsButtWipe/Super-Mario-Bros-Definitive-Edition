@@ -3,7 +3,7 @@ extends "res://Tests/custom_levels.gd"
 ## godot --headless --path . res://Tests/split_screen.tscn -- --online-here --part=8
 
 const FIRST_LEVEL := "res://Scenes/Levels/SMB1/World1/1-1.tscn"
-const DEVICES: Array[String] = ["keys", "keys2", "pad0", "pad1"]
+const DEVICES: Array[String] = ["keys", "keys2", "pad0", "pad1", "pad2", "pad3", "pad4", "pad5"]
 
 func split() -> CanvasLayer:
 	return LocalMultiplayer.split
@@ -125,6 +125,26 @@ func run(_part: String) -> void:
 	await wait(0.3)
 	check("and gives everyone a quarter when they are all over the place", split().groups.size() == 4 and not split().blend.visible and all_seen())
 
+	await start(8, 2)
+	check("eight players all start inside of the level", range(8).all(func(id): return who(id) != null and who(id).global_position.x > -256))
+	for id in 8:
+		put(id, 100.0 + id * 250)
+	await wait(0.3)
+	check("and get three rows", split().places.size() == 8 and split().places[7].position.is_equal_approx(Vector2(256.0 / 3, 160)) and all_seen())
+	check("with lines between them", split().lines.all(func(line): return line.visible))
+	get_tree().root.content_scale_size = Vector2i(426, 240)
+	await wait(0.2)
+	check("or two on a wide screen", split().places[7].position == Vector2(319.5, 120) and all_seen())
+	get_tree().root.content_scale_size = Vector2i(256, 240)
+	await start(5, 2)
+	await wait(0.2)
+	check("five players get two rows", split().places[4].position.y == 120 and all_seen())
+	await start(4, 1)
+	put(0, -200.0)
+	put(1, 600.0)
+	put(2, 1480.0)
+	put(3, 1500.0)
+	await wait(0.3)
 	Global.current_game_mode = Global.GameMode.CAMPAIGN
 	Modifiers.finished_games["SMB1"] = true
 	Modifiers.choose("flip", 1)

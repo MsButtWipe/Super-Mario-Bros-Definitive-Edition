@@ -179,13 +179,16 @@ var can_time_tick := true:
 		if value == false:
 			pass
 
-var player_power_states := "0000"
+## One for each player on this device. Saves from before there were eight only have four.
+var player_power_states := "00000000":
+	set(value):
+		player_power_states = value.rpad(8, "0")
 
 var connected_players := 1
 
 const CAMPAIGNS := ["SMB1", "SMBLL", "SMBS", "SMBANN", "SMB35"]
 
-var player_characters := [0, 1, 2, 3]:
+var player_characters := [0, 1, 2, 3, 0, 1, 2, 3]:
 	set(value):
 		player_characters = value
 		player_characters_changed.emit()

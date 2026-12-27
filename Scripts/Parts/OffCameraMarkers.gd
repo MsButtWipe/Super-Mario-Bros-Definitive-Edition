@@ -41,6 +41,8 @@ const SLANTED := [
 	"..XsssssssX",
 	"..XXXXXXXXX",
 ]
+## With more views than this, each is too small for more than the nearest player on each side.
+const ROOMY_VIEWS := 4
 ## The arrow nudges forward by a pixel, this often.
 const NUDGE_TIME := 0.3
 
@@ -88,8 +90,21 @@ func markers() -> Array[Dictionary]:
 			point_to(found, LocalMultiplayer.seen_at(player), whole, text, colour)
 			continue
 		for view in split.groups.size():
+			if split.groups.size() > ROOMY_VIEWS and not is_nearest(player, split, view):
+				continue
 			point_to(found, split.seen_in(view, player.global_position), split.places[view], text, colour)
 	return found
+
+## Whether nobody else outside of this view is closer to it on the same side.
+func is_nearest(player: Player, split: CanvasLayer, view: int) -> bool:
+	var middle: float = split.views[view].camera.global_position.x
+	var half: float = split.views[view].sub.size.x / 2.0
+	var away := player.global_position.x - middle
+	for other in LocalMultiplayer.living_players():
+		var theirs := other.global_position.x - middle
+		if other != player and absf(theirs) > half and signf(theirs) == signf(away) and (absf(theirs) < absf(away) or (theirs == away and other.player_id < player.player_id)):
+			return false
+	return true
 
 func point_to(found: Array[Dictionary], feet: Vector2, view: Rect2, text: String, colour: Color) -> void:
 	var place := feet - Vector2(0, 8)

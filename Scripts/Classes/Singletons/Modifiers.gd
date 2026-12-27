@@ -198,13 +198,13 @@ func _process(_delta: float) -> void:
 	look.set_shader_parameter("size", size)
 	var lights := PackedVector2Array()
 	for player in get_tree().get_nodes_in_group("Players"):
-		if player is CharacterBody2D and lights.size() < 4:
+		if player is CharacterBody2D and lights.size() < 8:
 			# By its path, because naming it here would load the players before what they need.
 			lights.append(get_node("/root/LocalMultiplayer").seen_at(player) - Vector2(0, 12))
 	if lights.is_empty():
 		return
 	look.set_shader_parameter("light_count", lights.size())
-	while lights.size() < 4:
+	while lights.size() < 8:
 		lights.append(lights[0])
 	look.set_shader_parameter("lights", lights)
 

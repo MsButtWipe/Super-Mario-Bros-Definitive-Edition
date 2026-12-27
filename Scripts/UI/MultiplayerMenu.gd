@@ -12,6 +12,7 @@ signal online_chosen
 const FONT := preload("res://Resources/ThemedResources/FontMain.tres")
 const PANEL := preload("res://Resources/UI/Panel.tres")
 const PlayerCountCard := preload("res://Scripts/UI/PlayerCountCard.gd")
+const PlayerCountRow := preload("res://Scripts/UI/PlayerCountRow.gd")
 const DIM_COLOUR := Color("9c9c9c")
 const MODES := {
 	"MENU_MULTIPLAYER_TURNS": LocalMultiplayer.Mode.TURNS,
@@ -26,7 +27,9 @@ const LOCAL := 1
 const ONLINE := 2
 
 ## The numbers of players to choose from.
-const COUNTS := [2, 3, 4]
+const COUNTS := [2, 3, 4, 5, 6, 7, 8]
+## Three groups fit next to each other.
+const ROW_WIDTH := 224.0
 
 ## What was chosen before is selected the next time.
 static var last_place := SOLO
@@ -48,6 +51,7 @@ var note: Label
 var list: VBoxContainer
 var rows: Array[Label] = []
 var cards: Array[PlayerCountCard] = []
+var card_row: PlayerCountRow = null
 
 func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_STOP
@@ -116,6 +120,7 @@ func show_counts() -> void:
 	joining = false
 	build(COUNTS.size() + 1)
 	selected_index = maxi(0, COUNTS.find(player_count))
+	card_row.choose(selected_index, true)
 	refresh()
 
 func show_modes() -> void:
@@ -139,6 +144,9 @@ func build(row_count: int) -> void:
 		child.queue_free()
 	rows.clear()
 	cards.clear()
+	card_row = null
+	# Eight players need the room.
+	list.add_theme_constant_override("separation", 5 if row_count < 8 else -4)
 	selected_index = player_count if joining else 0
 	if choosing_count:
 		build_cards()
@@ -152,17 +160,20 @@ func build(row_count: int) -> void:
 	refresh()
 
 func build_cards() -> void:
-	var line := HBoxContainer.new()
-	line.alignment = BoxContainer.ALIGNMENT_CENTER
-	line.add_theme_constant_override("separation", 8)
-	list.add_child(line)
+	card_row = PlayerCountRow.new(ROW_WIDTH)
+	list.add_child(card_row)
+	for direction in [-1, 1]:
+		var arrow := make_label(self)
+		remove_child(arrow)
+		card_row.add_arrow(arrow, "◄" if direction < 0 else "►", direction)
+	card_row.hovered.connect(hover_row)
+	card_row.stepped.connect(step_cards)
 	for i in COUNTS.size():
 		var label := make_label(self)
 		remove_child(label)
 		var card := PlayerCountCard.new(COUNTS[i], label)
-		card.mouse_entered.connect(hover_row.bind(i))
 		card.gui_input.connect(row_input.bind(i))
-		line.add_child(card)
+		card_row.add_card(card)
 		cards.append(card)
 		rows.append(label)
 
@@ -259,10 +270,14 @@ func move_between_cards(down: int) -> bool:
 	var sideways := int(Global.multibind_action_just_pressed("ui_right")) - int(Global.multibind_action_just_pressed("ui_left"))
 	var on_card := selected_index < COUNTS.size()
 	if sideways != 0:
-		select_row(wrapi(selected_index + sideways, 0, COUNTS.size()) if on_card else COUNTS.find(player_count))
+		step_cards(sideways)
 	elif down != 0:
 		select_row(COUNTS.size() if on_card else COUNTS.find(player_count))
 	return sideways != 0 or down != 0
+
+## After the most players come the fewest again.
+func step_cards(direction: int) -> void:
+	select_row(wrapi(selected_index + direction, 0, COUNTS.size()) if selected_index < COUNTS.size() else COUNTS.find(player_count))
 
 func go_back() -> void:
 	if choosing_place:
@@ -358,6 +373,7 @@ func select_row(index: int) -> void:
 	selected_index = index
 	if choosing_count and index < COUNTS.size():
 		player_count = COUNTS[index]
+		card_row.choose(index)
 	if Settings.file.audio.extra_sfx == 1:
 		AudioManager.play_global_sfx("menu_move")
 	refresh()

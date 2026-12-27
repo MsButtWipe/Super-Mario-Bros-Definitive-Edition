@@ -9,7 +9,7 @@ uniform int effect = 0;
 uniform int dark = 0;
 uniform vec2 size = vec2(256.0, 240.0);
 // The middle of each player's light, in pixels.
-uniform vec2 lights[4];
+uniform vec2 lights[8];
 uniform int light_count = 1;
 
 void fragment() {

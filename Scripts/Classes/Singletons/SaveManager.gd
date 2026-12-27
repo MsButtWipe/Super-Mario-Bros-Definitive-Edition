@@ -207,7 +207,7 @@ func write_save(campaign: String = Global.current_campaign, force := false) -> v
 			save_json["Coins"] = Global.coins
 			save_json["Score"] = Global.score
 			save_json["GameWin"] = Global.game_beaten
-			save_json["PowerStates"] = Global.player_power_states
+			save_json["PowerStates"] = Global.player_power_states.left(4) if Global.player_power_states.ends_with("0000") else Global.player_power_states
 			save_json["LevelsVisited"] = visited_levels
 			save_json["HighScore"] = Global.high_score
 			save_json["ExtraWorldWin"] = Global.extra_worlds_win

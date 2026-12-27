@@ -1,5 +1,5 @@
 extends Node
-## Two to four players on one device: taking turns like the original game, playing together, or racing.
+## Two to eight players on one device: taking turns like the original game, playing together, or racing.
 ## The title screen starts it, and going back to the title screen's main menus ends it.
 
 enum Mode { SINGLE, TURNS, COOP, VS }
@@ -7,11 +7,12 @@ enum Mode { SINGLE, TURNS, COOP, VS }
 const SPLIT_SCREEN := "res://Scripts/Parts/SplitScreen.gd"
 const MARKERS := "res://Scripts/Parts/OffCameraMarkers.gd"
 const PLAYER_SCENE := "res://Scenes/Prefabs/Entities/Player.tscn"
-const MAX_PLAYERS := 4
+const MAX_PLAYERS := 8
 const RESPAWN_TIME := 3.0
 const LEFT_BEHIND_TIME := 0.75
 const ACTIONS := ["jump", "run", "action", "move_left", "move_right", "move_up", "move_down", "spin_jump", "portal_blue", "portal_orange"]
-const COLOURS := [Color("5050FF"), Color("F73910"), Color("1A912E"), Color("FFB762")]
+const COLOURS := [Color("5050FF"), Color("F73910"), Color("1A912E"), Color("FFB762"),
+	Color("A83CE0"), Color("00A8A8"), Color("FF70B8"), Color("909090")]
 
 ## Two sets of keys that fit on one keyboard, for playing without controllers.
 const KEY_SETS := [
@@ -26,7 +27,7 @@ var devices: Array[String] = []
 var turn := 0
 ## Everyone's own progress while taking turns.
 var games: Array[Dictionary] = []
-var wins := [0, 0, 0, 0]
+var wins := no_wins()
 ## The level is over, so nobody can be lost or come back any more.
 var level_over := false
 var time_is_up := false
@@ -47,6 +48,12 @@ var markers: CanvasLayer = null
 func _ready() -> void:
 	markers = load(MARKERS).new()
 	add_child(markers)
+
+func no_wins() -> Array:
+	var none := []
+	none.resize(MAX_PLAYERS)
+	none.fill(0)
+	return none
 
 func player_count() -> int:
 	return 1 if mode == Mode.SINGLE else devices.size()
@@ -69,7 +76,7 @@ func start(new_mode: Mode, new_devices: Array[String]) -> void:
 	turn = 0
 	games.clear()
 	var same_players: bool = last_game.get("mode") == mode and last_game.devices == devices
-	wins = last_game.wins if same_players else [0, 0, 0, 0]
+	wins = last_game.wins if same_players else no_wins()
 	last_game = {}
 	Global.connected_players = devices.size() if together() else 1
 	# Races and turns are games of their own, so they leave the story's save alone.
@@ -171,7 +178,8 @@ func spawn_partners(level: Level) -> void:
 		var partner: Player = load(PLAYER_SCENE).instantiate()
 		partner.name = "Player%d" % (id + 1)
 		partner.player_id = id
-		partner.position = first.position - Vector2(10 * id, 0)
+		# Levels start near their left edge, so many players stand closer together.
+		partner.position = first.position - Vector2(minf(10.0, 30.0 / (player_count() - 1)) * id, 0)
 		first.get_parent().add_child(partner)
 	add_split(level)
 
@@ -223,7 +231,7 @@ func let_in(device: String) -> void:
 	if mode == Mode.SINGLE:
 		mode = Mode.COOP
 		devices.assign([first_device])
-		wins = [0, 0, 0, 0]
+		wins = no_wins()
 		last_game = {}
 		level_over = false
 		time_is_up = false
@@ -499,4 +507,4 @@ func take_turn(id: int) -> void:
 func restart_turns() -> void:
 	games.clear()
 	turn = 0
-	wins = [0, 0, 0, 0]
+	wins = no_wins()

@@ -135,7 +135,7 @@ func handle_input() -> void:
 		var characters: Array = Global.player_characters
 		for i in characters:
 			if int(i) > 3:
-				characters = [0, 0, 0, 0]
+				characters = [0, 0, 0, 0, 0, 0, 0, 0]
 		Settings.file.game.characters = characters
 		Settings.save_settings()
 		if player_id < LocalMultiplayer.player_count() - 1:

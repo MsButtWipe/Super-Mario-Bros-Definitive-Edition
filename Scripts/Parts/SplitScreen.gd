@@ -1,9 +1,9 @@
 extends CanvasLayer
 ## Gives the players on one device their own views of the level. LocalMultiplayer adds one to each level.
-## STATIC is always split: halves for two players, quarters for three or four.
+## STATIC is always split: halves for two players, quarters for three or four, and smaller parts for up to eight.
 ## DYNAMIC shares one picture while everyone is close. Two groups that move apart get a dividing line that turns with
 ## the direction between them, and the picture never jumps, because the views only drift apart as far as they have to.
-## Three or four players who are all in different places get quarters there too.
+## More players who are all in different places get parts of their own there too.
 ## The game itself keeps running with the one camera it always had, which these views cover.
 ## Without a class_name, because small updates can't add those.
 
@@ -30,7 +30,9 @@ const BOTTOM_EDGE := 32.0
 const EDGE := 7.0
 ## The drawing layers of each view's own background, and of the usual one. Drop shadows leave out the first twenty.
 const OWN_LAYER := 10
-const USUAL_LAYER := 14
+const USUAL_LAYER := 18
+## Below this many pixels across, a view is too narrow, so there are more rows instead.
+const NARROW := 160.0
 
 var level: Node
 ## The views are on the screen, so everyone can go where they want.
@@ -63,7 +65,7 @@ func _ready() -> void:
 	blend = make_rect(Color.WHITE)
 	blend.material = ShaderMaterial.new()
 	blend.material.shader = SHADER
-	for i in 2:
+	for i in 4:
 		lines.append(make_rect(Color.BLACK))
 	hide()
 
@@ -144,7 +146,7 @@ func make_view(id: int) -> Dictionary:
 	sub.snap_2d_transforms_to_pixel = true
 	sub.snap_2d_vertices_to_pixel = true
 	sub.canvas_item_default_texture_filter = Viewport.DEFAULT_CANVAS_ITEM_TEXTURE_FILTER_NEAREST
-	sub.canvas_cull_mask = (0xFFFFFFFF & ~(0b11111 << OWN_LAYER)) | 1 << OWN_LAYER + id
+	sub.canvas_cull_mask = (0xFFFFFFFF & ~(0b111111111 << OWN_LAYER)) | 1 << OWN_LAYER + id
 	sub.render_target_update_mode = SubViewport.UPDATE_DISABLED
 	var camera := Camera2D.new()
 	sub.add_child(camera)
@@ -179,7 +181,7 @@ func show_usual(all: bool) -> void:
 		if is_instance_valid(item):
 			item.visibility_layer = 1 if all else 1 << USUAL_LAYER
 	if is_inside_tree():
-		get_viewport().canvas_cull_mask = 0xFFFFFFFF & ~(0b1111 << OWN_LAYER)
+		get_viewport().canvas_cull_mask = 0xFFFFFFFF & ~(0b11111111 << OWN_LAYER)
 
 ## Smaller pictures would lose pixels if the whole game was drawn as small as usual.
 func render_finely(on: bool) -> void:
@@ -267,12 +269,17 @@ func update(delta: float) -> void:
 	for line in lines:
 		line.visible = not is_blended
 	if not is_blended:
-		var across := places[1].position.x > 0.0
-		lines[0].position = Vector2(size.x / 2 - LINE / 2, 0) if across else Vector2(0, size.y / 2 - LINE / 2)
-		lines[0].size = Vector2(LINE, size.y) if across else Vector2(size.x, LINE)
-		lines[1].visible = places.size() > 2
-		lines[1].position = Vector2(0, size.y / 2 - LINE / 2)
-		lines[1].size = Vector2(size.x, LINE)
+		var parts := (size / places[0].size).round()
+		for i in lines.size():
+			var column := i + 1
+			var row := i + 2 - int(parts.x)
+			lines[i].visible = column < parts.x or row < parts.y
+			if column < parts.x:
+				lines[i].position = Vector2(size.x / parts.x * column - LINE / 2, 0)
+				lines[i].size = Vector2(LINE, size.y)
+			else:
+				lines[i].position = Vector2(0, size.y / parts.y * row - LINE / 2)
+				lines[i].size = Vector2(size.x, LINE)
 
 func lay_out(size: Vector2) -> void:
 	places.clear()
@@ -285,9 +292,20 @@ func lay_out(size: Vector2) -> void:
 		for i in 2:
 			places.append(Rect2(0, size.y / 2 * i, size.x, size.y / 2))
 	else:
-		zoom = 0.5
+		var parts := parts_for(groups.size(), size)
+		zoom = 1.0 / parts.y
 		for i in groups.size():
-			places.append(Rect2(size / 2 * Vector2(i % 2, i / 2), size / 2))
+			places.append(Rect2(size / Vector2(parts) * Vector2(i % parts.x, i / parts.x), size / Vector2(parts)))
+
+## How many views fit next to and above each other.
+func parts_for(count: int, size: Vector2) -> Vector2i:
+	if count <= 4:
+		return Vector2i(2, 2)
+	for rows in [2, 3]:
+		var columns := ceili(count / float(rows))
+		if size.x / columns * rows >= NARROW:
+			return Vector2i(columns, rows)
+	return Vector2i(2, ceili(count / 2.0))
 
 func follow(id: int, delta: float) -> void:
 	var player := player_of(id)

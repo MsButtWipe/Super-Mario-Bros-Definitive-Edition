@@ -649,7 +649,7 @@ func _ready() -> void:
 		%CameraHandler.passive = true
 	show()
 	$Checkpoint/Label.text = str(player_id + 1)
-	$Checkpoint/Label.modulate = [Color("5050FF"), Color("F73910"), Color("1A912E"), Color("FFB762")][player_id]
+	$Checkpoint/Label.modulate = LocalMultiplayer.COLOURS[player_id]
 	$Checkpoint/Label.visible = Global.connected_players > 1
 	character = CHARACTERS[int(Global.player_characters[player_id])]
 	set_animation_fallbacks()

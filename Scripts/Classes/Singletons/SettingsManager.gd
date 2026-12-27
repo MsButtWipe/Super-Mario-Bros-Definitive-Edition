@@ -254,7 +254,7 @@ func apply_settings() -> void:
 	apply_deadzone()
 	if Settings.file.game.has("characters"):
 		var idx := 0
-		for i in Settings.file.game.characters:
+		for i in Settings.file.game.characters.slice(0, Global.player_characters.size()):
 			Global.player_characters[idx] = int(i)
 			idx += 1
 	if Global.CAMPAIGNS.has(Global.current_campaign) == false:

@@ -87,6 +87,8 @@ func show_players() -> void:
 	(%CustomLevel if Global.current_game_mode == Global.GameMode.CUSTOM_LEVEL else %World.get_parent()).add_child(label)
 	label.position = Vector2(-128, 28)
 	label.size = Vector2(256, 16)
+	if LocalMultiplayer.player_count() > 4:
+		label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	var names := []
 	for id in LocalMultiplayer.player_count():
 		names.append(LocalMultiplayer.player_name(id) + (" %d" % LocalMultiplayer.wins[id] if LocalMultiplayer.mode == LocalMultiplayer.Mode.VS else ""))
