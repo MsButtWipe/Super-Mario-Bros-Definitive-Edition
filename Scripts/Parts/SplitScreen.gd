@@ -182,6 +182,9 @@ func show_usual(all: bool) -> void:
 	for item in usual:
 		if is_instance_valid(item):
 			item.visibility_layer = 1 if all else 1 << USUAL_LAYER
+			# Nobody sees its picture of the level meanwhile, so it isn't drawn either.
+			if item.get_script() == SHADOWS:
+				item.get_node("SubViewportContainer/SubViewport").render_target_update_mode = SubViewport.UPDATE_ALWAYS if all else SubViewport.UPDATE_DISABLED
 	if is_inside_tree():
 		get_viewport().canvas_cull_mask = 0xFFFFFFFF & ~(0b11111111 << OWN_LAYER)
 

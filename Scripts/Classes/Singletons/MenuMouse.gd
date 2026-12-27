@@ -23,6 +23,7 @@ var dragged_slider: Control = null
 var touched_list: Node = null
 var touch_start := Vector2.ZERO
 var scroll_start := 0
+var kinds := {}
 var list_moved := false
 
 const TAP_DISTANCE := 6.0
@@ -45,14 +46,23 @@ func _ready() -> void:
 
 func node_added(node: Node) -> void:
 	var script: Script = node.get_script()
+	if script == null:
+		return
+	# A level can have thousands of nodes, but only a few different scripts.
+	if not kinds.has(script):
+		kinds[script] = kind_of(script)
+	var kind: String = kinds[script]
+	# The settings menu's input map helper has a script with the same name.
+	if kind != "" and (kind != "SettingsMenu" or node is Control):
+		menus[node] = kind
+
+## Which menu a script belongs to, or nothing.
+func kind_of(script: Script) -> String:
 	# Small scripts inside a scene go by that scene's name, which can be the same as a menu's.
-	if script != null and not "::" in script.resource_path:
-		var kind := script.resource_path.get_file().get_basename()
-		# The settings menu's input map helper has a script with the same name.
-		if kind == "SettingsMenu" and not node is Control:
-			return
-		if kind in LISTS or kind in CAROUSELS or kind in CLICK_THROUGH or kind in PANELS or kind in OTHERS:
-			menus[node] = kind
+	if "::" in script.resource_path:
+		return ""
+	var kind := script.resource_path.get_file().get_basename()
+	return kind if kind in LISTS or kind in CAROUSELS or kind in CLICK_THROUGH or kind in PANELS or kind in OTHERS else ""
 
 func _input(event: InputEvent) -> void:
 	# Touching the screen always works, whatever the mouse is set to.

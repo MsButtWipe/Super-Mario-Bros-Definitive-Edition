@@ -8,7 +8,7 @@ func _ready() -> void:
 	for path in OS.get_cmdline_user_args():
 		if not path.begins_with("res://"):
 			continue
-		for round in 2:
+		for round in int(OS.get_environment("ROUNDS") if OS.has_environment("ROUNDS") else "2"):
 			var start := Time.get_ticks_usec()
 			var packed: PackedScene = ResourceLoader.load(path)
 			var loaded := Time.get_ticks_usec()

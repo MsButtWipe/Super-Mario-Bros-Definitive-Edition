@@ -15,6 +15,9 @@ func run(part: String) -> void:
 		if arg.begins_with("--trace="): file = arg.trim_prefix("--trace=")
 	Engine.max_fps = 0
 	DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_DISABLED)
+	var root := get_tree().root.get_viewport_rid()
+	DisplayServer.window_set_flag(DisplayServer.WINDOW_FLAG_NO_FOCUS, true)
+	RenderingServer.viewport_set_measure_render_time(root, true)
 	seed(1)
 	var words := part.split(":")
 	match words[0]:
@@ -42,6 +45,7 @@ func run(part: String) -> void:
 			var count := int(words[3]) if words.size() > 3 else 1
 			if count > 1:
 				var held: Array[String] = ["keys", "keys2", "pad0", "pad1", "pad2", "pad3", "pad4", "pad5"]
+				Settings.file.gameplay.split_screen = int(words[4]) if words.size() > 4 else 0
 				LocalMultiplayer.start(LocalMultiplayer.Mode.COOP, held.slice(0, count))
 			await go(OnlinePlay.level_path(words[0], Global.world_num, Global.level_num))
 	await get_tree().process_frame
@@ -51,16 +55,37 @@ func run(part: String) -> void:
 	for i in 30:
 		await get_tree().physics_frame
 	seed(1)
+	Settings.file.video.vsync = 0
+	var subs := {}
+	for sub in get_tree().root.find_children("*", "SubViewport", true, false):
+		RenderingServer.viewport_set_measure_render_time(sub.get_viewport_rid(), true)
+		subs[sub] = [0.0, 0.0]
+	# The settings may have turned it on again.
+	Engine.max_fps = 0
+	DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_DISABLED)
 	var takes := []
+	var drawn := [0.0, 0.0, 0]
 	var last := Time.get_ticks_usec()
 	for i in frames:
 		steer(i)
 		await get_tree().process_frame
 		var now := Time.get_ticks_usec()
 		takes.append(now - last)
+		drawn[0] += RenderingServer.get_frame_setup_time_cpu() + RenderingServer.viewport_get_measured_render_time_cpu(root)
+		drawn[1] += RenderingServer.viewport_get_measured_render_time_gpu(root)
+		for sub in subs:
+			if is_instance_valid(sub):
+				subs[sub][0] += RenderingServer.viewport_get_measured_render_time_cpu(sub.get_viewport_rid())
+				subs[sub][1] += RenderingServer.viewport_get_measured_render_time_gpu(sub.get_viewport_rid())
+		drawn[2] = maxi(drawn[2], int(Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME)))
 		if i % 10 == 0:
 			remember(i)
 		last = Time.get_ticks_usec()
+	for arg in OS.get_cmdline_user_args():
+		if arg.begins_with("--shot="):
+			await RenderingServer.frame_post_draw
+			get_tree().root.get_texture().get_image().save_png(arg.trim_prefix("--shot="))
+			print("SHOT ", arg)
 	for action in FAST + ["jump_0"]:
 		Input.action_release(action)
 	var order := takes.duplicate()
@@ -69,6 +94,11 @@ func run(part: String) -> void:
 	for take in takes:
 		sum += take
 	print("SPEED %-14s average %.2f ms, usual %.2f, slow ones %.2f, slowest %.2f | nodes %d, in %s" % [part, sum / 1000.0 / frames, order[frames / 2] / 1000.0, order[frames * 99 / 100] / 1000.0, order[-1] / 1000.0, get_tree().get_node_count(), scene().scene_file_path.get_file() if scene() else "?"])
+	if DisplayServer.get_name() != "headless":
+		print("PICTURE %-14s processor %.2f ms, graphics card %.2f ms, at most %d draw calls" % [part, drawn[0] / frames, drawn[1] / frames, drawn[2]])
+		for sub in subs:
+			if is_instance_valid(sub) and subs[sub][0] + subs[sub][1] > 0.02 * frames:
+				print("PART %s %s processor %.2f ms, graphics card %.2f ms" % [str(sub.get_path()).right(70), sub.size, subs[sub][0] / frames, subs[sub][1] / frames])
 	if file != "":
 		var out := FileAccess.open(file, FileAccess.WRITE)
 		out.store_string("\n".join(trace))
