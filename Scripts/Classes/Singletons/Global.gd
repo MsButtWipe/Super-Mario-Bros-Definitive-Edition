@@ -37,7 +37,7 @@ const VERSION_CHECK_URL := "https://cdn.jsdelivr.net/gh/JHDev2006/Super-Mario-Br
 const SNAPSHOT_CHECK_URL := "https://cdn.jsdelivr.net/gh/JHDev2006/Super-Mario-Bros.-Remastered-Public@refs/heads/1.1/snapshot_version.txt"
 ## Version of Definitive Edition itself. version.txt stays on the Remastered version it is based on,
 ## because saved levels record it.
-const EDITION_VERSION := "1.2.2"
+const EDITION_VERSION := "1.2.3"
 
 ## The file a personal build can carry, so the player is not asked for a ROM. Never commit it.
 const BUNDLED_ROM_PATH := "res://BundledRom/baserom.nes"
@@ -66,7 +66,7 @@ var ROM_POINTER_PATH = shared_path.path_join("rom_pointer.smb")
 var ROM_PATH = shared_path.path_join("baserom.nes")
 var ROM_ASSETS_PATH = shared_path.path_join("resource_packs/BaseAssets")
 const ROM_PACK_NAME := "BaseAssets"
-const ROM_ASSETS_VERSION := 11
+const ROM_ASSETS_VERSION := 12
 
 var server_version := -1
 var current_version := -1
