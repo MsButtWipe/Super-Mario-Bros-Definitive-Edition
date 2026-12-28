@@ -642,9 +642,11 @@ var swim_stroke := false
 var simulated_velocity := Vector2.ZERO
 
 const MoreMoves := preload("res://Scripts/Parts/MoreMoves.gd")
-## In the middle of an Air Twirl from the ground.
+## In the middle of a Spin Jump, with the time until its next fireball and where that goes.
 var spinning := false
-## What is left of one in the air. Below 0, it is the pause until the next one.
+var spin_fire := 0.0
+var spin_side := 1
+## What is left of an Air Twirl. Below 0, it is the pause until the next one.
 var twirl_time := 0.0
 ## Since kicking off a wall: how long the player can't steer, and whether the picture still shows it.
 var kick_time := 0.0
@@ -1704,7 +1706,8 @@ func jump() -> void:
 	if spring_bouncing:
 		return
 	spinning = false
-	twirl_time = 0.0
+	# Ready for a twirl at once.
+	twirl_time = -MoreMoves.TWIRL_PAUSE
 	wall_kicked = false
 	velocity.y = calculate_jump_height(calculate_speed_param("JUMP_SPEED")) * gravity_vector.y
 	velocity_x_jump_stored = velocity.x

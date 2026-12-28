@@ -51,6 +51,9 @@ func skip_cutscenes_changed(new_value := 0) -> void:
 func spin_jump_changed(new_value := 0) -> void:
 	Settings.file.gameplay.spin_jump = new_value
 
+func air_twirl_changed(new_value := 0) -> void:
+	Settings.file.gameplay.air_twirl = new_value
+
 func ground_pound_changed(new_value := 0) -> void:
 	Settings.file.gameplay.ground_pound = new_value
 
@@ -90,6 +93,7 @@ func set_value(value_name := "", value := 0) -> void:
 		"join_in_level": join_in_level_changed,
 		"skip_cutscenes": skip_cutscenes_changed,
 		"spin_jump": spin_jump_changed,
+		"air_twirl": air_twirl_changed,
 		"ground_pound": ground_pound_changed,
 		"wall_jump": wall_jump_changed,
 		"dive": dive_changed,

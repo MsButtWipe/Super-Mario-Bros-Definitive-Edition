@@ -1355,7 +1355,7 @@
 	"DOWNLOADING...": "Lade herunter...",
 	"Press Any...": "Drücke etwas...",
 	"TOUCH_RUN_BUTTON": "Taste Rennen/Gehen",
-	"ACTION_SPIN_JUMP": "Luftwirbel",
+	"ACTION_SPIN_JUMP": "Drehsprung",
 	"ACTION_PORTAL_BLUE": "Portal 1",
 	"ACTION_PORTAL_ORANGE": "Portal 2",
 	"DIFFI_JOIN": "Im Level einsteigen",
@@ -1364,9 +1364,9 @@
 	"DIFFI_SKIP": "Szenen überspringen",
 	"DESC_SKIP_0": "Zeigt die Röhren-Szenen sowie Toad und die Prinzessin nach Bowser",
 	"DESC_SKIP_1": "Weiter zum nächsten Level. Nicht bei Marathon und Buu-Rennen",
-	"DIFFI_SPIN": "Luftwirbel",
+	"DIFFI_SPIN": "Drehsprung",
 	"DESC_SPIN_0": "Nur der normale Sprung",
-	"DESC_SPIN_1": "Bremst den Fall, prallt von Stacheln ab und zerbricht groß Ziegel darunter",
+	"DESC_SPIN_1": "Ein niedrigerer Sprung, der Gegner zermalmt und von Stacheln abprallt",
 	"DIFFI_POUND": "Stampfattacke",
 	"DESC_POUND_0": "Unten bewirkt in der Luft nichts",
 	"DESC_POUND_1": "In der Luft Unten drücken, um herabzustürzen. Oben bricht ab",
@@ -1494,5 +1494,9 @@
 	"DESC_COYOTE_1": "Kurz nach der Kante klappt der Sprung noch",
 	"ACTION_DIVE": "Hechtsprung",
 	"TOUCH_POUND_BUTTON": "Taste Stampfattacke",
-	"DESC_POUND_2": "Eigene Taste: in der Luft herabstürzen. Oben bricht ab"
+	"DESC_POUND_2": "Eigene Taste: in der Luft herabstürzen. Oben bricht ab",
+	"DIFFI_TWIRL": "Luftwirbel",
+	"DESC_TWIRL_0": "Kein Wirbel in der Luft",
+	"DESC_TWIRL_1": "Springen in der Luft noch einmal drücken bremst kurz den Fall",
+	"DESC_TWIRL_2": "Die Drehsprung-Taste in der Luft bremst kurz den Fall"
 }

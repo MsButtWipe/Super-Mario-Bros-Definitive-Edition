@@ -1355,7 +1355,7 @@
 	"DOWNLOADING...": "Dina-download...",
 	"Press Any...": "Pumindot...",
 	"TOUCH_RUN_BUTTON": "Pindutan ng takbo",
-	"ACTION_SPIN_JUMP": "Ikot sa ere",
+	"ACTION_SPIN_JUMP": "Ikot-talon",
 	"ACTION_PORTAL_BLUE": "Portal 1",
 	"ACTION_PORTAL_ORANGE": "Portal 2",
 	"DIFFI_JOIN": "Sumali sa level",
@@ -1364,9 +1364,9 @@
 	"DIFFI_SKIP": "Laktawan ang eksena",
 	"DESC_SKIP_0": "Ipinapakita ang mga tubo, si Toad at ang Prinsesa pagkatapos ni Bowser",
 	"DESC_SKIP_1": "Diretso sa susunod na level. Hindi sa Marathon at Boo Race",
-	"DIFFI_SPIN": "Ikot sa ere",
+	"DIFFI_SPIN": "Ikot-talon",
 	"DESC_SPIN_0": "Karaniwang talon lang",
-	"DESC_SPIN_1": "Bumabagal ang hulog, tumatalbog sa tinik, bumabasag ng ladrilyo kapag malaki",
+	"DESC_SPIN_1": "Mas mababang talon na dumudurog ng kalaban at tumatalbog sa tinik",
 	"DIFFI_POUND": "Bagsak sa lupa",
 	"DESC_POUND_0": "Walang ginagawa ang Baba sa ere",
 	"DESC_POUND_1": "Pindutin ang Baba sa ere para bumagsak. Pinipigil ito ng Taas",
@@ -1494,5 +1494,9 @@
 	"DESC_COYOTE_1": "Puwede pang tumalon paglampas ng gilid",
 	"ACTION_DIVE": "Sisid",
 	"TOUCH_POUND_BUTTON": "Pindutan ng bagsak",
-	"DESC_POUND_2": "May sariling pindutan para bumagsak sa ere. Pinipigil ito ng Taas"
+	"DESC_POUND_2": "May sariling pindutan para bumagsak sa ere. Pinipigil ito ng Taas",
+	"DIFFI_TWIRL": "Ikot sa ere",
+	"DESC_TWIRL_0": "Walang ikot sa ere",
+	"DESC_TWIRL_1": "Pindutin muli ang Jump sa ere para bumagal sandali ang hulog",
+	"DESC_TWIRL_2": "Pindutin ang Ikot-talon sa ere para bumagal sandali ang hulog"
 }

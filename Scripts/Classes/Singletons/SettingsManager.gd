@@ -209,6 +209,7 @@ var file := {
 		"join_in_level": 0,
 		"skip_cutscenes": 0,
 		"spin_jump": 0,
+		"air_twirl": 0,
 		"ground_pound": 0,
 		"wall_jump": 0,
 		"dive": 0,
@@ -306,6 +307,9 @@ func load_settings() -> void:
 	for section: String in FREE_FOR_DIVE:
 		if not cfg_file.has_section_key(section, "dive"):
 			add_dive(section)
+	# The Air Twirl used to be a part of the Spin Jump.
+	if not cfg_file.has_section_key("gameplay", "air_twirl") and file.gameplay.spin_jump == 1:
+		file.gameplay.air_twirl = 1
 	fix_broken_settings()
 
 ## What the dive can start with in settings from before there was one, as the player may already use a button for something else.

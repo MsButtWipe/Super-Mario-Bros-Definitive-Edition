@@ -1355,7 +1355,7 @@
 	"DOWNLOADING...": "Descargando...",
 	"Press Any...": "Pulsa algo...",
 	"TOUCH_RUN_BUTTON": "Botón correr/andar",
-	"ACTION_SPIN_JUMP": "Giro aéreo",
+	"ACTION_SPIN_JUMP": "Salto giratorio",
 	"ACTION_PORTAL_BLUE": "Portal 1",
 	"ACTION_PORTAL_ORANGE": "Portal 2",
 	"DIFFI_JOIN": "Unirse en un nivel",
@@ -1364,9 +1364,9 @@
 	"DIFFI_SKIP": "Saltar escenas",
 	"DESC_SKIP_0": "Muestra las tuberías, y a Toad y la Princesa tras vencer a Bowser",
 	"DESC_SKIP_1": "Pasa directo al siguiente nivel. No en Maratón ni carrera Boo",
-	"DIFFI_SPIN": "Giro aéreo",
+	"DIFFI_SPIN": "Salto giratorio",
 	"DESC_SPIN_0": "Solo el salto normal",
-	"DESC_SPIN_1": "Frena la caída, rebota en púas y, si eres grande, rompe ladrillos",
+	"DESC_SPIN_1": "Un salto más bajo que aplasta enemigos y rebota en púas",
 	"DIFFI_POUND": "Golpe al suelo",
 	"DESC_POUND_0": "Abajo no hace nada en el aire",
 	"DESC_POUND_1": "Pulsa Abajo en el aire para caer con fuerza. Arriba lo cancela",
@@ -1494,5 +1494,9 @@
 	"DESC_COYOTE_1": "Aún puedes saltar justo después del borde",
 	"ACTION_DIVE": "Zambullida",
 	"TOUCH_POUND_BUTTON": "Botón golpe al suelo",
-	"DESC_POUND_2": "Con su propio botón caes con fuerza en el aire. Arriba lo cancela"
+	"DESC_POUND_2": "Con su propio botón caes con fuerza en el aire. Arriba lo cancela",
+	"DIFFI_TWIRL": "Giro aéreo",
+	"DESC_TWIRL_0": "Sin giro en el aire",
+	"DESC_TWIRL_1": "Pulsa Saltar otra vez en el aire para frenar un momento la caída",
+	"DESC_TWIRL_2": "Pulsa el botón de Salto giratorio en el aire para frenar un momento la caída"
 }

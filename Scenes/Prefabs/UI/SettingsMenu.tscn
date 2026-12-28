@@ -712,7 +712,7 @@ size_flags_vertical = 3
 theme_override_constants/separation = -4
 script = ExtResource("4_avtty")
 category_name = "SETTINGS_MOVESET"
-options = [NodePath("ScrollContainer/VBoxContainer/WallJump"), NodePath("ScrollContainer/VBoxContainer/GroundPound"), NodePath("ScrollContainer/VBoxContainer/SpinJump"), NodePath("ScrollContainer/VBoxContainer/Dive"), NodePath("ScrollContainer/VBoxContainer/PortalGun"), NodePath("ScrollContainer/VBoxContainer/JumpBuffer"), NodePath("ScrollContainer/VBoxContainer/CoyoteTime")]
+options = [NodePath("ScrollContainer/VBoxContainer/WallJump"), NodePath("ScrollContainer/VBoxContainer/GroundPound"), NodePath("ScrollContainer/VBoxContainer/SpinJump"), NodePath("ScrollContainer/VBoxContainer/AirTwirl"), NodePath("ScrollContainer/VBoxContainer/Dive"), NodePath("ScrollContainer/VBoxContainer/PortalGun"), NodePath("ScrollContainer/VBoxContainer/JumpBuffer"), NodePath("ScrollContainer/VBoxContainer/CoyoteTime")]
 description_node = NodePath("Description/AutoScrollContainer/MarginContainer/Desc")
 scroll_container = NodePath("ScrollContainer")
 
@@ -753,6 +753,14 @@ option_key = "spin_jump"
 title = "DIFFI_SPIN"
 value_descs = Array[String](["DESC_SPIN_0", "DESC_SPIN_1"])
 values = ["SETTING_OFF", "SETTING_ON"]
+settings_category = "gameplay"
+
+[node name="AirTwirl" parent="PanelContainer/MarginContainer/VBoxContainer/Moveset/ScrollContainer/VBoxContainer" unique_id=439411500 groups=["Options"] instance=ExtResource("3_dl6kk")]
+layout_mode = 2
+option_key = "air_twirl"
+title = "DIFFI_TWIRL"
+value_descs = Array[String](["DESC_TWIRL_0", "DESC_TWIRL_1", "DESC_TWIRL_2"])
+values = ["SETTING_OFF", "ACTION_JUMP", "ACTION_SPIN_JUMP"]
 settings_category = "gameplay"
 
 [node name="Dive" parent="PanelContainer/MarginContainer/VBoxContainer/Moveset/ScrollContainer/VBoxContainer" unique_id=439411471 groups=["Options"] instance=ExtResource("3_dl6kk")]
@@ -1407,6 +1415,7 @@ uppercase = true
 [connection signal="value_changed" from="PanelContainer/MarginContainer/VBoxContainer/Gameplay/ScrollContainer/VBoxContainer/JoinInLevel" to="PanelContainer/MarginContainer/VBoxContainer/Gameplay/DifficultySetter" method="join_in_level_changed"]
 [connection signal="value_changed" from="PanelContainer/MarginContainer/VBoxContainer/Gameplay/ScrollContainer/VBoxContainer/SkipCutscenes" to="PanelContainer/MarginContainer/VBoxContainer/Gameplay/DifficultySetter" method="skip_cutscenes_changed"]
 [connection signal="value_changed" from="PanelContainer/MarginContainer/VBoxContainer/Moveset/ScrollContainer/VBoxContainer/SpinJump" to="PanelContainer/MarginContainer/VBoxContainer/Moveset/DifficultySetter" method="spin_jump_changed"]
+[connection signal="value_changed" from="PanelContainer/MarginContainer/VBoxContainer/Moveset/ScrollContainer/VBoxContainer/AirTwirl" to="PanelContainer/MarginContainer/VBoxContainer/Moveset/DifficultySetter" method="air_twirl_changed"]
 [connection signal="value_changed" from="PanelContainer/MarginContainer/VBoxContainer/Moveset/ScrollContainer/VBoxContainer/GroundPound" to="PanelContainer/MarginContainer/VBoxContainer/Moveset/DifficultySetter" method="ground_pound_changed"]
 [connection signal="value_changed" from="PanelContainer/MarginContainer/VBoxContainer/Moveset/ScrollContainer/VBoxContainer/WallJump" to="PanelContainer/MarginContainer/VBoxContainer/Moveset/DifficultySetter" method="wall_jump_changed"]
 [connection signal="value_changed" from="PanelContainer/MarginContainer/VBoxContainer/Moveset/ScrollContainer/VBoxContainer/Dive" to="PanelContainer/MarginContainer/VBoxContainer/Moveset/DifficultySetter" method="dive_changed"]

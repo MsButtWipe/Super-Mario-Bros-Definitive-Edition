@@ -208,6 +208,8 @@ func in_air() -> void:
 		elif Modifiers.can_jump_in_air(player):
 			player.air_jumps += 1
 			player.jump()
+		elif MoreMoves.wants_twirl(player):
+			MoreMoves.twirl(player)
 		else:
 			jump_queued = true
 			jump_buffer = MoreMoves.jump_buffer(player)

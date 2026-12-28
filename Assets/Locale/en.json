@@ -1355,7 +1355,7 @@
 	"DOWNLOADING...": "DOWNLOADING...",
 	"Press Any...": "Press Any...",
 	"TOUCH_RUN_BUTTON": "Run/walk button",
-	"ACTION_SPIN_JUMP": "Air Twirl",
+	"ACTION_SPIN_JUMP": "Spin Jump",
 	"ACTION_PORTAL_BLUE": "Portal 1",
 	"ACTION_PORTAL_ORANGE": "Portal 2",
 	"DIFFI_JOIN": "Join in a level",
@@ -1364,9 +1364,9 @@
 	"DIFFI_SKIP": "Skip cutscenes",
 	"DESC_SKIP_0": "Shows the pipe entrances, and Toad and the Princess after Bowser",
 	"DESC_SKIP_1": "Goes right on to the next level. Not in Marathon and Boo Race",
-	"DIFFI_SPIN": "Air Twirl",
+	"DIFFI_SPIN": "Spin Jump",
 	"DESC_SPIN_0": "Only the normal jump",
-	"DESC_SPIN_1": "Slows a fall, bounces off spiky enemies and breaks bricks below when big",
+	"DESC_SPIN_1": "A lower jump that crushes enemies and bounces off spiky ones",
 	"DIFFI_POUND": "Ground pound",
 	"DESC_POUND_0": "Down does nothing in the air",
 	"DESC_POUND_1": "Press Down in the air to crash down. Up stops it",
@@ -1494,5 +1494,9 @@
 	"DESC_COYOTE_1": "A jump just after walking off an edge still counts",
 	"ACTION_DIVE": "Dive",
 	"TOUCH_POUND_BUTTON": "Ground pound button",
-	"DESC_POUND_2": "Its own button crashes down in the air. Up stops it"
+	"DESC_POUND_2": "Its own button crashes down in the air. Up stops it",
+	"DIFFI_TWIRL": "Air Twirl",
+	"DESC_TWIRL_0": "No twirl in the air",
+	"DESC_TWIRL_1": "Press Jump again in the air to slow the fall for a moment",
+	"DESC_TWIRL_2": "Press the Spin Jump button in the air to slow the fall for a moment"
 }

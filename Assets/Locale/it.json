@@ -1355,7 +1355,7 @@
 	"DOWNLOADING...": "Scarico...",
 	"Press Any...": "Premi...",
 	"TOUCH_RUN_BUTTON": "Tasto corsa/passo",
-	"ACTION_SPIN_JUMP": "Piroetta",
+	"ACTION_SPIN_JUMP": "Salto a vite",
 	"ACTION_PORTAL_BLUE": "Portale 1",
 	"ACTION_PORTAL_ORANGE": "Portale 2",
 	"DIFFI_JOIN": "Entra nel livello",
@@ -1364,9 +1364,9 @@
 	"DIFFI_SKIP": "Salta le scene",
 	"DESC_SKIP_0": "Mostra i tubi, Toad e la Principessa dopo Bowser",
 	"DESC_SKIP_1": "Passa subito al livello dopo. Non in Maratona e gara Boo",
-	"DIFFI_SPIN": "Piroetta",
+	"DIFFI_SPIN": "Salto a vite",
 	"DESC_SPIN_0": "Solo il salto normale",
-	"DESC_SPIN_1": "Rallenta la caduta, rimbalza sulle spine e, da grande, rompe i mattoni",
+	"DESC_SPIN_1": "Un salto più basso che schiaccia i nemici e rimbalza sulle spine",
 	"DIFFI_POUND": "Schianto a terra",
 	"DESC_POUND_0": "Giù non fa nulla in aria",
 	"DESC_POUND_1": "Premi Giù in aria per schiantarti. Su annulla",
@@ -1494,5 +1494,9 @@
 	"DESC_COYOTE_1": "Un salto appena oltre il bordo vale ancora",
 	"ACTION_DIVE": "Tuffo",
 	"TOUCH_POUND_BUTTON": "Tasto schianto",
-	"DESC_POUND_2": "Un tasto apposito ti schianta a terra in aria. Su annulla"
+	"DESC_POUND_2": "Un tasto apposito ti schianta a terra in aria. Su annulla",
+	"DIFFI_TWIRL": "Piroetta",
+	"DESC_TWIRL_0": "Nessuna piroetta in aria",
+	"DESC_TWIRL_1": "Premi di nuovo Salta in aria per rallentare un attimo la caduta",
+	"DESC_TWIRL_2": "Premi Salto a vite in aria per rallentare un attimo la caduta"
 }

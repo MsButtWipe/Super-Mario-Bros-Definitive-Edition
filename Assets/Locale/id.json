@@ -1355,7 +1355,7 @@
 	"DOWNLOADING...": "Mengunduh...",
 	"Press Any...": "Tekan apa saja...",
 	"TOUCH_RUN_BUTTON": "Tombol lari/jalan",
-	"ACTION_SPIN_JUMP": "Putaran udara",
+	"ACTION_SPIN_JUMP": "Lompat putar",
 	"ACTION_PORTAL_BLUE": "Portal 1",
 	"ACTION_PORTAL_ORANGE": "Portal 2",
 	"DIFFI_JOIN": "Gabung di level",
@@ -1364,9 +1364,9 @@
 	"DIFFI_SKIP": "Lewati adegan",
 	"DESC_SKIP_0": "Menampilkan adegan pipa, Toad, dan Putri setelah Bowser",
 	"DESC_SKIP_1": "Langsung ke level berikutnya. Tidak di Marathon dan Boo Race",
-	"DIFFI_SPIN": "Putaran udara",
+	"DIFFI_SPIN": "Lompat putar",
 	"DESC_SPIN_0": "Hanya lompat biasa",
-	"DESC_SPIN_1": "Memperlambat jatuh, memantul dari duri, memecah bata saat besar",
+	"DESC_SPIN_1": "Lompatan lebih rendah yang meremukkan musuh dan memantul dari duri",
 	"DIFFI_POUND": "Hentakan",
 	"DESC_POUND_0": "Bawah tidak berfungsi di udara",
 	"DESC_POUND_1": "Tekan Bawah di udara untuk menghantam. Atas membatalkan",
@@ -1494,5 +1494,9 @@
 	"DESC_COYOTE_1": "Lompat sesaat setelah lewat tepi masih berlaku",
 	"ACTION_DIVE": "Terjang",
 	"TOUCH_POUND_BUTTON": "Tombol hentakan",
-	"DESC_POUND_2": "Tombol sendiri untuk menghantam di udara. Atas membatalkan"
+	"DESC_POUND_2": "Tombol sendiri untuk menghantam di udara. Atas membatalkan",
+	"DIFFI_TWIRL": "Putaran udara",
+	"DESC_TWIRL_0": "Tanpa putaran di udara",
+	"DESC_TWIRL_1": "Tekan Lompat lagi di udara untuk memperlambat jatuh sejenak",
+	"DESC_TWIRL_2": "Tekan tombol Lompat putar di udara untuk memperlambat jatuh sejenak"
 }

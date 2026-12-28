@@ -282,10 +282,19 @@ func _ready() -> void:
 	check("until it's let go too", not Input.is_action_pressed("dive_0"))
 	check("the ground pound has its own button from the start", Settings.defaults.touch.pound_button == 1 and t.shown_controls().has("pound"))
 	await touch(t.centre_of("pound") + t.origin)
-	check("which only does that", Input.is_action_pressed("ground_pound_0") and not held("move_down") and not held("jump"))
+	check("which also crouches", Input.is_action_pressed("ground_pound_0") and held("move_down") and not held("jump"))
 	await touch(Vector2.ZERO, false)
-	check("until it's let go as well", not Input.is_action_pressed("ground_pound_0"))
+	check("until it's let go as well", not Input.is_action_pressed("ground_pound_0") and not held("move_down"))
 	var under: Vector2 = t.centre_of(t.DPAD) + t.origin + Vector2(0, 25)
+	Settings.file.gameplay.spin_jump = 0
+	Settings.file.gameplay.air_twirl = 1
+	await frames()
+	check("a twirl with Jump needs no button", not t.shown_controls().has("spin"))
+	Settings.file.gameplay.air_twirl = 2
+	await frames()
+	check("one with the Spin Jump button does", t.shown_controls().has("spin"))
+	Settings.file.gameplay.air_twirl = 0
+	Settings.file.gameplay.spin_jump = 1
 	await touch(under)
 	check("Down is only Down then", held("move_down") and t.is_only_down(0))
 	await touch(under, false)

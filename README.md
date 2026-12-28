@@ -19,7 +19,7 @@ A fan-made edition of [Super Mario Bros. Remastered](https://github.com/JHDev200
 - Modifiers in the pause menu once you finish a game: infinite lives, endless star, game speed, flipped levels and more
 - Another character at any time, and more or fewer players, from the pause menu
 - Full mouse control, next to keyboard, controller and touch, with settings for each
-- Moves from other games, if you want them: Air Twirl, Ground Pound, Wall Jump, Dive and a portal gun, with sprites for every character, and Jump Buffer and Coyote Time as helpers, all on their own Moveset page
+- Moves from other games, if you want them: Spin Jump, Air Twirl, Ground Pound, Wall Jump, Dive and a portal gun, with sprites for every character, and Jump Buffer and Coyote Time as helpers, all on their own Moveset page
 - Joining during a level, and skipping cutscenes
 - Updates inside the game
 - Versions for Windows, Linux, macOS, Android, iOS and browsers

@@ -1,5 +1,5 @@
 extends PlayerState
-## Down in the air: a short turn on the spot, then straight down. As in Super Mario World Definitive Edition.
+## Down in the air: a short stop, then straight down. As in Super Mario World Definitive Edition.
 
 const MoreMoves := preload("res://Scripts/Parts/MoreMoves.gd")
 const HANG_TIME := 0.25
@@ -46,7 +46,9 @@ func physics_update(delta: float) -> void:
 	if hanging > 0:
 		hanging -= delta
 		player.velocity = Vector2.ZERO
-		MoreMoves.show_spin(player)
+		player.sprite.speed_scale = 1
+		player.sprite.scale.x = player.direction * down
+		player.play_animation("GroundPound")
 		return
 	if Global.player_action_just_pressed("move_up", player.player_id):
 		state_machine.transition_to("Normal")

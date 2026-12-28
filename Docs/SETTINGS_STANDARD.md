@@ -102,15 +102,18 @@ Moves and helpers that the original game doesn't have. Every game shows the ones
 |---|---|---|---|
 | Wall Jump | Off, On | Off | `gameplay/wall_jump` 0-1 |
 | Ground Pound | Off, On | Off | `gameplay/ground_pound` 0-1 |
-| Air Twirl | Off, On | Off | `gameplay/spin_jump` 0-1 |
+| Spin Jump | Off, On | Off | `gameplay/spin_jump` 0-1 |
+| Air Twirl | Off, Jump, Spin Jump | Off | `gameplay/air_twirl` 0-2, which button it is on |
 | Dive | Off, On | Off | `gameplay/dive` 0-1 |
 | Portal gun | Off, On | Off | `gameplay/portal_gun` 0-1 |
 | Jump Buffer | Off, Normal, On | Normal | `gameplay/jump_buffer` 0-2 |
 | Coyote Time | Off, On | Off | `gameplay/coyote_time` 0-1 |
 
-- They are saved with the Gameplay settings, because some of them were there before this page. Air Twirl used to be called Spin jump and keeps its old name in the file and as the `spin_jump` action.
+- They are saved with the Gameplay settings, because some of them were there before this page. Spin Jump and Air Twirl used to be one move, saved as `spin_jump`. Whoever had it on gets both, with the twirl on Jump.
 - **Wall Jump**: holding towards a wall while falling slides down it slowly, and Jump kicks off. The edges of the screen are not walls.
-- **Air Twirl**: from the ground it is a jump that bounces off spiky enemies and breaks bricks below, and in the air it holds the player up for a moment.
+- **Spin Jump**: as in Super Mario World, but it breaks no blocks. It is a bit lower than a jump, bounces off spiky enemies, and turns the others and shells into smoke, with only a small bounce unless a jump button is held. With a Fire Flower it throws to both sides.
+- **Air Twirl**: Jump once more in the air holds the player up for a moment. Right above the ground, Jump still counts for the next jump. It can also be on the Spin Jump button instead.
+- **Ground Pound**: it shows one picture from the start to the landing.
 - **Dive**: a leap ahead that beats enemies a stomp would beat, and slides on along the ground. Once until the next landing. Jump ends the slide.
 - **Jump Buffer**: Normal is what the chosen physics style has. On remembers a jump for at least 10 steps (60 are a second) before landing, and Off for none.
 - **Coyote Time**: a jump still counts for 6 steps after walking off an edge.
@@ -119,10 +122,10 @@ Moves and helpers that the original game doesn't have. Every game shows the ones
 
 | Action | Keyboard | Controller | Mouse | Touch |
 |---|---|---|---|---|
-| Air Twirl | C | RB | wheel down, or the first side button | its own button |
+| Spin Jump | C | RB | wheel down, or the first side button | its own button |
 | Dive | D | LB | wheel up in the air, or the second side button | its own button |
 
-With the controls of the portal game, Air Twirl is C or the right trigger, and Dive is F or the left trigger.
+With the controls of the portal game, Spin Jump is C or the right trigger, and Dive is F or the left trigger.
 
 ## Keyboard and Controller
 
@@ -207,7 +210,7 @@ Only on phones and tablets, in place of Mouse.
 | Swap A and B | Off, On | Off | `touch/swap` 0-1 |
 | Run | Hold, Tap on or off, Always | Hold | `touch/run` 0-2 |
 | Run/walk button | Off, On | Off | `touch/run_button` 0-1 |
-| Ground pound button | Off, On | On | `touch/pound_button` 0-1. Only there while Ground Pound is on. With it, Down on the screen doesn't ground pound |
+| Ground pound button | Off, On | On | `touch/pound_button` 0-1. Only there while Ground Pound is on. It also crouches on the ground. With it, Down on the screen doesn't ground pound |
 | Jump by tapping | The button, Half the screen | The button | `touch/jump_area` 0-1 |
 | Slide A to B | Off, On | On | `touch/slide` 0-1 |
 | Diagonals | Off, Normal, Easy | Normal | `touch/diagonals` 0-2 |

@@ -134,12 +134,12 @@ func run() -> void:
 	options.ground_pound = 1
 	var jump := await height(p, "jump_0")
 	var spin := await height(p, "spin_jump_0")
-	check("an Air Twirl from the ground goes up, but lower: %d of %d" % [spin, jump], spin > jump * 0.6 and spin < jump * 0.97)
+	check("a Spin Jump goes up, but lower: %d of %d" % [spin, jump], spin > jump * 0.6 and spin < jump * 0.97)
 	check("landing ends it", not p.spinning)
 
 	# Enemies
 	var spot := start
-	for test in [["Goomba", true], ["Spiny", false], ["GreenKoopaTroopa", true]]:
+	for test in [["Goomba", true], ["Spiny", false], ["GreenKoopaTroopa", true], ["Goomba", true, "without holding"]]:
 		# The level remembers by the place who was beaten.
 		spot.x += 24
 		put(p, spot + Vector2(0, -100))
@@ -153,15 +153,51 @@ func run() -> void:
 		var note := func(): hurt[0] = true
 		p.dead.connect(note)
 		var bounced := false
+		var small := false
+		var smoke := false
+		for old in p.get_parent().get_children().filter(func(node): return node.scene_file_path.ends_with("SmokeParticle.tscn")):
+			old.free()
+		hold("spin_jump_0", test.size() == 2)
 		for i in 40:
 			await steps(1)
 			bounced = bounced or p.velocity.y < -100
+			small = small or (p.velocity.y < 0 and p.velocity.y > -40)
+			smoke = smoke or p.get_parent().get_children().any(func(node): return node.scene_file_path.ends_with("SmokeParticle.tscn"))
+		hold("spin_jump_0", false)
 		p.dead.disconnect(note)
-		check("spinning onto a %s bounces" % test[0], bounced and not hurt[0])
+		check("spinning onto a %s bounces%s" % [test[0], "" if test.size() == 2 else " only a little without holding"], not hurt[0] and (bounced if test.size() == 2 else small and not bounced))
+		check("in smoke or not: %s" % smoke, smoke == test[1])
 		check("and it is %s" % ("gone" if test[1] else "still there"), (not is_instance_valid(foe) or foe.is_queued_for_deletion()) == test[1])
 		if is_instance_valid(foe):
 			foe.queue_free()
 		await steps(2)
+
+	# A shell
+	spot.x += 24
+	var shell: Node = load("res://Scenes/Prefabs/Entities/Objects/GreenKoopaShell.tscn").instantiate()
+	shell.position = spot
+	p.get_parent().add_child(shell)
+	shell.process_mode = Node.PROCESS_MODE_ALWAYS
+	put(p, spot + Vector2(0, -60))
+	await steps(6)
+	p.spinning = true
+	await steps(40)
+	check("a shell is crushed too", not is_instance_valid(shell) and not p.is_dead)
+
+	# Fire
+	await grow(p, "Fire")
+	put(p, start)
+	await steps(5)
+	var sides := {}
+	hold("spin_jump_0", true)
+	for i in 30:
+		await steps(1)
+		for ball in p.get_parent().get_children().filter(func(node): return node is Projectile):
+			sides[signf(ball.velocity.x)] = true
+	hold("spin_jump_0", false)
+	await steps(40)
+	check("with fire, it throws to both sides: %s" % [sides.keys()], sides.has(1.0) and sides.has(-1.0) and p.projectile_amount <= 2)
+	await grow(p, "Small")
 
 	# Bricks
 	var found := bricks()
@@ -177,15 +213,22 @@ func run() -> void:
 	await steps(1)
 	p.spinning = true
 	await steps(40)
-	check("a big one's does", not is_instance_valid(brick))
+	check("nor does a big one's", is_instance_valid(brick) and not p.spinning)
 
 	# Ground pound
 	# Further on, as the edge of the screen never goes back.
 	brick = bricks()[-1]
 	put(p, brick.global_position + Vector2(0, -44))
 	await steps(2)
-	await tap("move_down_0")
+	hold("move_down_0", true)
+	var looks := {}
+	for i in 14:
+		await steps(1)
+		if p.state_machine.state.name == "GroundPound" and p.state_machine.state.hanging < 0.23:
+			looks[str(p.sprite.animation)] = true
+	hold("move_down_0", false)
 	check("Down in the air starts a ground pound", p.state_machine.state.name == "GroundPound")
+	check("with one picture from the start: %s" % [looks.keys()], looks.keys() == ["GroundPound"])
 	for i in 45:
 		await steps(1)
 	check("it goes through bricks to the ground: %s" % p.global_position, not is_instance_valid(brick) and absf(p.global_position.y - start.y) < 2)
@@ -282,7 +325,8 @@ func newer_moves(p: Player) -> void:
 	wall.queue_free()
 	await steps(2)
 
-	# In the air
+	# In the air, with the button of the Spin Jump
+	options.air_twirl = 2
 	put(p, start + Vector2(0, -150))
 	await steps(20)
 	var falling := p.velocity.y
@@ -295,7 +339,35 @@ func newer_moves(p: Player) -> void:
 	await tap("spin_jump_0")
 	check("and not again at once", p.velocity.y > falling)
 	await steps(50)
+	# With Jump, which is what turning it on gives.
+	options.air_twirl = 1
+	for test in [["spin_jump_0", -150, 20, false], ["jump_0", -150, 20, true], ["jump_0", -14, 8, false]]:
+		put(p, start + Vector2(0, test[1]))
+		await steps(test[2])
+		await tap(test[0])
+		check("%s at %d %s" % [test[0], test[1], "twirls" if test[3] else "doesn't twirl"], (p.twirl_time > 0) == test[3])
+		if test[1] == -14:
+			await steps(6)
+			check("but jumps after landing", p.velocity.y < 0)
+		await steps(60)
+	put(p, start)
+	await steps(5)
+	await tap("jump_0")
+	await tap("jump_0")
+	check("a second press on the way up twirls too", p.twirl_time > 0 and p.sprite.animation == "AirTwirl")
+	await steps(60)
 	options.spin_jump = 0
+	put(p, start + Vector2(0, -150))
+	await steps(20)
+	await tap("jump_0")
+	check("it needs no Spin Jump", p.twirl_time > 0)
+	await steps(60)
+	options.air_twirl = 0
+	put(p, start + Vector2(0, -150))
+	await steps(20)
+	await tap("jump_0")
+	check("off is off", p.twirl_time <= 0)
+	await steps(60)
 
 	# Dive
 	put(p, start)
@@ -457,6 +529,7 @@ func take_pictures() -> void:
 			only = int(arg.trim_prefix("who="))
 	for option in ["spin_jump", "ground_pound", "wall_jump", "dive"]:
 		Settings.file.gameplay[option] = 1
+	Settings.file.gameplay.air_twirl = 2
 	for who in 4:
 		if only >= 0 and who != only:
 			continue
@@ -503,7 +576,9 @@ func take_pictures() -> void:
 			put(p, start + Vector2(-20, -80))
 			await steps(4)
 			await tap("move_down_0")
-			await steps(22)
+			await steps(3)
+			await name_of.call("6pound0")
+			await steps(19)
 			await name_of.call("6pound")
 			await steps(40)
 			# Everything that can be seen of a twirl from the ground.

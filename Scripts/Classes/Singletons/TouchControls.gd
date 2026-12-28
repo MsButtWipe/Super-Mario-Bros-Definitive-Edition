@@ -330,7 +330,9 @@ func shown_buttons() -> Array:
 func has_extra(control: String) -> bool:
 	match control:
 		"run": return options.run_button == 1
-		"spin": return Settings.file.gameplay.spin_jump == 1 if editing or preview else MoreMoves.is_allowed("spin_jump")
+		"spin":
+			var used: bool = Settings.file.gameplay.spin_jump == 1 or Settings.file.gameplay.air_twirl == MoreMoves.TWIRL_WITH_SPIN
+			return used and (editing or preview or not MoreMoves.is_fair_game())
 		"dive": return Settings.file.gameplay.dive == 1 if editing or preview else MoreMoves.is_allowed("dive")
 		"pound": return options.pound_button == 1 and (Settings.file.gameplay.ground_pound == 1 if editing or preview else MoreMoves.is_allowed("ground_pound"))
 		"blue", "orange", AIM: return Global.portal_game or Settings.file.gameplay.portal_gun == 1 if editing or preview else MoreMoves.has_portals()
@@ -427,7 +429,9 @@ func press_control(finger: int, control: String, point: Vector2) -> void:
 		elif control == "dive":
 			send_extra("dive", true)
 		elif control == "pound":
+			# On the ground it crouches, like Down.
 			send_extra("ground_pound", true)
+			send_extra("move_down", true)
 		elif in_level():
 			shoot_portal(control)
 		return
@@ -521,6 +525,7 @@ func release_finger(finger: int) -> void:
 	elif control == "pound":
 		if not fingers.values().has("pound"):
 			send_extra("ground_pound", false)
+			send_extra("move_down", false)
 	elif control in BUTTONS:
 		send_button(control, false)
 

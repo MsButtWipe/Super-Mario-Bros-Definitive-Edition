@@ -1355,7 +1355,7 @@
 	"DOWNLOADING...": "Pobieranie...",
 	"Press Any...": "Naciśnij...",
 	"TOUCH_RUN_BUTTON": "Przycisk bieg/chód",
-	"ACTION_SPIN_JUMP": "Obrót w locie",
+	"ACTION_SPIN_JUMP": "Skok z obrotem",
 	"ACTION_PORTAL_BLUE": "Portal 1",
 	"ACTION_PORTAL_ORANGE": "Portal 2",
 	"DIFFI_JOIN": "Dołączanie w grze",
@@ -1364,9 +1364,9 @@
 	"DIFFI_SKIP": "Pomijaj scenki",
 	"DESC_SKIP_0": "Pokazuje wejścia do rur oraz Toada i Księżniczkę po Bowserze",
 	"DESC_SKIP_1": "Od razu następny poziom. Nie w Maratonie i wyścigu Boo",
-	"DIFFI_SPIN": "Obrót w locie",
+	"DIFFI_SPIN": "Skok z obrotem",
 	"DESC_SPIN_0": "Tylko zwykły skok",
-	"DESC_SPIN_1": "Spowalnia upadek, odbija od kolców, a duży gracz łamie cegły pod sobą",
+	"DESC_SPIN_1": "Niższy skok, który miażdży wrogów i odbija się od kolców",
 	"DIFFI_POUND": "Uderzenie w dół",
 	"DESC_POUND_0": "W dół nic nie robi w powietrzu",
 	"DESC_POUND_1": "Naciśnij w dół w powietrzu, aby runąć. W górę przerywa",
@@ -1494,5 +1494,9 @@
 	"DESC_COYOTE_1": "Skok tuż za krawędzią jeszcze się liczy",
 	"ACTION_DIVE": "Szczupak",
 	"TOUCH_POUND_BUTTON": "Przycisk uderzenia",
-	"DESC_POUND_2": "Osobny przycisk w powietrzu, aby runąć. W górę przerywa"
+	"DESC_POUND_2": "Osobny przycisk w powietrzu, aby runąć. W górę przerywa",
+	"DIFFI_TWIRL": "Obrót w locie",
+	"DESC_TWIRL_0": "Bez obrotu w powietrzu",
+	"DESC_TWIRL_1": "Naciśnij Skok jeszcze raz w powietrzu, by na chwilę zwolnić upadek",
+	"DESC_TWIRL_2": "Naciśnij Skok z obrotem w powietrzu, by na chwilę zwolnić upadek"
 }

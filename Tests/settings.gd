@@ -97,7 +97,7 @@ func older_settings() -> void:
 		file.load(Settings.SETTINGS_DIR)
 		for section: String in Settings.FREE_FOR_DIVE:
 			file.erase_section_key(section, "dive")
-		for key in ["wall_jump", "dive", "jump_buffer", "coyote_time"]:
+		for key in ["wall_jump", "dive", "jump_buffer", "coyote_time", "air_twirl"]:
 			file.erase_section_key("gameplay", key)
 		file.set_value("gameplay", "spin_jump", 1)
 		for control: String in test[0]:
@@ -110,7 +110,7 @@ func older_settings() -> void:
 		Settings.use_controls()
 		var now: Dictionary = Settings.file
 		check("older settings get a free button for the dive: %s %s" % [now.keyboard.dive, now.controller.dive], now.keyboard.dive == test[2] and now.controller.dive == test[3] and now.controller.spin_jump == test[4] and now.keyboard.spin_jump == test[0].spin_jump)
-		check("and keep their moves", now.gameplay.spin_jump == 1 and now.gameplay.dive == 0 and now.gameplay.jump_buffer == 1)
+		check("and keep their moves", now.gameplay.spin_jump == 1 and now.gameplay.air_twirl == 1 and now.gameplay.dive == 0 and now.gameplay.jump_buffer == 1)
 	Settings.reset()
 
 ## Every row of the Moveset page changes its setting.
@@ -121,14 +121,14 @@ func moveset_page() -> void:
 	var place: int = menu.containers.find(page)
 	check("the Moveset page is between Gameplay and Difficulty", place > 0 and menu.containers[place - 1].name == "Gameplay" and menu.containers[place + 1].name == "Difficulty" and menu.tab_icons[place] == menu.MOVESET_ICON and menu.tab_icons.size() == menu.containers.size())
 	var works: Array = []
-	for key in ["wall_jump", "ground_pound", "spin_jump", "dive", "portal_gun", "jump_buffer", "coyote_time"]:
+	for key in ["wall_jump", "ground_pound", "spin_jump", "air_twirl", "dive", "portal_gun", "jump_buffer", "coyote_time"]:
 		var row: Control = page.options.filter(func(option): return option.option_key == key)[0]
 		var before: int = Settings.file.gameplay[key]
 		row.value_changed.emit(row.values.size() - 1)
 		if Settings.file.gameplay[key] == row.values.size() - 1 and before != Settings.file.gameplay[key] and row.value_descs.size() == row.values.size():
 			works.append(key)
 		row.value_changed.emit(before)
-	check("all its rows work: %s" % [works], works.size() == 7 and page.options.size() == 7)
+	check("all its rows work: %s" % [works], works.size() == 8 and page.options.size() == 8)
 	check("Gameplay has none of them", not menu.find_child("Gameplay", true, false).options.any(func(option): return option.option_key in works))
 	menu.queue_free()
 

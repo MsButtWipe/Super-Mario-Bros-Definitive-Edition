@@ -1355,7 +1355,7 @@
 	"DOWNLOADING...": "Baixando...",
 	"Press Any...": "Aperte algo...",
 	"TOUCH_RUN_BUTTON": "Botão correr/andar",
-	"ACTION_SPIN_JUMP": "Giro aéreo",
+	"ACTION_SPIN_JUMP": "Pulo giratório",
 	"ACTION_PORTAL_BLUE": "Portal 1",
 	"ACTION_PORTAL_ORANGE": "Portal 2",
 	"DIFFI_JOIN": "Entrar na fase",
@@ -1364,9 +1364,9 @@
 	"DIFFI_SKIP": "Pular cenas",
 	"DESC_SKIP_0": "Mostra os canos, e Toad e a Princesa depois do Bowser",
 	"DESC_SKIP_1": "Vai direto para a próxima fase. Exceto Maratona e corrida Boo",
-	"DIFFI_SPIN": "Giro aéreo",
+	"DIFFI_SPIN": "Pulo giratório",
 	"DESC_SPIN_0": "Só o pulo normal",
-	"DESC_SPIN_1": "Freia a queda, quica em espinhos e, se grande, quebra tijolos",
+	"DESC_SPIN_1": "Um pulo mais baixo que esmaga inimigos e quica em espinhos",
 	"DIFFI_POUND": "Quicada no chão",
 	"DESC_POUND_0": "Baixo não faz nada no ar",
 	"DESC_POUND_1": "Aperte Baixo no ar para despencar. Cima cancela",
@@ -1494,5 +1494,9 @@
 	"DESC_COYOTE_1": "Um pulo logo após a beirada ainda vale",
 	"ACTION_DIVE": "Mergulho",
 	"TOUCH_POUND_BUTTON": "Botão quicada",
-	"DESC_POUND_2": "Botão próprio para despencar no ar. Cima cancela"
+	"DESC_POUND_2": "Botão próprio para despencar no ar. Cima cancela",
+	"DIFFI_TWIRL": "Giro aéreo",
+	"DESC_TWIRL_0": "Sem giro no ar",
+	"DESC_TWIRL_1": "Aperte Pular de novo no ar para frear a queda por um momento",
+	"DESC_TWIRL_2": "Aperte Pulo giratório no ar para frear a queda por um momento"
 }

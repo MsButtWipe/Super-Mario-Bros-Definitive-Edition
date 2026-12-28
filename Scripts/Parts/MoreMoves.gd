@@ -1,15 +1,22 @@
 extends RefCounted
 ## The moves from Super Mario World Definitive Edition that can be turned on in the Moveset settings.
 ## The ground pound, the dive and sliding down a wall are states of the player in States/Player, and ExtraControls has their buttons.
-## The Air Twirl was called spin jump before 1.2.1, and still is in the settings files.
+## The Spin Jump and the Air Twirl were one move before 1.2.5.
 
 const PORTAL_GUN := "res://Scripts/Parts/PortalGun.gd"
 ## Lower than a normal jump, as in Super Mario World.
 const SPIN_HEIGHT := 0.9
+## Crushing an enemy without holding a button hardly slows the fall, also as in Super Mario World.
+const CRUSH_BOUNCE := 30.0
+## Between the fireballs of a spin.
+const SPIN_FIRE_TIME := 0.25
+const POOF := 2
 ## In the air, the twirl holds the player up for a moment.
 const TWIRL_TIME := 0.2
 const TWIRL_PAUSE := 0.3
 const TWIRL_FALL := 40.0
+## The choice in the settings where the twirl shares the button of the Spin Jump.
+const TWIRL_WITH_SPIN := 2
 ## Off a wall, and for how long the player can't steer back to it.
 const KICK_SPEED := 150.0
 const KICK_TIME := 0.15
@@ -18,7 +25,7 @@ const COYOTE_TIME := 6
 const JUMP_BUFFER := 10
 const SPIN_LOOKS := ["Idle", "FaceForward", "Idle", "FaceForward"]
 const SPIN_LOOK_TIME := 50
-## Spikes, teeth and stone that a twirl bounces off without getting hurt.
+## Spikes, teeth and stone that a Spin Jump bounces off without getting hurt.
 const SPIKY := ["Spiny", "SpikeTop", "PiranhaPlant", "FirePiranhaPlant", "StaticPiranhaPlant", "StaticFirePiranhaPlant", "Muncher", "Thwomp", "Pokey", "SideStepper"]
 
 # --- Who may do what ---
@@ -44,7 +51,9 @@ static func update(player: CharacterBody2D) -> void:
 		player.add_child(gun)
 	var step := player.get_physics_process_delta_time()
 	player.kick_time = maxf(player.kick_time - step, 0)
-	player.twirl_time = maxf(player.twirl_time - step, -TWIRL_PAUSE)
+	# On the way up there is nothing to hold up yet.
+	if player.twirl_time <= 0 or player.actual_velocity_y() >= 0:
+		player.twirl_time = maxf(player.twirl_time - step, -TWIRL_PAUSE)
 	if player.is_actually_on_floor() and player.state_machine.state.name == "Normal":
 		player.can_dive = true
 		player.wall_kicked = false
@@ -59,16 +68,17 @@ static func update(player: CharacterBody2D) -> void:
 	if player.is_dead or player.in_water or player.flight_meter > 0 or player.state_machine.state.name != "Normal":
 		player.spinning = false
 	elif player.is_actually_on_floor() and player.actual_velocity_y() >= 0:
-		if break_bricks(player):
-			player.velocity.y = -player.physics_params("BOUNCE_SPEED") * 0.75 * signf(player.gravity_vector.y)
-		else:
-			player.spinning = false
+		player.spinning = false
+	else:
+		throw_while_spinning(player, step)
 
-# --- Air Twirl ---
+# --- Spin Jump and Air Twirl ---
 
 static func wants_spin(player: CharacterBody2D) -> bool:
-	return is_allowed("spin_jump") and Global.player_action_just_pressed("spin_jump", player.player_id) and not player.spring_bouncing \
-		and not player.in_water and player.flight_meter <= 0
+	return is_allowed("spin_jump") and Global.player_action_just_pressed("spin_jump", player.player_id) and is_free(player)
+
+static func is_free(player: CharacterBody2D) -> bool:
+	return not player.spring_bouncing and not player.in_water and player.flight_meter <= 0
 
 static func spin_jump(player: CharacterBody2D) -> void:
 	player.jump()
@@ -78,15 +88,38 @@ static func spin_jump(player: CharacterBody2D) -> void:
 	player.crouching = false
 	player.velocity.y *= SPIN_HEIGHT
 	player.spinning = true
+	player.spin_fire = 0.0
+	player.spin_side = player.direction
 	AudioManager.kill_sfx(player.physics_params("JUMP_SFX", player.COSMETIC_PARAMETERS))
 	AudioManager.play_sfx("shell_spin", player.global_position)
+
+## Fire Mario throws to both sides in turn.
+static func throw_while_spinning(player: CharacterBody2D, step: float) -> void:
+	player.spin_fire -= step
+	if player.spin_fire > 0 or player.power_state.state_name != "Fire" or player.physics_params("PROJ_TYPE", player.POWER_PARAMETERS) == "" or not player.can_fire_projectile():
+		return
+	player.spin_fire = SPIN_FIRE_TIME
+	var facing: int = player.direction
+	player.direction = player.spin_side
+	player.throw_projectile()
+	player.direction = facing
+	player.spin_side = -player.spin_side
 
 ## Whether someone who crouches can stand up here.
 static func has_room(player: CharacterBody2D) -> bool:
 	return not player.crouching or not player.test_move(player.global_transform, Vector2.UP * 14 * player.gravity_vector.y)
 
+## Either Jump once more in the air, or the Spin Jump button.
 static func wants_twirl(player: CharacterBody2D) -> bool:
-	return player.actual_velocity_y() > 0 and not player.spinning and not player.crouching and player.twirl_time <= -TWIRL_PAUSE and wants_spin(player)
+	if not is_allowed("air_twirl") or player.spinning or player.crouching or player.twirl_time > -TWIRL_PAUSE or not is_free(player):
+		return false
+	if Settings.file.gameplay.air_twirl == TWIRL_WITH_SPIN:
+		return Global.player_action_just_pressed("spin_jump", player.player_id)
+	return Global.player_action_just_pressed("jump", player.player_id) and not lands_soon(player)
+
+## So close to the ground, Jump is meant for the next jump.
+static func lands_soon(player: CharacterBody2D) -> bool:
+	return player.actual_velocity_y() > 0 and player.test_move(player.global_transform, player.velocity * Vector2.DOWN * jump_buffer(player) / 60.0)
 
 static func twirl(player: CharacterBody2D) -> void:
 	player.twirl_time = TWIRL_TIME
@@ -179,7 +212,7 @@ static func dive_into(player: CharacterBody2D, detection: Node) -> bool:
 	detection.player_stomped_on.emit(player)
 	return true
 
-## An Air Twirl, ground pound or dive landed on something. Returns whether that is all that should happen.
+## A Spin Jump, ground pound or dive landed on something. Returns whether that is all that should happen.
 static func hit_enemy(player: CharacterBody2D, detection: Node) -> bool:
 	var pounding: bool = player.state_machine.state.name == "GroundPound"
 	var enemy := detection.owner
@@ -190,17 +223,24 @@ static func hit_enemy(player: CharacterBody2D, detection: Node) -> bool:
 		AudioManager.play_sfx("bump", player.global_position)
 		player.enemy_bounce_off(false)
 		return true
-	# Shells get kicked, and whoever takes more than one hit gets stomped as always.
-	var takes_more: bool = "can_kick" in enemy or "health" in enemy or enemy.get("hit_count") not in [null, 1]
+	# Shells get kicked, unless a Spin Jump crushes them, and whoever takes more than one hit gets stomped as always.
+	var takes_more: bool = ("can_kick" in enemy and not player.spinning) or "health" in enemy or enemy.get("hit_count") not in [null, 1]
 	var stomp: Array = detection.player_stomped_on.get_connections()
 	if takes_more or stomp.is_empty() or stomp.any(func(connection): return connection.callable.get_method() == "damage_player"):
 		return false
 	if not detection.invincible_player_hit.get_connections().any(func(connection): return connection.callable.get_method() == "die_from_object"):
 		return false
+	# Nothing is left of whoever gets crushed but smoke.
+	if player.spinning and enemy.get_node_or_null("GibSpawner") is GibSpawner:
+		enemy.get_node("GibSpawner").gib_type = POOF
 	detection.invincible_player_hit.emit(player)
 	AudioManager.play_sfx("enemy_stomp", player.global_position)
 	if pounding or diving:
 		player.add_stomp_combo(false)
-	else:
+	elif holds_jump(player):
 		player.enemy_bounce_off(true, false)
+	else:
+		player.add_stomp_combo(false)
+		player.jump_cancelled = true
+		player.velocity.y = -CRUSH_BOUNCE * signf(player.gravity_vector.y)
 	return true
