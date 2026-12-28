@@ -126,6 +126,7 @@ test("each game keeps its own save in one account", async () => {
   const account = await api("GET", "/account", null, token);
   assert.equal(account.username, "rose");
   assert.deepEqual(account.games.map((g) => g.game), ["jungle", "smb"]);
+  assert.equal((await api("GET", "/games/smw/save", null, token)).revision, 0);
   assert.equal((await api("GET", "/games/tetris/save", null, token)).status, 404);
   assert.equal((await api("GET", "/games/jungle/save")).error, "signed_out");
 });

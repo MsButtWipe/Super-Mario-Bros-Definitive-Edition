@@ -22,7 +22,7 @@ The player makes an account once, in any of the games, and logs in to it in the 
 
 ## Names of the games
 
-`smb` Super Mario Bros, `smb2` Super Mario Bros 2, `smb3` Super Mario Bros 3, `sml` Super Mario Land, `sml2` Super Mario Land 2, `jungle` Rayman Jungle Run, `fiesta` Rayman Fiesta Run, `rayman2` Rayman 2, `adventures` Rayman Adventures, `mini` Rayman Mini, `ctr` `ctre` `ctrtt` the three Cut the Rope games.
+`smb` Super Mario Bros, `smw` Super Mario World, `smb2` Super Mario Bros 2, `smb3` Super Mario Bros 3, `sml` Super Mario Land, `sml2` Super Mario Land 2, `jungle` Rayman Jungle Run, `fiesta` Rayman Fiesta Run, `rayman2` Rayman 2, `adventures` Rayman Adventures, `mini` Rayman Mini, `ctr` `ctre` `ctrtt` the three Cut the Rope games.
 
 Another game has to be added to `GAMES` in `Server/src/index.js` first.
 

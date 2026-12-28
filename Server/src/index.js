@@ -10,7 +10,7 @@ const KEY = /^[0-9a-f]{64}$/;
 const DRIVE_SCOPE = "https://www.googleapis.com/auth/drive.file"; // only files that the games made themselves
 const BOARD = /^[A-Za-z0-9_-]{1,32}$/;
 // A new game only has to be added here.
-const GAMES = new Set(["smb", "smb2", "smb3", "sml", "sml2", "jungle", "fiesta", "rayman2", "adventures", "mini", "ctr", "ctre", "ctrtt"]);
+const GAMES = new Set(["smb", "smw", "smb2", "smb3", "sml", "sml2", "jungle", "fiesta", "rayman2", "adventures", "mini", "ctr", "ctre", "ctrtt"]);
 
 class ApiError extends Error {
   constructor(status, code, extra = {}) {
