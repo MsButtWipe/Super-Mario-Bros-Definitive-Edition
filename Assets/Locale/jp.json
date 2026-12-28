@@ -1492,5 +1492,7 @@
 	"DIFFI_COYOTE": "コヨーテタイム",
 	"DESC_COYOTE_0": "がけを すぎると ジャンプできません",
 	"DESC_COYOTE_1": "がけを すぎた すぐ あとでも ジャンプできます",
-	"ACTION_DIVE": "ダイブ"
+	"ACTION_DIVE": "ダイブ",
+	"TOUCH_POUND_BUTTON": "ヒップドロップボタン",
+	"DESC_POUND_2": "くうちゅうで せんようボタンを おすと きゅうこうか。うえで とまります"
 }

@@ -1492,5 +1492,7 @@
 	"DIFFI_COYOTE": "Czas kojota",
 	"DESC_COYOTE_0": "Za krawędzią jest już za późno na skok",
 	"DESC_COYOTE_1": "Skok tuż za krawędzią jeszcze się liczy",
-	"ACTION_DIVE": "Szczupak"
+	"ACTION_DIVE": "Szczupak",
+	"TOUCH_POUND_BUTTON": "Przycisk uderzenia",
+	"DESC_POUND_2": "Osobny przycisk w powietrzu, aby runąć. W górę przerywa"
 }

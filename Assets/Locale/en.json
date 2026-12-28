@@ -1492,5 +1492,7 @@
 	"DIFFI_COYOTE": "Coyote Time",
 	"DESC_COYOTE_0": "Past an edge it is too late to jump",
 	"DESC_COYOTE_1": "A jump just after walking off an edge still counts",
-	"ACTION_DIVE": "Dive"
+	"ACTION_DIVE": "Dive",
+	"TOUCH_POUND_BUTTON": "Ground pound button",
+	"DESC_POUND_2": "Its own button crashes down in the air. Up stops it"
 }

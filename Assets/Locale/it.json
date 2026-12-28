@@ -1492,5 +1492,7 @@
 	"DIFFI_COYOTE": "Tempo del coyote",
 	"DESC_COYOTE_0": "Oltre il bordo è tardi per saltare",
 	"DESC_COYOTE_1": "Un salto appena oltre il bordo vale ancora",
-	"ACTION_DIVE": "Tuffo"
+	"ACTION_DIVE": "Tuffo",
+	"TOUCH_POUND_BUTTON": "Tasto schianto",
+	"DESC_POUND_2": "Un tasto apposito ti schianta a terra in aria. Su annulla"
 }

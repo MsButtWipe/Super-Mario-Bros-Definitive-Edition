@@ -1492,5 +1492,7 @@
 	"DIFFI_COYOTE": "Kojoten-Zeit",
 	"DESC_COYOTE_0": "Hinter der Kante ist es zu spät zum Springen",
 	"DESC_COYOTE_1": "Kurz nach der Kante klappt der Sprung noch",
-	"ACTION_DIVE": "Hechtsprung"
+	"ACTION_DIVE": "Hechtsprung",
+	"TOUCH_POUND_BUTTON": "Taste Stampfattacke",
+	"DESC_POUND_2": "Eigene Taste: in der Luft herabstürzen. Oben bricht ab"
 }

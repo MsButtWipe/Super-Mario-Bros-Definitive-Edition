@@ -160,6 +160,7 @@ var file := {
 		"swap": 0,
 		"run": 0,
 		"run_button": 0,
+		"pound_button": 1,
 		"slide": 1,
 		"jump_area": 0,
 		"side": 0,

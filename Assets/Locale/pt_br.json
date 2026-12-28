@@ -1492,5 +1492,7 @@
 	"DIFFI_COYOTE": "Tempo coiote",
 	"DESC_COYOTE_0": "Depois da beirada é tarde para pular",
 	"DESC_COYOTE_1": "Um pulo logo após a beirada ainda vale",
-	"ACTION_DIVE": "Mergulho"
+	"ACTION_DIVE": "Mergulho",
+	"TOUCH_POUND_BUTTON": "Botão quicada",
+	"DESC_POUND_2": "Botão próprio para despencar no ar. Cima cancela"
 }

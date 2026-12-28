@@ -1492,5 +1492,7 @@
 	"DIFFI_COYOTE": "Coyote time",
 	"DESC_COYOTE_0": "Lampas sa gilid, huli na para tumalon",
 	"DESC_COYOTE_1": "Puwede pang tumalon paglampas ng gilid",
-	"ACTION_DIVE": "Sisid"
+	"ACTION_DIVE": "Sisid",
+	"TOUCH_POUND_BUTTON": "Pindutan ng bagsak",
+	"DESC_POUND_2": "May sariling pindutan para bumagsak sa ere. Pinipigil ito ng Taas"
 }

@@ -18,6 +18,7 @@ const OPTIONS := {
 	"swap": ["TOUCH_SWAP", SWITCH],
 	"run": ["TOUCH_RUN", ["TOUCH_HOLD", "TOUCH_SWITCH", "MOUSE_ALWAYS"]],
 	"run_button": ["TOUCH_RUN_BUTTON", SWITCH],
+	"pound_button": ["TOUCH_POUND_BUTTON", SWITCH],
 	"jump_area": ["TOUCH_JUMP_AREA", ["TOUCH_ONLY_BUTTON", "TOUCH_HALF"]],
 	"slide": ["TOUCH_SLIDE", SWITCH],
 	"diagonals": ["TOUCH_DIAGONALS", ["SETTING_OFF", "TOUCH_NORMAL", "TOUCH_EASY"]],

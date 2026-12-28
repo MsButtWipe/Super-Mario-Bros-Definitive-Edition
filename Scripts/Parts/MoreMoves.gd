@@ -101,6 +101,11 @@ static func can_dive(player: CharacterBody2D) -> bool:
 static func wants_dive(player: CharacterBody2D) -> bool:
 	return can_dive(player) and Global.player_action_just_pressed("dive", player.player_id)
 
+## Down in the air, or the button on the screen, which leaves Down free there.
+static func wants_pound(player: CharacterBody2D) -> bool:
+	return is_allowed("ground_pound") and (Global.player_action_just_pressed("ground_pound", player.player_id)
+		or (Global.player_action_just_pressed("move_down", player.player_id) and not TouchControls.is_only_down(player.player_id)))
+
 static func wants_slide(player: CharacterBody2D) -> bool:
 	return is_allowed("wall_jump") and player.input_direction != 0 and player.actual_velocity_y() > 0 and player.kick_time <= 0 and not player.crouching \
 		and not player.spinning and player.twirl_time <= 0 and not player.spring_bouncing and wall_beside(player) == player.input_direction

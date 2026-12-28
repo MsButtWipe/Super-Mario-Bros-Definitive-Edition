@@ -374,6 +374,31 @@ func newer_moves(p: Player) -> void:
 	await steps(20)
 	options.dive = 0
 
+	# The ground pound from its own button on the screen, and Down on the D-pad beside it.
+	options.ground_pound = 1
+	for test in [["ground_pound_0", [], 1, true], ["move_down_0", [JOY_BUTTON_DPAD_DOWN], 1, false], ["move_down_0", [JOY_BUTTON_DPAD_DOWN], 0, true], ["move_down_0", [], 1, true]]:
+		TouchControls.held_directions.assign(test[1])
+		Settings.file.touch.pound_button = test[2]
+		put(p, start + Vector2(0, -80))
+		await steps(3)
+		await tap(test[0])
+		check("%s %s with the button %s" % [test[0], "pounds" if test[3] else "doesn't pound", "on" if test[2] else "off"], (state(p) == "GroundPound") == test[3])
+		TouchControls.held_directions.clear()
+		await steps(60)
+	# From the slide down a wall as well.
+	wall = build_wall(start + Vector2(28, -88))
+	options.wall_jump = 1
+	await slide(p, start + Vector2(12, -150), 30)
+	var sliding := state(p) == "WallSlide"
+	await tap("ground_pound_0")
+	check("the button pounds from a wall", sliding and state(p) == "GroundPound")
+	hold("move_right_0", false)
+	wall.queue_free()
+	await steps(60)
+	Settings.file.touch.pound_button = 1
+	options.ground_pound = 0
+	options.wall_jump = 0
+
 	# Coyote time
 	for on in 2:
 		options.coyote_time = on

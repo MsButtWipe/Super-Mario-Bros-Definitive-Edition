@@ -36,9 +36,10 @@ func physics_update(delta: float) -> void:
 	if MoreMoves.wants_dive(player):
 		state_machine.transition_to("Dive")
 		return
-	if Global.player_action_just_pressed("move_down", player.player_id):
+	var pounds: bool = MoreMoves.wants_pound(player)
+	if pounds or Global.player_action_just_pressed("move_down", player.player_id):
 		player.velocity.x = 0
-		state_machine.transition_to("GroundPound" if MoreMoves.is_allowed("ground_pound") else "Normal")
+		state_machine.transition_to("GroundPound" if pounds else "Normal")
 		return
 	if player.input_direction != side:
 		fall_off += LET_GO * delta

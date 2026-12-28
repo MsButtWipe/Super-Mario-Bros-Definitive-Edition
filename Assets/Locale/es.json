@@ -1492,5 +1492,7 @@
 	"DIFFI_COYOTE": "Tiempo coyote",
 	"DESC_COYOTE_0": "Pasado el borde ya no puedes saltar",
 	"DESC_COYOTE_1": "Aún puedes saltar justo después del borde",
-	"ACTION_DIVE": "Zambullida"
+	"ACTION_DIVE": "Zambullida",
+	"TOUCH_POUND_BUTTON": "Botón golpe al suelo",
+	"DESC_POUND_2": "Con su propio botón caes con fuerza en el aire. Arriba lo cancela"
 }

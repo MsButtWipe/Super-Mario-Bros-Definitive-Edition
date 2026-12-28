@@ -36,6 +36,8 @@ var tab_icons := [0, 1, 2, 3, GAMEPLAY_ICON, MOVESET_ICON, 5, 6, 7]
 ## Whether the mouse is on the tab's name.
 var pointed_at_header := false
 
+@onready var pound_option: Node = $PanelContainer/MarginContainer/VBoxContainer/Moveset/ScrollContainer/VBoxContainer/GroundPound
+
 func _ready() -> void:
 	var own_picture := AtlasTexture.new()
 	own_picture.atlas = ICONS
@@ -58,6 +60,8 @@ func add_section(section: Control, before: Control, icon: int) -> Control:
 	return section
 
 func _process(_delta: float) -> void:
+	if TouchControls.enabled:
+		pound_option.value_descs[1] = "DESC_POUND_2" if TouchControls.options.pound_button == 1 else "DESC_POUND_1"
 	category_select_active = current_container.selected_index == -1 and active
 	%Category.text = tr(current_container.category_name)
 	show_icon(tab_icons[category_index])

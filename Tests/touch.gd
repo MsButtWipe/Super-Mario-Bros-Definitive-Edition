@@ -266,9 +266,10 @@ func _ready() -> void:
 		await set_options({"run_button": 1, "button_size": size})
 		Settings.file.gameplay.spin_jump = 1
 		Settings.file.gameplay.dive = 1
+		Settings.file.gameplay.ground_pound = 1
 		Settings.file.gameplay.portal_gun = 1
 		var controls: Array = t.shown_controls().filter(func(control): return control != t.DPAD)
-		check("no button covers another at size %d: %s" % [size, controls.size()], controls.has("spin") and controls.has("dive") and ["aim", "blue", "orange"].all(func(one): return controls.has(one)) and controls.all(func(one): return controls.all(func(two):
+		check("no button covers another at size %d: %s" % [size, controls.size()], controls.has("spin") and controls.has("dive") and controls.has("pound") and ["aim", "blue", "orange"].all(func(one): return controls.has(one)) and controls.all(func(one): return controls.all(func(two):
 			return one == two or t.centre_of(one).distance_to(t.centre_of(two)) >= t.radius_of(one) + t.radius_of(two) - 0.5)))
 	await set_options()
 	await touch(t.centre_of("spin") + t.origin)
@@ -279,6 +280,23 @@ func _ready() -> void:
 	check("the dive button dives", Input.is_action_pressed("dive_0") and not held("jump"))
 	await touch(Vector2.ZERO, false)
 	check("until it's let go too", not Input.is_action_pressed("dive_0"))
+	check("the ground pound has its own button from the start", Settings.defaults.touch.pound_button == 1 and t.shown_controls().has("pound"))
+	await touch(t.centre_of("pound") + t.origin)
+	check("which only does that", Input.is_action_pressed("ground_pound_0") and not held("move_down") and not held("jump"))
+	await touch(Vector2.ZERO, false)
+	check("until it's let go as well", not Input.is_action_pressed("ground_pound_0"))
+	var under: Vector2 = t.centre_of(t.DPAD) + t.origin + Vector2(0, 25)
+	await touch(under)
+	check("Down is only Down then", held("move_down") and t.is_only_down(0))
+	await touch(under, false)
+	await set_options({"pound_button": 0})
+	await touch(under)
+	check("without the button, Down pounds", held("move_down") and not t.is_only_down(0) and not t.shown_controls().has("pound"))
+	await touch(under, false)
+	await set_options()
+	Settings.file.gameplay.ground_pound = 0
+	await frames()
+	check("no button without the move", not t.shown_controls().has("pound"))
 	Settings.file.gameplay.dive = 0
 	Settings.file.gameplay.spin_jump = 0
 	Settings.file.gameplay.portal_gun = 0

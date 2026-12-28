@@ -55,7 +55,7 @@ func physics_update(delta: float) -> void:
 		if absf(player.velocity.x) < STAND_UP_SPEED:
 			state_machine.transition_to("Normal")
 			return
-	elif Global.player_action_just_pressed("move_down", player.player_id) and MoreMoves.is_allowed("ground_pound") and stands_up():
+	elif MoreMoves.wants_pound(player) and stands_up():
 		state_machine.transition_to("GroundPound")
 		return
 	var speed := player.velocity.x

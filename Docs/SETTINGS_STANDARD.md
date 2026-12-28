@@ -207,6 +207,7 @@ Only on phones and tablets, in place of Mouse.
 | Swap A and B | Off, On | Off | `touch/swap` 0-1 |
 | Run | Hold, Tap on or off, Always | Hold | `touch/run` 0-2 |
 | Run/walk button | Off, On | Off | `touch/run_button` 0-1 |
+| Ground pound button | Off, On | On | `touch/pound_button` 0-1. Only there while Ground Pound is on. With it, Down on the screen doesn't ground pound |
 | Jump by tapping | The button, Half the screen | The button | `touch/jump_area` 0-1 |
 | Slide A to B | Off, On | On | `touch/slide` 0-1 |
 | Diagonals | Off, Normal, Easy | Normal | `touch/diagonals` 0-2 |

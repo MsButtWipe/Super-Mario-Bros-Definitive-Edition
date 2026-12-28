@@ -1492,5 +1492,7 @@
 	"DIFFI_COYOTE": "Waktu coyote",
 	"DESC_COYOTE_0": "Lewat tepi, sudah terlambat untuk melompat",
 	"DESC_COYOTE_1": "Lompat sesaat setelah lewat tepi masih berlaku",
-	"ACTION_DIVE": "Terjang"
+	"ACTION_DIVE": "Terjang",
+	"TOUCH_POUND_BUTTON": "Tombol hentakan",
+	"DESC_POUND_2": "Tombol sendiri untuk menghantam di udara. Atas membatalkan"
 }

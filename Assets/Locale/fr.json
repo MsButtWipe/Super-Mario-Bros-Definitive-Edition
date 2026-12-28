@@ -1492,5 +1492,7 @@
 	"DIFFI_COYOTE": "Temps du coyote",
 	"DESC_COYOTE_0": "Passé le bord, il est trop tard pour sauter",
 	"DESC_COYOTE_1": "Un saut juste après le bord compte encore",
-	"ACTION_DIVE": "Plongeon"
+	"ACTION_DIVE": "Plongeon",
+	"TOUCH_POUND_BUTTON": "Bouton charge au sol",
+	"DESC_POUND_2": "Son propre bouton t'écrase au sol en l'air. Haut annule"
 }

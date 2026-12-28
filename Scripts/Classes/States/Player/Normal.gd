@@ -215,7 +215,7 @@ func in_air() -> void:
 		MoreMoves.twirl(player)
 	elif MoreMoves.wants_slide(player):
 		state_machine.transition_to("WallSlide")
-	elif Global.player_action_just_pressed("move_down", player.player_id) and MoreMoves.is_allowed("ground_pound") \
+	elif MoreMoves.wants_pound(player) \
 			and not (player.in_water or player.flight_meter > 0 or player.crouching or player.spring_bouncing):
 		state_machine.transition_to("GroundPound")
 

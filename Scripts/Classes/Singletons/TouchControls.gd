@@ -13,7 +13,7 @@ const BUTTONS := {
 }
 ## Buttons that no controller has. Each is only there while its setting is on.
 const RUN_BUTTON := "run"
-const EXTRA_BUTTONS := {"run": 11.0, "spin": 14.0, "dive": 12.0, "blue": 12.0, "orange": 12.0}
+const EXTRA_BUTTONS := {"run": 11.0, "spin": 14.0, "dive": 12.0, "pound": 11.0, "blue": 12.0, "orange": 12.0}
 ## The second stick, which aims the portal gun.
 const AIM := "aim"
 const AIM_RADIUS := 24.0
@@ -82,6 +82,10 @@ var enabled := OS.has_feature("mobile") or (OS.has_feature("web") and DisplaySer
 
 func _ready() -> void:
 	layer = 120
+	# Only the button on the screen has this one. Keys and controllers use Down.
+	for id in LocalMultiplayer.MAX_PLAYERS:
+		if not InputMap.has_action("ground_pound_%d" % id):
+			InputMap.add_action("ground_pound_%d" % id)
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	pad.set_anchors_preset(Control.PRESET_FULL_RECT)
 	pad.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -262,6 +266,8 @@ func centre_of(control: String) -> Vector2:
 		"run": at = Vector2(area.x - 8 - 60 * size, area.y - 14 - 56 * size)
 		"spin": at = Vector2(area.x - 8 - 18 * size, area.y - 34 - 56 * size)
 		"dive": at = Vector2(area.x - 8 - 90 * size, area.y - 14 - 12 * size)
+		# Right under the jump button.
+		"pound": at = Vector2(area.x - 8 - 24 * size, area.y - 2 - 12 * size)
 		AIM: at = Vector2(area.x - 10 - 24 * size, area.y - 34 - 96 * size)
 		"blue": at = Vector2(area.x - 8 - 92 * size, area.y - 14 - 40 * size)
 		"orange": at = Vector2(area.x - 8 - 87 * size, area.y - 14 - 65 * size)
@@ -326,8 +332,13 @@ func has_extra(control: String) -> bool:
 		"run": return options.run_button == 1
 		"spin": return Settings.file.gameplay.spin_jump == 1 if editing or preview else MoreMoves.is_allowed("spin_jump")
 		"dive": return Settings.file.gameplay.dive == 1 if editing or preview else MoreMoves.is_allowed("dive")
+		"pound": return options.pound_button == 1 and (Settings.file.gameplay.ground_pound == 1 if editing or preview else MoreMoves.is_allowed("ground_pound"))
 		"blue", "orange", AIM: return Global.portal_game or Settings.file.gameplay.portal_gun == 1 if editing or preview else MoreMoves.has_portals()
 	return false
+
+## Whether Down comes from the D-pad on the screen while the ground pound has its own button there.
+func is_only_down(player_id: int) -> bool:
+	return held_directions.has(JOY_BUTTON_DPAD_DOWN) and player_id == LocalMultiplayer.active_player() and has_extra("pound")
 
 func radius_of(control: String) -> float:
 	if control in EXTRA_BUTTONS:
@@ -415,6 +426,8 @@ func press_control(finger: int, control: String, point: Vector2) -> void:
 			send_extra("spin_jump", true)
 		elif control == "dive":
 			send_extra("dive", true)
+		elif control == "pound":
+			send_extra("ground_pound", true)
 		elif in_level():
 			shoot_portal(control)
 		return
@@ -505,6 +518,9 @@ func release_finger(finger: int) -> void:
 	elif control == "dive":
 		if not fingers.values().has("dive"):
 			send_extra("dive", false)
+	elif control == "pound":
+		if not fingers.values().has("pound"):
+			send_extra("ground_pound", false)
 	elif control in BUTTONS:
 		send_button(control, false)
 
@@ -623,11 +639,12 @@ func draw_controls() -> void:
 		elif options.labels == 1:
 			draw_text(Rect2(at - Vector2.ONE * radius, Vector2.ONE * radius * 2), tr("TOUCH_JUMP" if control == "A" else "TOUCH_RUN_LABEL"), 8, mark)
 
-## Small pictures made of squares: two arrows for running, one that turns for spinning, one that goes down for diving, and a portal.
+## Small pictures made of squares: two arrows for running, one that turns for spinning, one that goes down for diving, one that hits the ground, and a portal.
 const EXTRA_PICTURES := {
 	"run": ["X...X...", ".X...X..", "..X...X.", "...X...X", "..X...X.", ".X...X..", "X...X..."],
 	"spin": ["..XXXX...", ".X....X..", "X......X.", "X.....XXX", "X......X.", "X........", ".X....X..", "..XXXX..."],
 	"dive": ["XX.......", "XXX......", ".XXX.....", "..XXX..X.", "...XXX.X.", "....XXXX.", ".....XXX.", "...XXXXX.", "........."],
+	"pound": ["...XXX...", "...XXX...", "...XXX...", ".XXXXXXX.", "..XXXXX..", "...XXX...", "....X....", ".........", "XXXXXXXXX"],
 	"blue": [".XX.", "X..X", "X..X", "X..X", "X..X", "X..X", "X..X", ".XX."],
 	"orange": [".XX.", "X..X", "X..X", "X..X", "X..X", "X..X", "X..X", ".XX."],
 }
