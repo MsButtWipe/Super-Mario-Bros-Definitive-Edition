@@ -2,7 +2,7 @@ extends Node
 ## Plays the first level with everything from the Moveset settings.
 ## Uses its own folder, so real saves and settings are never touched.
 
-var HOME := "user://test_moves" + part()
+var HOME := "user://test_moves" + part() + who()
 const MoreMoves := preload("res://Scripts/Parts/MoreMoves.gd")
 var failures := 0
 
@@ -12,6 +12,12 @@ static func part() -> String:
 		if arg.begins_with("--part="):
 			return arg.trim_prefix("--part=")
 	return "1"
+
+static func who() -> String:
+	for arg in OS.get_cmdline_user_args():
+		if arg.begins_with("who="):
+			return "_" + arg.trim_prefix("who=")
+	return ""
 
 func check(what: String, ok: bool) -> void:
 	print(("PASS " if ok else "FAIL ") + what)
@@ -414,15 +420,21 @@ func newer_moves(p: Player) -> void:
 	check("not in marathons", not MoreMoves.is_allowed("dive") and not MoreMoves.is_allowed("wall_jump") and not MoreMoves.is_allowed("coyote_time") and MoreMoves.jump_buffer(p) == p.physics_params("JUMP_BUFFER"))
 	Global.current_game_mode = Global.GameMode.CAMPAIGN
 
-## For looking at. It needs a window: --part=4 "out=<folder>"
+## For looking at. It needs a window: --part=4 "out=<folder>" and perhaps who=<0 to 3> for only one character
 func take_pictures() -> void:
 	var out := ""
 	for arg in OS.get_cmdline_user_args():
 		if arg.begins_with("out="):
 			out = arg.trim_prefix("out=")
+	var only := -1
+	for arg in OS.get_cmdline_user_args():
+		if arg.begins_with("who="):
+			only = int(arg.trim_prefix("who="))
 	for option in ["spin_jump", "ground_pound", "wall_jump", "dive"]:
 		Settings.file.gameplay[option] = 1
 	for who in 4:
+		if only >= 0 and who != only:
+			continue
 		Global.player_characters = [who, 1, 2, 3, 0, 1, 2, 3]
 		await enter_level()
 		var p := player()
@@ -469,6 +481,16 @@ func take_pictures() -> void:
 			await steps(22)
 			await name_of.call("6pound")
 			await steps(40)
+			# Everything that can be seen of a twirl from the ground.
+			put(p, start + Vector2(-20, 0))
+			p.direction = 1
+			await steps(4)
+			hold("spin_jump_0", true)
+			for i in 16:
+				await steps(2)
+				await name_of.call("7twirl%02d" % i)
+			hold("spin_jump_0", false)
+			await steps(50)
 	check("pictures taken", true)
 
 ## What the game shows for this character.
