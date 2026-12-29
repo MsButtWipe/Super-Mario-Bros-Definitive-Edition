@@ -1498,5 +1498,7 @@
 	"DIFFI_TWIRL": "Giro aéreo",
 	"DESC_TWIRL_0": "Sin giro en el aire",
 	"DESC_TWIRL_1": "Pulsa Saltar otra vez en el aire para frenar un momento la caída",
-	"DESC_TWIRL_2": "Pulsa el botón de Salto giratorio en el aire para frenar un momento la caída"
+	"DESC_TWIRL_2": "Pulsa el botón de Salto giratorio en el aire para frenar un momento la caída",
+	"IMPORT_LOOK_AGAIN": "Buscar otra vez",
+	"IMPORT_WEB_NOTE": "Abre el juego en el dispositivo que lo tiene, entra en esta cuenta y elige Extras, Cuenta, Otros dispositivos, Vincular Google Drive. Luego busca aquí otra vez."
 }

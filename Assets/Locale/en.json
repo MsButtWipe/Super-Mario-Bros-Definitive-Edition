@@ -1498,5 +1498,7 @@
 	"DIFFI_TWIRL": "Air Twirl",
 	"DESC_TWIRL_0": "No twirl in the air",
 	"DESC_TWIRL_1": "Press Jump again in the air to slow the fall for a moment",
-	"DESC_TWIRL_2": "Press the Spin Jump button in the air to slow the fall for a moment"
+	"DESC_TWIRL_2": "Press the Spin Jump button in the air to slow the fall for a moment",
+	"IMPORT_LOOK_AGAIN": "Look Again",
+	"IMPORT_WEB_NOTE": "Open the game on the device that has it, log in to this account and choose Extras, Account, Other Devices, Link Google Drive. Then look again here."
 }

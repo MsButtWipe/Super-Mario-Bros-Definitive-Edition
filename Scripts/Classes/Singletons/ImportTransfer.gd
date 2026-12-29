@@ -197,6 +197,8 @@ func ask_drive(pass_code: String, method: HTTPClient.Method, path: String, body 
 	# Large files take longer than the import, which is tiny.
 	http.timeout = 30 if maxi(limit, body.size()) <= MAX_SIZE * 2 else 600
 	http.use_threads = not OS.has_feature("web")
+	# A browser has already unpacked what Google sends. Unpacking it once more would fail.
+	http.accept_gzip = not OS.has_feature("web")
 	http.body_size_limit = limit
 	add_child(http)
 	var headers := PackedStringArray(["Authorization: Bearer " + pass_code])

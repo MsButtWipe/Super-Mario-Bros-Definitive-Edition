@@ -1498,5 +1498,7 @@
 	"DIFFI_TWIRL": "Vrille",
 	"DESC_TWIRL_0": "Pas de vrille en l'air",
 	"DESC_TWIRL_1": "Appuie encore sur Sauter en l'air pour ralentir un instant la chute",
-	"DESC_TWIRL_2": "Appuie sur Saut vrillé en l'air pour ralentir un instant la chute"
+	"DESC_TWIRL_2": "Appuie sur Saut vrillé en l'air pour ralentir un instant la chute",
+	"IMPORT_LOOK_AGAIN": "Chercher encore",
+	"IMPORT_WEB_NOTE": "Ouvre le jeu sur l'appareil qui l'a, connecte-toi à ce compte et choisis Extras, Compte, Autres appareils, Lier Google Drive. Puis cherche encore ici."
 }

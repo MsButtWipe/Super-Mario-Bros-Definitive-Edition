@@ -1498,5 +1498,7 @@
 	"DIFFI_TWIRL": "Putaran udara",
 	"DESC_TWIRL_0": "Tanpa putaran di udara",
 	"DESC_TWIRL_1": "Tekan Lompat lagi di udara untuk memperlambat jatuh sejenak",
-	"DESC_TWIRL_2": "Tekan tombol Lompat putar di udara untuk memperlambat jatuh sejenak"
+	"DESC_TWIRL_2": "Tekan tombol Lompat putar di udara untuk memperlambat jatuh sejenak",
+	"IMPORT_LOOK_AGAIN": "Cari lagi",
+	"IMPORT_WEB_NOTE": "Buka game di perangkat yang memilikinya, masuk ke akun ini dan pilih Extras, Akun, Perangkat lain, Hubungkan Google Drive. Lalu cari lagi di sini."
 }

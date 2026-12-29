@@ -1498,5 +1498,7 @@
 	"DIFFI_TWIRL": "Piroetta",
 	"DESC_TWIRL_0": "Nessuna piroetta in aria",
 	"DESC_TWIRL_1": "Premi di nuovo Salta in aria per rallentare un attimo la caduta",
-	"DESC_TWIRL_2": "Premi Salto a vite in aria per rallentare un attimo la caduta"
+	"DESC_TWIRL_2": "Premi Salto a vite in aria per rallentare un attimo la caduta",
+	"IMPORT_LOOK_AGAIN": "Cerca di nuovo",
+	"IMPORT_WEB_NOTE": "Apri il gioco sul dispositivo che ce l'ha, accedi a questo account e scegli Extra, Account, Altri dispositivi, Collega Google Drive. Poi cerca di nuovo qui."
 }

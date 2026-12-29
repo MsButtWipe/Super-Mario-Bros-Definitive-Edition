@@ -1498,5 +1498,7 @@
 	"DIFFI_TWIRL": "Luftwirbel",
 	"DESC_TWIRL_0": "Kein Wirbel in der Luft",
 	"DESC_TWIRL_1": "Springen in der Luft noch einmal drücken bremst kurz den Fall",
-	"DESC_TWIRL_2": "Die Drehsprung-Taste in der Luft bremst kurz den Fall"
+	"DESC_TWIRL_2": "Die Drehsprung-Taste in der Luft bremst kurz den Fall",
+	"IMPORT_LOOK_AGAIN": "Noch einmal suchen",
+	"IMPORT_WEB_NOTE": "Öffne das Spiel auf dem Gerät, das es hat, melde dich mit diesem Konto an und wähle Extras, Konto, Andere Geräte, Google Drive verbinden. Suche dann hier noch einmal."
 }

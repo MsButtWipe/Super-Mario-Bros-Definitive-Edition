@@ -1498,5 +1498,7 @@
 	"DIFFI_TWIRL": "Obrót w locie",
 	"DESC_TWIRL_0": "Bez obrotu w powietrzu",
 	"DESC_TWIRL_1": "Naciśnij Skok jeszcze raz w powietrzu, by na chwilę zwolnić upadek",
-	"DESC_TWIRL_2": "Naciśnij Skok z obrotem w powietrzu, by na chwilę zwolnić upadek"
+	"DESC_TWIRL_2": "Naciśnij Skok z obrotem w powietrzu, by na chwilę zwolnić upadek",
+	"IMPORT_LOOK_AGAIN": "Szukaj ponownie",
+	"IMPORT_WEB_NOTE": "Otwórz grę na urządzeniu, które ją ma, zaloguj się na to konto i wybierz Dodatki, Konto, Inne urządzenia, Połącz Google Drive. Potem poszukaj tu ponownie."
 }

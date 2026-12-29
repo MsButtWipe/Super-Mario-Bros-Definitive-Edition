@@ -79,6 +79,8 @@ func build_page() -> void:
 					add_row("IMPORT_FROM_DRIVE", get_from_drive)
 				if not OS.has_feature("web"):
 					add_row("IMPORT_FROM_WIFI", go_to.bind("find"))
+				elif not ImportTransfer.is_linked():
+					add_row("IMPORT_LOOK_AGAIN", look_up)
 				add_row("IMPORT_OWN_FILE", close)
 			else:
 				add_row("MENU_ACCOUNT_LOG_IN", choose_account)
@@ -120,7 +122,9 @@ func page_note() -> String:
 		"get":
 			if not AccountManager.is_signed_in():
 				return tr("IMPORT_LOG_IN_NOTE")
-			return tr("IMPORT_GET_NOTE" if ImportTransfer.has_imported() else "IMPORT_NONE_NOTE")
+			if not ImportTransfer.has_imported():
+				return tr("IMPORT_NONE_NOTE")
+			return tr("IMPORT_WEB_NOTE" if OS.has_feature("web") else "IMPORT_GET_NOTE")
 		"give":
 			if ImportTransfer.is_linked():
 				return tr("IMPORT_IN_DRIVE" if AccountManager.session.get("in_drive", false) else "IMPORT_LINKED_NOTE")
@@ -145,6 +149,9 @@ func say(code: String, is_error := true) -> void:
 	refresh()
 
 func error_text(error: String) -> String:
+	# A browser has no Wi-Fi to get it over, so it says how the copy gets into the drive.
+	if OS.has_feature("web") and error in ["not_in_drive", "drive_not_linked"]:
+		return tr("IMPORT_WEB_NOTE")
 	var key := "IMPORT_ERROR_" + error.to_upper()
 	return tr(key) if tr(key) != key else super(error)
 

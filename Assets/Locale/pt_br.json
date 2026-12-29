@@ -1498,5 +1498,7 @@
 	"DIFFI_TWIRL": "Giro aéreo",
 	"DESC_TWIRL_0": "Sem giro no ar",
 	"DESC_TWIRL_1": "Aperte Pular de novo no ar para frear a queda por um momento",
-	"DESC_TWIRL_2": "Aperte Pulo giratório no ar para frear a queda por um momento"
+	"DESC_TWIRL_2": "Aperte Pulo giratório no ar para frear a queda por um momento",
+	"IMPORT_LOOK_AGAIN": "Procurar de novo",
+	"IMPORT_WEB_NOTE": "Abra o jogo no aparelho que o tem, entre nesta conta e escolha Extras, Conta, Outros aparelhos, Vincular Google Drive. Depois procure de novo aqui."
 }

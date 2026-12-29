@@ -1498,5 +1498,7 @@
 	"DIFFI_TWIRL": "Ikot sa ere",
 	"DESC_TWIRL_0": "Walang ikot sa ere",
 	"DESC_TWIRL_1": "Pindutin muli ang Jump sa ere para bumagal sandali ang hulog",
-	"DESC_TWIRL_2": "Pindutin ang Ikot-talon sa ere para bumagal sandali ang hulog"
+	"DESC_TWIRL_2": "Pindutin ang Ikot-talon sa ere para bumagal sandali ang hulog",
+	"IMPORT_LOOK_AGAIN": "Hanapin muli",
+	"IMPORT_WEB_NOTE": "Buksan ang laro sa device na mayroon nito, mag-log in sa account na ito at piliin ang Extra, Account, Ibang device, Ikonekta Google Drive. Saka hanapin muli rito."
 }
